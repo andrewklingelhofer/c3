@@ -4,7 +4,7 @@ useDefault = true
 [[allowlists]]
 description = "Swift type declarations with no key material"
 condition = "AND"
-paths = ['''^(Apps/(Mac/Sources/HostIdentity|iOS/Sources/ClientIdentity)|Packages/OtoniKit/Sources/(OtoniCore/Handshake|otoni-cli/OtoniCLI))\.swift$''']
+paths = ['''\.swift$''']
 regexTarget = "line"
 regexes = ['''^\s*(private )?(let|var) privateKey: Curve25519\.KeyAgreement\.PrivateKey( \{)?\s*$''']
 
