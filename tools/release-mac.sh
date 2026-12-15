@@ -10,6 +10,9 @@ mkdir -p "$out"
 archive="$out/Otoni.xcarchive"
 xcodebuild -project Otoni.xcodeproj -scheme OtoniMac -configuration Release \
   -destination 'generic/platform=macOS' -archivePath "$archive" -allowProvisioningUpdates archive
+# Use the team that signed this archive for both notarization and verification.
+team="$(plutil -extract ApplicationProperties.Team raw -o - "$archive/Info.plist")"
+[[ "$team" =~ ^[A-Z0-9]{10}$ ]] || exit 1
 cat > "$out/options.plist" <<'XML'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
@@ -19,6 +22,7 @@ cat > "$out/options.plist" <<'XML'
 <key>teamID</key><string></string>
 </dict></plist>
 XML
+plutil -replace teamID -string "$team" "$out/options.plist"
 xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$out/options.plist" \
   -exportPath "$out/submission" -allowProvisioningUpdates
 # Apple's upload and ticket availability are separate. Never distribute the archive itself.
@@ -31,7 +35,9 @@ for attempt in {1..30}; do
 done
 test -d "${app:?No notarization ticket yet. Check the archive in Xcode Organizer.}"
 codesign --verify --strict --deep "$app"
-codesign -dvv "$app" 2>&1 | grep -F 'Authority=Developer ID Application: Glacier Labs, LLC ('
+signature="$(codesign -dvv "$app" 2>&1)"
+grep -q '^Authority=Developer ID Application: ' <<< "$signature"
+grep -Fxq "TeamIdentifier=$team" <<< "$signature"
 xcrun stapler validate "$app"
 syspolicy_check distribution "$app"
 ditto -c -k --keepParent --sequesterRsrc "$app" "$out/check.zip"

@@ -1,23 +1,14 @@
-/** Read-only aggregate counts. The production connection lives only in this process. */
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+/** Read-only aggregate counts. Production is always an explicit opt-in. */
+import { readFileSync } from "node:fs";
 import { config, parse } from "dotenv";
 import { Client } from "pg";
 
 function productionUrl() {
-  const dir = mkdtempSync(join(tmpdir(), "otoni-stats-"));
-  try {
-    const file = join(dir, "production.env");
-    execFileSync("vercel", ["env", "pull", file, "--environment", "production", "--yes"],
-      { stdio: ["ignore", "ignore", "inherit"] });
-    const url = parse(readFileSync(file)).DATABASE_URL_UNPOOLED;
-    if (!url || !new URL(url).hostname.endsWith(".neon.tech")) throw new Error("Expected a Neon connection");
-    return url;
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  // Sensitive integration credentials cannot be pulled from Vercel.
+  const file = process.env.ENV_FILE || ".env.prod";
+  const url = parse(readFileSync(file)).DATABASE_URL_UNPOOLED;
+  if (!url || !new URL(url).hostname.endsWith(".neon.tech")) throw new Error("Expected a Neon connection");
+  return url;
 }
 
 const production = process.argv.includes("--production");
