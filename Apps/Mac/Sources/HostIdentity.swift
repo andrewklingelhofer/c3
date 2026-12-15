@@ -25,6 +25,8 @@ final class HostIdentity: HostTrustStore {
     private(set) var devices: [String: PairedDevice] = [:]
     private var invites: [String: Invite] = [:]
     private let lock = NSLock()
+    /// False when the stored list couldn't be read this launch: never overwrite it with a partial list.
+    private let canPersist: Bool
     var onDevicesChanged: (() -> Void)?
 
     init() {
@@ -36,7 +38,9 @@ final class HostIdentity: HostTrustStore {
             defaults.set(hostId, forKey: "hostId")
         }
         privateKey = Self.loadOrCreateKey()
-        devices = Self.loadDevices()
+        let loaded = Self.loadDevices()
+        devices = loaded ?? [:]
+        canPersist = loaded != nil
     }
 
     // MARK: Invites
@@ -106,28 +110,59 @@ final class HostIdentity: HostTrustStore {
 
     // MARK: Persistence
 
-    private static var devicesURL: URL {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    /// Pinned device keys decide who may control this Mac, so they live in the login Keychain rather than a
+    /// file any process running as this user could rewrite.
+    private static let devicesService = "dev.otoni.paired-devices"
+    private static let devicesAccount = "devices"
+
+    /// Where builds before the Keychain move kept the list. Migrated once, then deleted.
+    private static var legacyDevicesURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Otoni", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("paired-devices.json")
+            .appendingPathComponent("paired-devices.json")
     }
 
-    private static func loadDevices() -> [String: PairedDevice] {
-        guard let data = try? Data(contentsOf: devicesURL),
-              let list = try? JSONDecoder().decode([PairedDevice].self, from: data) else { return [:] }
-        return Dictionary(uniqueKeysWithValues: list.map { ($0.id, $0) })
+    /// nil when the Keychain can't be read right now (as opposed to holding nothing yet).
+    private static func loadDevices() -> [String: PairedDevice]? {
+        let list: [PairedDevice]
+        switch KeychainKey.read(service: devicesService, account: devicesAccount) {
+        case .found(let data):
+            guard let decoded = try? JSONDecoder().decode([PairedDevice].self, from: data) else {
+                NSLog("Otoni: the paired-devices list in the Keychain is unreadable; starting empty")
+                return [:]
+            }
+            list = decoded
+        case .notFound:
+            list = migrateLegacyDevices()
+        case .failed(let status):
+            NSLog("Otoni: couldn't read paired devices from the Keychain (\(status)); not saving changes this launch")
+            return nil
+        }
+        return Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    /// One-time move of paired-devices.json into the Keychain. The file is deleted only once the Keychain has it.
+    private static func migrateLegacyDevices() -> [PairedDevice] {
+        let url = legacyDevicesURL
+        guard let data = try? Data(contentsOf: url) else { return [] }
+        guard let list = try? JSONDecoder().decode([PairedDevice].self, from: data) else { return [] }
+        if KeychainKey.write(data, service: devicesService, account: devicesAccount, label: "Otoni paired devices") {
+            try? FileManager.default.removeItem(at: url)
+        }
+        return list
     }
 
     private func persist() {
-        let list = lock.withLock { Array(devices.values) }
-        if let data = try? JSONEncoder().encode(list) {
-            try? data.write(to: Self.devicesURL, options: .atomic)
+        if canPersist {
+            let list = lock.withLock { Array(devices.values) }
+            if let data = try? JSONEncoder().encode(list) {
+                KeychainKey.write(data, service: Self.devicesService, account: Self.devicesAccount, label: "Otoni paired devices")
+            }
         }
         DispatchQueue.main.async { self.onDevicesChanged?() }
     }
 
-    /// Private key lives in the login Keychain. Public keys of paired devices are not secret.
+    /// Private key lives in the login Keychain.
     private static func loadOrCreateKey() -> Curve25519.KeyAgreement.PrivateKey {
         let data = KeychainKey.loadOrCreate(service: "dev.otoni.host-key", account: "x25519", label: "Otoni host identity") {
             Curve25519.KeyAgreement.PrivateKey().rawRepresentation
@@ -171,5 +206,50 @@ enum KeychainKey {
         let st = SecItemAdd(add as CFDictionary, nil)
         if st != errSecSuccess { NSLog("Otoni: couldn't save \(label) to the Keychain (\(st))") }
         return fresh
+    }
+
+    enum ReadResult {
+        case found(Data)
+        case notFound
+        case failed(OSStatus)
+    }
+
+    /// Reads a generic-password item, retrying transient errors like `loadOrCreate` does.
+    static func read(service: String, account: String) -> ReadResult {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+        ]
+        var status = errSecSuccess
+        for attempt in 0..<3 {
+            var out: CFTypeRef?
+            status = SecItemCopyMatching(query as CFDictionary, &out)
+            if status == errSecSuccess, let data = out as? Data { return .found(data) }
+            if status == errSecItemNotFound { return .notFound }
+            if attempt < 2 { usleep(200_000) }
+        }
+        return .failed(status)
+    }
+
+    /// Creates or replaces a generic-password item. Returns whether it was saved.
+    @discardableResult
+    static func write(_ data: Data, service: String, account: String, label: String) -> Bool {
+        let base: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+        var status = SecItemUpdate(base as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if status == errSecItemNotFound {
+            var add = base
+            add[kSecValueData as String] = data
+            add[kSecAttrLabel as String] = label
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            status = SecItemAdd(add as CFDictionary, nil)
+        }
+        if status != errSecSuccess { NSLog("Otoni: couldn't save \(label) to the Keychain (\(status))") }
+        return status == errSecSuccess
     }
 }
