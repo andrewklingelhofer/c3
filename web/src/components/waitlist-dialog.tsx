@@ -239,8 +239,8 @@ function Joined({ view, onRefresh }: { onRefresh: () => void | Promise<void>; vi
         title={invited ? "You’re in." : "You’re on the list."}
         sub={
           invited
-            ? `Access approved for ${view.email}. Sign in with the same account on your devices. TestFlight invitations are sent separately.`
-            : "We’ll email you when your invite is ready."
+            ? `You’re off the waitlist. Sign in with ${view.email} on your devices to get started.`
+            : `You’re on the waitlist. We’ll email ${view.email} when your invite is ready.`
         }
       />
 
