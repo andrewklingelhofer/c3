@@ -1,0 +1,14 @@
+.DS_Store
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+Packages/TetherKit/.swiftpm/
+Packages/TetherKit/Package.resolved
+node_modules/
+.wrangler/
+.dev.vars
+.env*
+!.env.example
+*.p8
+*.mobileprovision

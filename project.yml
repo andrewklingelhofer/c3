@@ -1,0 +1,98 @@
+name: Otoni
+options:
+  bundleIdPrefix: com.glacierlabs.tether
+  deploymentTarget:
+    macOS: "26.0"
+    iOS: "26.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+configFiles:
+  Debug: Config/Signing.xcconfig
+  Release: Config/Signing.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+packages:
+  TetherKit:
+    path: Packages/TetherKit
+
+targets:
+  OtoniMac:
+    type: application
+    platform: macOS
+    sources:
+      - Apps/Mac/Sources
+      - Apps/Mac/Assets.xcassets
+      - Apps/Shared/Account
+      - path: Apps/Shared/Art
+        buildPhase: resources
+        excludes: [".keep"]
+    dependencies:
+      - package: TetherKit
+        product: TetherCore
+      - package: TetherKit
+        product: TetherRTC
+    info:
+      path: Apps/Mac/Info.plist
+      properties:
+        CFBundleDisplayName: Otoni
+        CFBundleName: Otoni
+        TetherICloudEnabled: $(TETHER_ICLOUD_ENABLED)
+        LSApplicationCategoryType: public.app-category.utilities
+        NSLocalNetworkUsageDescription: Otoni accepts connections from your paired iPhone on your local network.
+        NSAudioCaptureUsageDescription: Otoni plays your iPhone's voice into the Otoni Microphone so Skydive can hear you.
+        NSBonjourServices: [_otoni._tcp]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.glacierlabs.tether.mac
+        CODE_SIGN_ENTITLEMENTS: Apps/Mac/OtoniMac$(TETHER_ICLOUD_SUFFIX).entitlements
+        PRODUCT_NAME: Otoni
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_HARDENED_RUNTIME: YES
+        GENERATE_INFOPLIST_FILE: NO
+
+  OtoniIOS:
+    type: application
+    platform: iOS
+    sources:
+      - Apps/iOS/Sources
+      - Apps/iOS/Assets.xcassets
+      - Apps/Shared/Account
+      - path: Apps/Shared/Art
+        buildPhase: resources
+        excludes: [".keep"]
+    dependencies:
+      - package: TetherKit
+        product: TetherCore
+      - package: TetherKit
+        product: TetherRTC
+    info:
+      path: Apps/iOS/Info.plist
+      properties:
+        CFBundleDisplayName: Otoni
+        TetherICloudEnabled: $(TETHER_ICLOUD_ENABLED)
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.tether.pair
+            CFBundleURLSchemes: [otoni]
+        NSLocalNetworkUsageDescription: Otoni connects to your Mac on your local network.
+        NSBonjourServices: [_otoni._tcp]
+        NSMicrophoneUsageDescription: Otoni sends your voice to your Mac so Skydive can hear you.
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.glacierlabs.tether.ios
+        CODE_SIGN_ENTITLEMENTS: Apps/iOS/OtoniIOS$(TETHER_ICLOUD_SUFFIX).entitlements
+        PRODUCT_NAME: Otoni
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
