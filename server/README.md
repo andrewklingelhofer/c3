@@ -17,7 +17,7 @@ To use your local relay, open the Otoni Mac app and set the relay URL to `http:/
 
 1. Pick your own Worker `name` in [wrangler.jsonc](wrangler.jsonc). If your account already uses rate-limit namespace `7420`, pick another `namespace_id`.
 2. `pnpm wrangler login`, then `pnpm run deploy`.
-3. Set the Mac app's relay URL to your `https://<name>.<subdomain>.workers.dev`, or set `OTONI_RELAY_HOST = <name>.<subdomain>.workers.dev` in `Config/Local.xcconfig` to make it your build's defaults.
+3. Set the Mac app's relay URL to your `https://<name>.<subdomain>.workers.dev`, or set `OTONI_RELAY_HOST = <name>.<subdomain>.workers.dev` in `Config/Local.xcconfig` to make it your build's default.
 
 It runs on the Workers Free plan. Keep the rate limit enabled and keep invocation logs off, because connection URLs carry signed tickets.
 
