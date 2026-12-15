@@ -26,6 +26,13 @@ struct OtoniApp: App {
                 } message: {
                     Text(model.pairingError ?? "")
                 }
+                .alert("Pair with “\(model.pendingInvite?.hostName ?? "this Mac")”?",
+                       isPresented: Binding(get: { model.pendingInvite != nil }, set: { if !$0 { model.pendingInvite = nil } })) {
+                    Button("Pair") { model.confirmPendingInvite() }
+                    Button("Cancel", role: .cancel) { model.pendingInvite = nil }
+                } message: {
+                    Text("Only pair if you just scanned the code shown by Otoni on your own Mac.")
+                }
         }
     }
 }

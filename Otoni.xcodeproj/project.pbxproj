@@ -26,6 +26,7 @@
 		44ECE79DFB2A9D7612B396B9 /* DragHelperPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71CAB091E31382A9655025F7 /* DragHelperPanel.swift */; };
 		45C090F74376A5F75067231B /* ClientSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64606A12DBBCACDC2C64F23D /* ClientSession.swift */; };
 		46F3BC9C5EAB232EC260E05C /* VoiceMeter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74CAFE4F867FBB53D5C96214 /* VoiceMeter.swift */; };
+		492668F75AACAF66DF0210D7 /* PairingApproval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F5D564206680A9337CFCD2A /* PairingApproval.swift */; };
 		51B16FE1E13F208DC20EA154 /* RemoteScreenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1831E60CE786F280D26743D /* RemoteScreenView.swift */; };
 		51D4F22B33CF18DCCEBADD0D /* Gate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDBC9286729F45AF1672B38 /* Gate.swift */; };
 		5395B58F7A9A7EA1B5D6DB4C /* AccountStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61A4105C7C7630F410353C94 /* AccountStore.swift */; };
@@ -91,6 +92,7 @@
 		87CEAA2A5DDC91C8B8CBD188 /* InviteCodeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InviteCodeView.swift; sourceTree = "<group>"; };
 		8ABF15B9C5F21E810D303E86 /* ClientIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientIdentity.swift; sourceTree = "<group>"; };
 		8F4F45755BFFCBDDEAED689A /* VoiceSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceSession.swift; sourceTree = "<group>"; };
+		8F5D564206680A9337CFCD2A /* PairingApproval.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingApproval.swift; sourceTree = "<group>"; };
 		8FFBB4413214E620EA6707E0 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		953BBDD41C8AFBF58D844550 /* ScreenCapturer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenCapturer.swift; sourceTree = "<group>"; };
 		9E4F975B80789644877C305B /* VideoSink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoSink.swift; sourceTree = "<group>"; };
@@ -196,6 +198,7 @@
 				E5D26B72A81FED4A212B381F /* HostPeer.swift */,
 				6713B8C512AB3F831D7B7F96 /* InputInjector.swift */,
 				728D4274BD9A1A7D3CE8D804 /* OtoniHostApp.swift */,
+				8F5D564206680A9337CFCD2A /* PairingApproval.swift */,
 				0FDBDD65A924A524321EF155 /* Perf.swift */,
 				634087DA959B4E79ACBC6A96 /* RelayClient.swift */,
 				953BBDD41C8AFBF58D844550 /* ScreenCapturer.swift */,
@@ -457,6 +460,7 @@
 				1D638D29E27AFC6E542FB8D8 /* OnboardingView.swift in Sources */,
 				EEC8B7629A05F2407110B15C /* OtoniAccountView.swift in Sources */,
 				58B46EF9FCA92B94726CDE5D /* OtoniHostApp.swift in Sources */,
+				492668F75AACAF66DF0210D7 /* PairingApproval.swift in Sources */,
 				0132DF67A1D16E626CFF03C6 /* Perf.swift in Sources */,
 				9984F6AF57C6ED13FC45B5A9 /* RelayClient.swift in Sources */,
 				CE14164A9C35AB426001A562 /* ScreenCapturer.swift in Sources */,

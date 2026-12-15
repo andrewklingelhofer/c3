@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// Storage the host handshake needs. Implemented by the Mac app (Keychain + Application Support).
+/// Storage the host handshake needs. Implemented by the Mac app (Keychain).
 public protocol HostTrustStore: AnyObject {
     /// Pinned public key for a previously paired device.
     func publicKey(forDevice deviceId: String) -> Data?
@@ -32,6 +32,11 @@ public final class HostHandshake {
     private var longTermKey: SymmetricKey?
     private var pairedNow = false
     private(set) public var isFinished = false
+    /// A valid pairing request from a device this host doesn't know yet. While set, `handle` waits:
+    /// the caller asks the user, then calls `approve(_:)`.
+    private var pendingPairing: (hello: WireMessage.Hello, publicKey: Data)?
+    /// Name of the new device waiting for `approve(_:)`, if any.
+    public var awaitingApproval: String? { pendingPairing?.hello.deviceName }
 
     public init(hostId: String, hostName: String, privateKey: Curve25519.KeyAgreement.PrivateKey, store: HostTrustStore) {
         self.hostId = hostId
@@ -42,6 +47,7 @@ public final class HostHandshake {
 
     public func handle(_ message: WireMessage) -> [HandshakeStep] {
         guard !isFinished else { return [.fail(.init(reason: .internalError))] }
+        guard pendingPairing == nil else { return finish(.init(reason: .badProof, message: "Unexpected message during handshake")) }
         switch message {
         case .hello(let h) where hello == nil:
             guard h.protocolVersion == OtoniConstants.protocolVersion else {
@@ -56,19 +62,15 @@ public final class HostHandshake {
                 let expected = OtoniCrypto.pairingProof(token: token, clientPublicKey: p.clientPublicKey, deviceId: h.deviceId)
                 guard OtoniCrypto.equal(expected, p.proof) else { return finish(.init(reason: .badProof)) }
                 store.consumeInvite(id: p.inviteId)
+                // A device already trusted with this key is just re-pairing; anything new needs the user's OK.
+                guard store.publicKey(forDevice: h.deviceId) == p.clientPublicKey else {
+                    pendingPairing = (h, p.clientPublicKey)
+                    return []
+                }
                 store.trust(deviceId: h.deviceId, deviceName: h.deviceName, publicKey: p.clientPublicKey)
                 pairedNow = true
             }
-
-            guard let clientKey = store.publicKey(forDevice: h.deviceId),
-                  let k = try? OtoniCrypto.longTermKey(privateKey: privateKey, peerPublicKey: clientKey, hostId: hostId, deviceId: h.deviceId)
-            else { return finish(.init(reason: .unpaired, message: "This device isn't paired with \(hostName).")) }
-
-            hello = h
-            longTermKey = k
-            hostNonce = OtoniCrypto.randomBytes(32)
-            let proof = OtoniCrypto.handshakeProof(key: k, role: .host, clientNonce: h.nonce, hostNonce: hostNonce)
-            return [.send(.challenge(.init(hostId: hostId, hostName: hostName, nonce: hostNonce, proof: proof)))]
+            return challenge(h)
 
         case .auth(let a):
             guard let h = hello, let k = longTermKey else { return finish(.init(reason: .badProof)) }
@@ -81,6 +83,29 @@ public final class HostHandshake {
         default:
             return finish(.init(reason: .badProof, message: "Unexpected message during handshake"))
         }
+    }
+
+    /// The user's answer for `awaitingApproval`. Allowing trusts the device and continues the handshake.
+    public func approve(_ allowed: Bool) -> [HandshakeStep] {
+        guard !isFinished, let pending = pendingPairing else { return [.fail(.init(reason: .internalError))] }
+        pendingPairing = nil
+        guard allowed else { return finish(.init(reason: .unpaired, message: "Pairing wasn't allowed on \(hostName).")) }
+        let h = pending.hello
+        store.trust(deviceId: h.deviceId, deviceName: h.deviceName, publicKey: pending.publicKey)
+        pairedNow = true
+        return challenge(h)
+    }
+
+    private func challenge(_ h: WireMessage.Hello) -> [HandshakeStep] {
+        guard let clientKey = store.publicKey(forDevice: h.deviceId),
+              let k = try? OtoniCrypto.longTermKey(privateKey: privateKey, peerPublicKey: clientKey, hostId: hostId, deviceId: h.deviceId)
+        else { return finish(.init(reason: .unpaired, message: "This device isn't paired with \(hostName).")) }
+
+        hello = h
+        longTermKey = k
+        hostNonce = OtoniCrypto.randomBytes(32)
+        let proof = OtoniCrypto.handshakeProof(key: k, role: .host, clientNonce: h.nonce, hostNonce: hostNonce)
+        return [.send(.challenge(.init(hostId: hostId, hostName: hostName, nonce: hostNonce, proof: proof)))]
     }
 
     private func finish(_ r: WireMessage.Rejected) -> [HandshakeStep] {

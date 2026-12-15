@@ -53,7 +53,7 @@ struct HomeView: View {
             if ok {
                 if let url = pendingLink {
                     pendingLink = nil
-                    model.handle(url: url)
+                    model.handle(url: url, confirm: true)
                 } else {
                     model.autoConnect()
                 }
@@ -64,7 +64,7 @@ struct HomeView: View {
             }
         }
         .onOpenURL { url in
-            if approved { model.handle(url: url) } else { pendingLink = url }
+            if approved { model.handle(url: url, confirm: true) } else { pendingLink = url }
         }
         .task {
             #if DEBUG

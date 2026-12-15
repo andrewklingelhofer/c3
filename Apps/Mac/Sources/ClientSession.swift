@@ -14,6 +14,8 @@ final class ClientSession: Identifiable {
     private var secure: SecureChannel?
     private var peer: HostPeer?
     private var glance: GlanceStreamer?
+    /// "Allow?" prompt for a new device that just used a pairing code.
+    private var approval: PairingApproval?
     private let injector: InputInjector
     private let hostInfo: () -> HostInfo
 
@@ -37,13 +39,18 @@ final class ClientSession: Identifiable {
         channel.onMessage = { [weak self] in self?.receive($0) }
         channel.onState = { [weak self] state in
             guard let self, case .closed = state else { return }
+            self.cancelApproval()
             self.stopMedia()
             self.onClosed?(self)
         }
         channel.start()
-        // Drop connections that never finish the handshake.
+        dropIfUnauthenticated()
+    }
+
+    /// Drop connections that never finish the handshake (the "Allow?" prompt has its own timeout).
+    private func dropIfUnauthenticated() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
-            if let self, self.secure == nil { self.channel.close() }
+            if let self, self.secure == nil, self.approval == nil { self.channel.close() }
         }
     }
 
@@ -62,7 +69,29 @@ final class ClientSession: Identifiable {
     }
 
     private func runHandshake(_ message: WireMessage) {
-        for step in handshake.handle(message) {
+        apply(handshake.handle(message))
+        if let name = handshake.awaitingApproval, approval == nil { askApproval(name) }
+    }
+
+    private func askApproval(_ deviceName: String) {
+        MainActor.assumeIsolated {
+            approval = PairingApproval(deviceName: deviceName) { [weak self] allowed in
+                guard let self else { return }
+                self.approval = nil
+                self.apply(self.handshake.approve(allowed))
+                if allowed { self.dropIfUnauthenticated() }
+            }
+        }
+    }
+
+    private func cancelApproval() {
+        guard let a = approval else { return }
+        approval = nil
+        MainActor.assumeIsolated { a.cancel() }
+    }
+
+    private func apply(_ steps: [HandshakeStep]) {
+        for step in steps {
             switch step {
             case .send(let m):
                 channel.send(m)
