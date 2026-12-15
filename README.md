@@ -41,13 +41,19 @@ Open the project in Xcode 26 or later. Choose `OtoniMac` for your Mac or `OtoniI
 
 ```sh
 open Otoni.xcodeproj
-swift test --package-path Packages/TetherKit
+swift test --package-path Packages/OtoniKit
 ```
 
 To preview the app without an account or a paired Mac, run `OtoniIOS` in Simulator with the launch arguments `-OtoniPreview working`.
 
-For device builds, copy [the signing example](Config/Signing.xcconfig.example) to `Config/Signing.xcconfig` and enter your own team and bundle prefix.
+Out of the box the apps build unsigned, with QR pairing only. For device builds, copy [the signing example](Config/Signing.xcconfig.example) to `Config/Signing.xcconfig` (gitignored) and enter your own team and bundle prefix.
 
 ## Contributing
 
 Small pull requests are welcome. Include a test or a screenshot with sample data. [Report security issues privately](mailto:help@glacierlabs.xyz) and keep pairing links, credentials and invite codes out of Git.
+
+## License
+
+The code is under the [MIT license](LICENSE). The Otoni name, logo and app icons are not covered by it; please use your own name and artwork if you ship a fork.
+
+Otoni is not affiliated with or endorsed by OpenAI. Skydive and ChatGPT are trademarks of OpenAI.
