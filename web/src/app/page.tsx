@@ -1,7 +1,7 @@
 import { Demo } from "@/components/demo";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { JoinButton } from "@/components/waitlist-dialog";
+import { InvitedBy, JoinButton } from "@/components/waitlist-dialog";
 
 const STEPS = [
   { title: "Say it", body: "Tap and talk on your iPhone, from the couch, the car or across town." },
@@ -37,6 +37,11 @@ export default function Home() {
         <div className="mx-auto w-full max-w-5xl flex-1 border-x border-line">
           {/* Hero */}
           <section className="px-4 pb-14 pt-16 text-center sm:px-6 sm:pb-16 sm:pt-28">
+            <div className="relative">
+              <div className="absolute inset-x-0 -top-11 flex justify-center">
+                <InvitedBy />
+              </div>
+            </div>
             <h1 className="enter mx-auto max-w-3xl text-[clamp(2.25rem,10.6vw,2.75rem)] font-semibold leading-[1.02] tracking-[-0.055em] sm:text-[clamp(2.5rem,1.2rem+5vw,4.5rem)]">
               Talk to your Mac.
               <br />

@@ -95,7 +95,6 @@ function cursorAt(keys: Key[], w: number) {
 
 // ── Stage ───────────────────────────────────────────────────────────────────
 
-type Box = { x: number; y: number; w: number; h: number };
 /** `mac` is the MacBook lid (the base is drawn wider, underneath). */
 type Layout = { w: number; h: number; mac: { x: number; y: number; w: number }; phone: { x: number; y: number }; path: string };
 

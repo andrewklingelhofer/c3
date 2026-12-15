@@ -3,7 +3,8 @@
 import { headers } from "next/headers";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
-import { normalizeXHandle, saveProfile } from "@/lib/waitlist";
+import { LIMITS } from "@/lib/limits";
+import { getEntry, normalizeXHandle, saveProfile } from "@/lib/waitlist";
 
 async function requireUser() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -17,13 +18,25 @@ export type ProfileState = {
 } | null;
 
 const Profile = z.object({
-  name: z.string().trim().min(1, "Tell us what to call you.").max(80, "That’s a long name. Keep it under 80 characters."),
-  xHandle: z.string().trim().max(60),
-  useCase: z.string().trim().max(280, "Keep it under 280 characters."),
+  name: z
+    .string()
+    .trim()
+    .min(1, "Tell us what to call you.")
+    .max(LIMITS.name, `Please keep your name under ${LIMITS.name} characters.`),
+  xHandle: z.string().trim().max(LIMITS.xHandle, `That’s too long for an X handle.`),
+  useCase: z
+    .string()
+    .trim()
+    .max(LIMITS.useCase, `Please keep this under ${LIMITS.useCase.toLocaleString()} characters.`),
 });
 
+/** One-time questionnaire. Answers are locked once submitted. */
 export async function submitProfile(_prev: ProfileState, form: FormData): Promise<ProfileState> {
   const user = await requireUser();
+  const entry = await getEntry(user.id);
+  if (!entry) return { errors: { form: "Please sign in again to join the waitlist." } };
+  if (entry.completedAt) return { ok: true }; // already submitted; nothing to change
+
   const parsed = Profile.safeParse({
     name: form.get("name") ?? "",
     xHandle: form.get("xHandle") ?? "",
@@ -39,10 +52,6 @@ export async function submitProfile(_prev: ProfileState, form: FormData): Promis
   const handle = xHandle ? normalizeXHandle(xHandle) : null;
   if (xHandle && !handle) return { errors: { xHandle: "That doesn’t look like an X handle." } };
 
-  await saveProfile(user.id, {
-    name,
-    xHandle: handle,
-    useCase: useCase || null,
-  });
+  await saveProfile(user.id, { name, xHandle: handle, useCase: useCase || null });
   return { ok: true };
 }

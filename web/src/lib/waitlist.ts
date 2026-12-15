@@ -1,6 +1,7 @@
 import "server-only";
+import type { Attribution } from "./attribution";
 import { randomInt } from "node:crypto";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { user, waitlistEntry, type WaitlistEntry } from "@/db/schema";
 
@@ -26,10 +27,9 @@ export async function getEntry(userId: string) {
  * Idempotently puts a user on the waitlist. Credits the referrer only when a new entry is
  * created, never for self-referral, all in one transaction.
  */
-export async function ensureEntry(input: {
+export async function ensureEntry(input: Partial<Attribution> & {
   userId: string;
   referralCode?: string | null;
-  source?: string | null;
   country?: string | null;
 }): Promise<{ entry: WaitlistEntry; created: boolean }> {
   const existing = await getEntry(input.userId);
@@ -57,7 +57,10 @@ export async function ensureEntry(input: {
           userId: input.userId,
           referralCode: newReferralCode(),
           referredBy: referrerId,
-          source: input.source?.slice(0, 200) ?? null,
+          source: input.source,
+          medium: input.medium,
+          campaign: input.campaign,
+          referrerDomain: input.referrerDomain,
           country: input.country?.slice(0, 2) ?? null,
         })
         .onConflictDoNothing()
@@ -119,14 +122,24 @@ export async function saveProfile(
   p: { name: string; xHandle: string | null; useCase: string | null },
 ) {
   await db.transaction(async (tx) => {
-    await tx.update(user).set({ name: p.name, updatedAt: new Date() }).where(eq(user.id, userId));
-    await tx
+    // Answers are write-once: only an entry that hasn't been completed can be updated.
+    const done = await tx
       .update(waitlistEntry)
-      .set({
-        xHandle: p.xHandle,
-        useCase: p.useCase,
-        completedAt: sql`coalesce(${waitlistEntry.completedAt}, now())`,
-      })
-      .where(eq(waitlistEntry.userId, userId));
+      .set({ xHandle: p.xHandle, useCase: p.useCase, completedAt: sql`now()` })
+      .where(and(eq(waitlistEntry.userId, userId), isNull(waitlistEntry.completedAt)))
+      .returning({ id: waitlistEntry.id });
+    if (done.length) await tx.update(user).set({ name: p.name, updatedAt: new Date() }).where(eq(user.id, userId));
   });
+}
+
+/** First name of whoever owns a referral code, for the "invited you" note. Nothing else. */
+export async function getInviterFirstName(code: string) {
+  if (!REF_CODE_RE.test(code)) return null;
+  const [row] = await db
+    .select({ name: user.name })
+    .from(waitlistEntry)
+    .innerJoin(user, eq(user.id, waitlistEntry.userId))
+    .where(eq(waitlistEntry.referralCode, code));
+  const first = row?.name?.trim().split(/\s+/)[0];
+  return first && first.length <= 40 ? first : null;
 }

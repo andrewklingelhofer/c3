@@ -6,29 +6,49 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { LIMITS } from "@/lib/limits";
 
 type Props = {
   email: string;
-  defaults: { name: string; xHandle: string; useCase: string };
-  submitLabel: string;
+  defaults: { name: string };
   onSaved?: () => void | Promise<void>;
 };
+type Errors = NonNullable<NonNullable<ProfileState>["errors"]>;
 
-const MAX_USE = 280;
+/** Checked here for instant feedback; the server action enforces the same limits. */
+function check(form: FormData): Errors {
+  const e: Errors = {};
+  const name = String(form.get("name") ?? "").trim();
+  if (!name) e.name = "Tell us what to call you.";
+  else if (name.length > LIMITS.name) e.name = `Please keep your name under ${LIMITS.name} characters.`;
+  if (String(form.get("xHandle") ?? "").trim().length > LIMITS.xHandle) e.xHandle = "That’s too long for an X handle.";
+  if (String(form.get("useCase") ?? "").trim().length > LIMITS.useCase)
+    e.useCase = `Please keep this under ${LIMITS.useCase.toLocaleString()} characters.`;
+  return e;
+}
 
-export function Questionnaire({ email, defaults, submitLabel, onSaved }: Props) {
+export function Questionnaire({ email, defaults, onSaved }: Props) {
   const [state, action, pending] = useActionState<ProfileState, FormData>(submitProfile, null);
-  const [count, setCount] = useState(defaults.useCase.length);
-  const e = state?.errors ?? {};
+  const [local, setLocal] = useState<Errors>({});
+  const e = { ...(state?.errors ?? {}), ...local };
 
   useEffect(() => {
     if (state?.ok) void onSaved?.();
   }, [state, onSaved]);
 
   return (
-    <form action={action} className="space-y-4" noValidate>
+    <form
+      action={action}
+      onSubmit={(ev) => {
+        const errs = check(new FormData(ev.currentTarget));
+        setLocal(errs);
+        if (Object.keys(errs).length) ev.preventDefault();
+      }}
+      className="space-y-4"
+      noValidate
+    >
       <Field id="name" label="Name" error={e.name}>
-        <Input id="name" name="name" defaultValue={defaults.name} autoComplete="name" required maxLength={80} aria-invalid={Boolean(e.name)} />
+        <Input id="name" name="name" defaultValue={defaults.name} autoComplete="name" required aria-invalid={Boolean(e.name)} />
       </Field>
 
       <Field id="email" label="Email">
@@ -41,11 +61,9 @@ export function Questionnaire({ email, defaults, submitLabel, onSaved }: Props) 
           <Input
             id="xHandle"
             name="xHandle"
-            defaultValue={defaults.xHandle}
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
-            placeholder="username"
             aria-invalid={Boolean(e.xHandle)}
             className="pl-8"
           />
@@ -53,20 +71,7 @@ export function Questionnaire({ email, defaults, submitLabel, onSaved }: Props) 
       </Field>
 
       <Field id="useCase" label="What would you use Otoni for?" hint="Optional" error={e.useCase}>
-        <Textarea
-          id="useCase"
-          name="useCase"
-          defaultValue={defaults.useCase}
-          rows={3}
-          maxLength={MAX_USE}
-          onChange={(ev) => setCount(ev.target.value.length)}
-          placeholder="e.g. Keep things moving on my Mac while I’m away from my desk."
-          aria-invalid={Boolean(e.useCase)}
-          className="resize-none"
-        />
-        <span className="mt-1 block text-right text-[11.5px] tabular-nums text-ink-3">
-          {count}/{MAX_USE}
-        </span>
+        <Textarea id="useCase" name="useCase" rows={4} aria-invalid={Boolean(e.useCase)} className="resize-none" />
       </Field>
 
       {e.form && (
@@ -76,7 +81,7 @@ export function Questionnaire({ email, defaults, submitLabel, onSaved }: Props) 
       )}
 
       <Button type="submit" size="lg" className="w-full" disabled={pending}>
-        {pending ? "Saving…" : submitLabel}
+        {pending ? "Submitting…" : "Submit"}
       </Button>
     </form>
   );

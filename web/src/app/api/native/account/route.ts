@@ -1,6 +1,6 @@
 import { auth } from "@/lib/auth";
 import { nativeError, nativeHeaders } from "@/lib/native-auth";
-import { getEntry, getStanding } from "@/lib/waitlist";
+import { getEntry } from "@/lib/waitlist";
 
 // Never fall back to an unrelated web session.
 function bearerHeaders(request: Request) {
@@ -14,8 +14,8 @@ export async function GET(request: Request) {
   const current = await auth.api.getSession({ headers, query: { disableCookieCache: true } });
   if (!current) return nativeError(401);
   const entry = await getEntry(current.user.id);
-  const position = entry?.status === "waiting" ? (await getStanding(entry)).position : null;
-  return Response.json({ email: current.user.email, position, status: entry?.status }, { headers: nativeHeaders });
+  // No waitlist position or counts: nothing about the size of the list leaves the server.
+  return Response.json({ email: current.user.email, status: entry?.status }, { headers: nativeHeaders });
 }
 
 export async function DELETE(request: Request) {
