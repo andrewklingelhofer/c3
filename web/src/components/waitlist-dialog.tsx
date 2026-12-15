@@ -257,6 +257,9 @@ function Joined({ view }: { view: Extract<WaitlistView, { kind: "joined" }> }) {
 
   const shareText = "I’m on the list for Otoni: talk to your Mac from your iPhone and it does the rest. Join me:";
   const xIntent = `https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(view.referralUrl)}`;
+  const mailto = `mailto:?subject=${encodeURIComponent("Join me on Otoni")}&body=${encodeURIComponent(
+    `I just joined the waitlist for Otoni: you talk to your Mac from your iPhone and it does the rest.\n\nJoin with my link and we’ll both get in sooner:\n${view.referralUrl}`,
+  )}`;
 
   async function copy() {
     try {
@@ -286,8 +289,8 @@ function Joined({ view }: { view: Extract<WaitlistView, { kind: "joined" }> }) {
       />
 
       <div className="mt-7 rounded-xl border border-line bg-paper/60 p-4">
-        <div className="text-[14px] font-medium">Invite a friend</div>
-        <p className="mt-0.5 text-[13px] leading-relaxed text-ink-2">People who bring friends get invited sooner.</p>
+        <div className="text-[14px] font-medium">Invite friends</div>
+        <p className="mt-0.5 text-[13px] leading-relaxed text-ink-2">Friends who join with your link get in sooner, and so do you.</p>
         <div className="mt-3 flex gap-2">
           <div className="flex h-10 min-w-0 flex-1 items-center truncate rounded-lg bg-surface px-3 text-[13px] text-ink-2 shadow-[inset_0_0_0_1px_var(--line)]">
             {view.referralUrl.replace(/^https?:\/\//, "")}
@@ -296,15 +299,18 @@ function Joined({ view }: { view: Extract<WaitlistView, { kind: "joined" }> }) {
             {copied ? "Copied" : "Copy"}
           </Button>
         </div>
-        <div className={`mt-2 grid gap-2 ${canShare ? "grid-cols-2" : "grid-cols-1"}`}>
+        <div className={`mt-2 grid gap-2 ${canShare ? "grid-cols-3" : "grid-cols-2"}`}>
           <Button asChild variant="outline" className="rounded-lg">
             <a href={xIntent} target="_blank" rel="noopener noreferrer">
-              Share on X
+              Post on X
             </a>
+          </Button>
+          <Button asChild variant="outline" className="rounded-lg">
+            <a href={mailto}>Email</a>
           </Button>
           {canShare && (
             <Button variant="outline" className="rounded-lg" onClick={share}>
-              Share…
+              More…
             </Button>
           )}
         </div>

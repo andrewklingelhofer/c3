@@ -42,7 +42,7 @@ export async function loadWaitlistView(
     firstName: session.user.name?.split(" ")[0] || null,
     email: session.user.email,
     status: entry.status,
-    referralUrl: `${siteUrl}/?r=${entry.referralCode}`,
+    referralUrl: `${siteUrl}?r=${entry.referralCode}`,
     friendJoined: entry.referralCount > 0,
   };
 }

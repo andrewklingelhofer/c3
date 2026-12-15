@@ -5,8 +5,15 @@ import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { user, waitlistEntry, type WaitlistEntry } from "@/db/schema";
 
-/** Each referral that completes sign-in moves the referrer up by this much. */
+/**
+ * Referral priority (never shown to anyone; only used when we pick who to invite next):
+ * - each friend who *completes* signup with your link moves you up REFERRAL_BOOST_DAYS,
+ *   counting at most MAX_REFERRAL_CREDITS friends, so the program can't be farmed;
+ * - someone who joins through a friend's link gets INVITED_BOOST_DAYS themselves (two-sided).
+ */
 export const REFERRAL_BOOST_DAYS = 3;
+export const MAX_REFERRAL_CREDITS = 5;
+export const INVITED_BOOST_DAYS = 1;
 export const REF_COOKIE = "tether_ref";
 export const REF_CODE_RE = /^[a-z2-9]{6}$/;
 
@@ -24,8 +31,8 @@ export async function getEntry(userId: string) {
 }
 
 /**
- * Idempotently puts a user on the waitlist. Credits the referrer only when a new entry is
- * created, never for self-referral, all in one transaction.
+ * Idempotently puts a user on the waitlist and remembers who referred them (never themselves).
+ * The referrer is credited later, when this person completes the questionnaire.
  */
 export async function ensureEntry(input: Partial<Attribution> & {
   userId: string;
@@ -66,15 +73,7 @@ export async function ensureEntry(input: Partial<Attribution> & {
         .onConflictDoNothing()
         .returning();
 
-      if (row) {
-        if (referrerId) {
-          await tx
-            .update(waitlistEntry)
-            .set({ referralCount: sql`${waitlistEntry.referralCount} + 1` })
-            .where(eq(waitlistEntry.id, referrerId));
-        }
-        return { entry: row, created: true };
-      }
+      if (row) return { entry: row, created: true };
 
       // Conflict: either a concurrent request created this user's row, or the code collided.
       const [raced] = await tx
@@ -85,29 +84,6 @@ export async function ensureEntry(input: Partial<Attribution> & {
     }
     throw new Error("Could not allocate a referral code");
   });
-}
-
-/** 1-based place in line. Earlier signup wins; each referral counts as signing up 3 days earlier. */
-export async function getStanding(entry: WaitlistEntry) {
-  const boost = sql.raw(String(REFERRAL_BOOST_DAYS));
-  const effective = sql`${waitlistEntry.createdAt} - make_interval(days => ${waitlistEntry.referralCount} * ${boost})`;
-  const mine = sql`${entry.createdAt.toISOString()}::timestamptz - make_interval(days => ${entry.referralCount * REFERRAL_BOOST_DAYS}::int)`;
-
-  const [row] = await db
-    .select({
-      ahead: sql<number>`count(*) filter (where ${effective} < ${mine} and ${waitlistEntry.status} = 'waiting')`.mapWith(Number),
-      total: sql<number>`count(*)`.mapWith(Number),
-    })
-    .from(waitlistEntry);
-
-  return { position: (row?.ahead ?? 0) + 1, total: row?.total ?? 1 };
-}
-
-export async function getWaitlistTotal() {
-  const [row] = await db
-    .select({ total: sql<number>`count(*)`.mapWith(Number) })
-    .from(waitlistEntry);
-  return row?.total ?? 0;
 }
 
 /** Normalizes "@name", "x.com/name" or "https://twitter.com/name" to "name". Null if invalid. */
@@ -123,12 +99,20 @@ export async function saveProfile(
 ) {
   await db.transaction(async (tx) => {
     // Answers are write-once: only an entry that hasn't been completed can be updated.
-    const done = await tx
+    const [done] = await tx
       .update(waitlistEntry)
       .set({ xHandle: p.xHandle, useCase: p.useCase, completedAt: sql`now()` })
       .where(and(eq(waitlistEntry.userId, userId), isNull(waitlistEntry.completedAt)))
-      .returning({ id: waitlistEntry.id });
-    if (done.length) await tx.update(user).set({ name: p.name, updatedAt: new Date() }).where(eq(user.id, userId));
+      .returning({ id: waitlistEntry.id, referredBy: waitlistEntry.referredBy });
+    if (!done) return;
+    await tx.update(user).set({ name: p.name, updatedAt: new Date() }).where(eq(user.id, userId));
+    // A referral only counts once the friend has actually finished signing up (happens once, above).
+    if (done.referredBy) {
+      await tx
+        .update(waitlistEntry)
+        .set({ referralCount: sql`${waitlistEntry.referralCount} + 1` })
+        .where(eq(waitlistEntry.id, done.referredBy));
+    }
   });
 }
 
