@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { auth, enabledProviders } from "@/lib/auth";
+import { authFor, enabledProviders } from "@/lib/auth";
 import { digest, nativeCookie, nativeError, nativeHeaders, randomValue } from "@/lib/native-auth";
 
 export async function GET(request: NextRequest) {
@@ -12,9 +12,9 @@ export async function GET(request: NextRequest) {
     || !randomValue.test(state) || !randomValue.test(challenge)) return nativeError();
 
   const nonce = randomBytes(32).toString("base64url");
-  const callbackURL = `/api/native/finish?state=${state}&challenge=${challenge}&nonce=${nonce}`;
+  const callbackURL = `/api/native/finish?provider=${provider}&state=${state}&challenge=${challenge}&nonce=${nonce}`;
   // Better Auth owns provider state, nonce, cookies and the registered HTTPS callbacks.
-  const signIn = await auth.api.signInSocial({
+  const signIn = await authFor(provider).api.signInSocial({
     body: { provider, callbackURL, errorCallbackURL: callbackURL + "&failed=1", disableRedirect: true },
     headers: request.headers,
     asResponse: true,
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
   const { url } = await signIn.json();
   const response = NextResponse.redirect(url, { status: 302, headers: nativeHeaders });
   for (const cookie of signIn.headers.getSetCookie()) response.headers.append("Set-Cookie", cookie);
-  response.cookies.set(nativeCookie, digest(state + "." + challenge + "." + nonce), {
+  response.cookies.set(nativeCookie(provider), digest(state + "." + challenge + "." + nonce), {
     secure: true, httpOnly: true, sameSite: "lax", path: "/", maxAge: 600,
   });
   return response;

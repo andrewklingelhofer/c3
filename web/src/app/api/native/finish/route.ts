@@ -6,11 +6,13 @@ import { digest, grantID, nativeCookie, nativeError, nativeHeaders, randomValue 
 
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
+  const provider = params.get("provider");
+  if (provider !== "google" && provider !== "apple") return nativeError();
   const state = params.get("state") ?? "";
   const challenge = params.get("challenge") ?? "";
   const nonce = params.get("nonce") ?? "";
   if (!randomValue.test(nonce) || !randomValue.test(state) || !randomValue.test(challenge)
-    || request.cookies.get(nativeCookie)?.value !== digest(state + "." + challenge + "." + nonce)) return nativeError();
+    || request.cookies.get(nativeCookie(provider))?.value !== digest(state + "." + challenge + "." + nonce)) return nativeError();
 
   // Never accept a caller-supplied app URL or put a session token in a redirect.
   const url = new URL("otoni-auth://callback");
@@ -29,6 +31,6 @@ export async function GET(request: NextRequest) {
     url.searchParams.set("error", "cancelled");
   }
   const response = new NextResponse(null, { status: 302, headers: { ...nativeHeaders, Location: url.href } });
-  response.cookies.set(nativeCookie, "", { secure: true, httpOnly: true, path: "/", maxAge: 0 });
+  response.cookies.set(nativeCookie(provider), "", { secure: true, httpOnly: true, path: "/", maxAge: 0 });
   return response;
 }

@@ -30,7 +30,7 @@ if (process.env.APPLE_CLIENT_ID && process.env.APPLE_CLIENT_SECRET) {
 
 export const enabledProviders = Object.keys(socialProviders) as Array<"google" | "apple">;
 
-export const auth = betterAuth({
+const options = {
   appName: "Otoni",
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
@@ -51,6 +51,18 @@ export const auth = betterAuth({
     cookies: { state: { attributes: { maxAge: 10 * 60 } } },
   },
   plugins: [bearer(), nextCookies()], // must stay last
+} satisfies BetterAuthOptions;
+
+// Google and Apple may both be open in the same browser. Keep their signed
+// state cookies separate while sharing the same account and session cookies.
+export const auth = betterAuth(options);
+const appleAuth = betterAuth({
+  ...options,
+  advanced: {
+    ...options.advanced,
+    cookies: { state: { ...options.advanced.cookies.state, name: "otoni.apple.state" } },
+  },
 });
+export const authFor = (provider: unknown) => provider === "apple" ? appleAuth : auth;
 
 export type Session = typeof auth.$Infer.Session;

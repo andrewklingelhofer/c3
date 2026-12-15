@@ -6,7 +6,7 @@ export const nativeHeaders = {
   "Referrer-Policy": "no-referrer",
   "X-Robots-Tag": "noindex",
 };
-export const nativeCookie = "__Host-otoni-native";
+export const nativeCookie = (provider: "apple" | "google") => `__Host-otoni-native-${provider}`;
 export const randomValue = /^[A-Za-z0-9_-]{43}$/;
 export const digest = (text: string) => createHash("sha256").update(text).digest("base64url");
 export const grantID = (code: string, challenge: string) => "native:" + digest(code + "." + challenge);
