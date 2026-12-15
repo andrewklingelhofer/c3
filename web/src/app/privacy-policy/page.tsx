@@ -26,7 +26,7 @@ The Otoni apps send your Mac’s screen, your commands and, when you turn it on,
 
 **Microphone.** Otoni uses your iPhone or iPad microphone only while voice is turned on, never in the background. Your voice plays into the “Otoni Microphone” on your Mac, where Skydive in the ChatGPT app can hear it. OpenAI processes it under its own terms and privacy policy. We don’t receive your audio, and Otoni does not record it.
 
-**Camera.** You may scan a pairing code with your device’s camera app. Otoni does not record or upload camera images.
+**Camera.** Otoni uses your camera only while you scan your Mac’s pairing code, in Otoni or with your Camera app. The code is read on your device. Otoni does not record or upload camera images.
 
 You can turn off microphone, screen recording, accessibility and local network access at any time in your device settings. Some features stop working without them.
 
