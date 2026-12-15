@@ -142,7 +142,8 @@ export class HostRoom extends DurableObject<Env> {
   /** Full ticket check: shape/expiry (again), signature with the stored host key, and the deny list. */
   private async authorizeTicket(hostId: string, ticket: string): Promise<{ deviceId: string } | { error: string; status: number }> {
     const pk = await this.ctx.storage.get<string>("pk");
-    if (!pk) return { error: "unknown host", status: 404 };
+    // Same answer as a bad signature, so a probe can't tell whether a Mac ID is registered.
+    if (!pk) return { error: "bad ticket signature", status: 401 };
     const parsed = parseTicket(ticket, hostId);
     if ("error" in parsed) return { error: parsed.error, status: 401 };
     if (!(await verifyTicketSignature(parsed, b64urlDecode(pk)!))) return { error: "bad ticket signature", status: 401 };

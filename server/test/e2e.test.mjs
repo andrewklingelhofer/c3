@@ -207,7 +207,7 @@ test("phone: bad tickets are rejected", async () => {
   const forged = `${b64url(JSON.stringify({ hostId: A.hostId, deviceId: "evil", exp: Date.now() + 86400_000 }))}.${sig}`;
   await expectRejected(phoneRequest(A.hostId, forged), 401, "bad ticket signature");
   // Valid ticket for a host that has never connected.
-  await expectRejected(phoneRequest(B.hostId, mintTicket(B)), 404, "unknown host");
+  await expectRejected(phoneRequest(B.hostId, mintTicket(B)), 401, "bad ticket signature");
 });
 
 test("framing: open/msg/close in both directions, phones are isolated", async () => {
