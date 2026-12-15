@@ -35,18 +35,30 @@ Say what you need on your iPhone. Skydive by OpenAI takes over your Mac, clickin
 
 Sign in with Apple or Google on both devices. Pair through iCloud or scan the QR code on your Mac. You’ll need macOS 26 and iOS or iPadOS 26 or later. The hosted beta requires an invitation.
 
-## Build
+## Run from source
 
-Open the project in Xcode 26 or later. Choose `OtoniMac` for your Mac or `OtoniIOS` for iPhone and iPad.
+You need a Mac with macOS 26 and Xcode 26 or later. Node.js 24 and pnpm 12.18.0 are only needed for the [relay](server/README.md) and the [website](web/README.md).
 
 ```sh
-open Otoni.xcodeproj
+git clone https://github.com/ayush-goyal/otoni.git && cd otoni
 swift test --package-path Packages/OtoniKit
+open Otoni.xcodeproj
 ```
 
-To preview the app without an account or a paired Mac, run `OtoniIOS` in Simulator with the launch arguments `-OtoniPreview working`.
+Choose `OtoniMac` for your Mac or `OtoniIOS` for iPhone and iPad. Out of the box the apps build unsigned, with QR pairing only.
 
-Out of the box the apps build unsigned, with QR pairing only. For device builds, copy [the signing example](Config/Signing.xcconfig.example) to `Config/Signing.xcconfig` (gitignored) and enter your own team and bundle prefix.
+- **Skip the account.** The apps normally require an invited otoni.app account. In Debug builds, set the environment variable `OTONI_ACCOUNT=approved` (Product › Scheme › Edit Scheme › Run › Arguments) to skip it.
+- **Preview without a Mac.** Run `OtoniIOS` in Simulator with the launch argument `-OtoniPreview working`. Other states: `empty`, `session`, `listening`, `connecting`, `fullscreen`.
+- **Run on your devices.** Copy [the signing example](Config/Signing.xcconfig.example) to `Config/Signing.xcconfig` (gitignored) and set your own team and a unique bundle prefix. Turn on iCloud there only if your team has the iCloud container set up.
+- **Use your own relay.** The Mac uses the hosted relay by default. Run [server/](server/README.md) locally or deploy your own, then enter its URL in the Mac app's relay setting.
+- **Project file.** `Otoni.xcodeproj` is generated from [project.yml](project.yml). If you add files or change settings there, run `xcodegen generate` and commit both.
+
+| Path | What it is |
+| --- | --- |
+| `Apps/Mac`, `Apps/iOS`, `Apps/Shared` | The Mac host and the iPhone/iPad client |
+| `Packages/OtoniKit` | Wire protocol, pairing crypto and WebRTC helpers, with tests and a headless `otoni-cli` |
+| `server/` | The relay: a Cloudflare Worker with one Durable Object per Mac |
+| `web/` | otoni.app: landing page, waitlist and account sign-in |
 
 ## Contributing
 

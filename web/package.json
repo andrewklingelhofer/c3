@@ -16,7 +16,8 @@
     "db:studio:prod": "ENV_FILE=.env.prod drizzle-kit studio",
     "apple:secret": "tsx scripts/apple-secret.mts",
     "stats": "tsx scripts/stats.mts",
-    "invite": "tsx scripts/invite.mts"
+    "invite": "tsx scripts/invite.mts",
+    "access-code": "tsx scripts/access-code.mts"
   },
   "dependencies": {
     "@vercel/functions": "^4.0.0",

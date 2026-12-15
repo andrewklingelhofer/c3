@@ -19,8 +19,8 @@ struct OtoniAccountView: View {
     }
     private struct Grant: Decodable { let token: String }
     private enum AuthError: Error { case invalid, expired, storage }
-    private static let origin = URL(string: "https://otoni.app")!
-    private static let scheme = "com.glacierlabs.otoni.auth"
+    private static let origin = AccountStore.origin
+    private static let scheme = AccountStore.callbackScheme
 
     var body: some View {
         VStack(spacing: 18) {

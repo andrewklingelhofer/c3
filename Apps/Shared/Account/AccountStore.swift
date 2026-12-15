@@ -61,12 +61,13 @@ final class AccountStore: ObservableObject {
         }
         Task { await refresh() }
         // Re-check while running, so a revoked or waitlisted account stops working without a relaunch and
-        // the 14-day offline grace really ends: every 30 min, every 2 min while the last check failed,
-        // and when the app comes to the front (at most every 5 min).
+        // the 14-day offline grace really ends. Each check is a server call plus a database query, and the
+        // Mac runs all day, so an approved account checks every 6 h; a waiting one every 30 min (to notice
+        // an invite); every 2 min while the last check failed; and on coming to the front, at most every 30 min.
         recheckTimer = Timer.scheduledTimer(withTimeInterval: 120, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                if case .failed = self.state { await self.refresh() } else if self.sinceLastCheck > 30 * 60 { await self.refresh() }
+                if case .failed = self.state { await self.refresh() } else if self.sinceLastCheck > self.recheckInterval { await self.refresh() }
             }
         }
         #if os(macOS)
@@ -76,7 +77,7 @@ final class AccountStore: ObservableObject {
         #endif
         NotificationCenter.default.addObserver(forName: becameActive, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
-                guard let self, self.sinceLastCheck > 5 * 60 else { return }
+                guard let self, self.sinceLastCheck > 30 * 60 else { return }
                 await self.refresh()
             }
         }
@@ -88,6 +89,7 @@ final class AccountStore: ObservableObject {
     private var recheckTimer: Timer?
     private var lastCheck = Date.distantPast
     private var sinceLastCheck: TimeInterval { Date().timeIntervalSince(lastCheck) }
+    private var recheckInterval: TimeInterval { isApproved ? 6 * 3600 : 30 * 60 }
 
     func refresh() async {
         if debugForced { return }
