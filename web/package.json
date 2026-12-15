@@ -10,9 +10,9 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:migrate:prod": "ENV_FILE=.env.production.local drizzle-kit migrate",
+    "db:migrate:prod": "ENV_FILE=.env.prod drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
-    "db:studio:prod": "ENV_FILE=.env.production.local drizzle-kit studio",
+    "db:studio:prod": "ENV_FILE=.env.prod drizzle-kit studio",
     "apple:secret": "tsx scripts/apple-secret.mts",
     "stats": "tsx scripts/stats.mts",
     "invite": "tsx scripts/invite.mts"

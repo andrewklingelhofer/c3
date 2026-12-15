@@ -1,7 +1,7 @@
 import { config } from "dotenv";
 import { defineConfig } from "drizzle-kit";
 
-// ENV_FILE=.env.production.local targets production on purpose; default is local dev.
+// ENV_FILE=.env.prod targets production on purpose; default is local dev.
 config({ path: process.env.ENV_FILE ? [process.env.ENV_FILE] : [".env.local", ".env"], quiet: true });
 
 export default defineConfig({
