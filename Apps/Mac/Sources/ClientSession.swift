@@ -1,0 +1,176 @@
+import Foundation
+import TetherCore
+@preconcurrency import WebRTC
+
+/// One connected phone: handshake, then encrypted signaling for the media session.
+/// Media is either live WebRTC video (`HostPeer`) or glance frames (`GlanceStreamer`).
+/// Lives on the main queue.
+final class ClientSession: Identifiable {
+    enum Media: Equatable { case none, live, glance }
+
+    let id = UUID()
+    let channel: SignalingChannel
+    private let handshake: HostHandshake
+    private var secure: SecureChannel?
+    private var peer: HostPeer?
+    private var glance: GlanceStreamer?
+    private let injector: InputInjector
+    private let hostInfo: () -> HostInfo
+
+    private(set) var deviceId: String?
+    private(set) var deviceName: String?
+    private(set) var media: Media = .none
+
+    var onAuthenticated: ((ClientSession) -> Void)?
+    var onHandshakeFailed: ((ClientSession) -> Void)?
+    var onChange: ((ClientSession) -> Void)?
+    var onClosed: ((ClientSession) -> Void)?
+
+    init(channel: SignalingChannel, identity: HostIdentity, injector: InputInjector, hostInfo: @escaping () -> HostInfo) {
+        self.channel = channel
+        self.injector = injector
+        self.hostInfo = hostInfo
+        handshake = HostHandshake(hostId: identity.hostId, hostName: identity.hostName, privateKey: identity.privateKey, store: identity)
+    }
+
+    func start() {
+        channel.onMessage = { [weak self] in self?.receive($0) }
+        channel.onState = { [weak self] state in
+            guard let self, case .closed = state else { return }
+            self.stopMedia()
+            self.onClosed?(self)
+        }
+        channel.start()
+        // Drop connections that never finish the handshake.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            if let self, self.secure == nil { self.channel.close() }
+        }
+    }
+
+    func disconnect(reason: String) {
+        send(.bye(reason: reason))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.channel.close() }
+    }
+
+    private func receive(_ message: WireMessage) {
+        guard secure != nil else { return runHandshake(message) }
+        guard case .sealed(let s) = message, let msg = try? secure?.open(s) else {
+            channel.close()
+            return
+        }
+        handle(msg)
+    }
+
+    private func runHandshake(_ message: WireMessage) {
+        for step in handshake.handle(message) {
+            switch step {
+            case .send(let m):
+                channel.send(m)
+            case .fail(let r):
+                channel.send(.rejected(r))
+                onHandshakeFailed?(self)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.channel.close() }
+            case .established(let peerId, let peerName, let ch):
+                secure = ch
+                deviceId = peerId
+                deviceName = peerName
+                onAuthenticated?(self)
+                send(.hostInfo(hostInfo()))
+            }
+        }
+    }
+
+    private func handle(_ message: SessionMessage) {
+        switch message {
+        case .startStream(let req):
+            if ProcessInfo.processInfo.environment["TETHER_FORCE_GLANCE"] != nil {
+                // Debug: behave as if no direct path exists so glance mode can be tested on one machine.
+                return
+            }
+            startLive(req)
+        case .startGlance(let req):
+            startGlance(req)
+        case .frameAck:
+            glance?.ack()
+        case .requestKeyframe:
+            glance?.requestKeyframe()
+        case .input(let e):
+            if case .ping(let t) = e { send(.hostEvent(.pong(sentAt: t))) } else { injector.handle(e) }
+        case .answer, .ice:
+            peer?.handle(message)
+        case .bye:
+            channel.close()
+        case .offer, .hostInfo, .frame, .video, .hostEvent, .relayAccess:
+            break
+        }
+    }
+
+    // MARK: Media
+
+    private func startLive(_ req: StreamRequest) {
+        stopMedia()
+        guard Permissions.screenRecording else {
+            send(.bye(reason: "Screen Recording permission is not granted on the Mac."))
+            return
+        }
+        guard let p = HostPeer(request: req, injector: injector) else {
+            send(.bye(reason: "Could not create a WebRTC session."))
+            return
+        }
+        peer = p
+        p.onSignal = { [weak self] in self?.send($0) }
+        p.onConnectionState = { [weak self] state in
+            guard let self else { return }
+            if state == .connected { self.media = .live }
+            self.onChange?(self)
+        }
+        injector.onNotice = { [weak p] text in p?.sendNotice(text) }
+        Task { @MainActor in
+            do { try await p.start() } catch {
+                self.send(.bye(reason: "Could not start screen capture: \(error.localizedDescription)"))
+            }
+        }
+    }
+
+    private func startGlance(_ req: GlanceRequest) {
+        stopMedia()
+        guard Permissions.screenRecording else {
+            send(.bye(reason: "Screen Recording permission is not granted on the Mac."))
+            return
+        }
+        let g = GlanceStreamer(request: req)
+        glance = g
+        media = .glance
+        onChange?(self)
+        g.onFrame = { [weak self] in self?.send(.frame($0)) }
+        g.onVideo = { [weak self] in self?.send(.video($0)) }
+        injector.onNotice = { [weak self] text in DispatchQueue.main.async { self?.send(.hostEvent(.notice(text))) } }
+        Task { @MainActor in
+            do { try await g.start(injector: injector) } catch {
+                self.send(.bye(reason: "Could not start screen capture: \(error.localizedDescription)"))
+            }
+        }
+    }
+
+    func sendMessage(_ m: SessionMessage) { send(m) }
+
+    /// Sends over the WebRTC data channel when it's up, otherwise over the encrypted signaling channel.
+    func sendHostEvent(_ e: HostEvent) {
+        if let peer, peer.sendHostEvent(e) { return }
+        send(.hostEvent(e))
+    }
+
+    private func stopMedia() {
+        peer?.close()
+        peer = nil
+        glance?.stop()
+        glance = nil
+        media = .none
+    }
+
+    private func send(_ message: SessionMessage) {
+        guard var s = secure, let wire = try? s.seal(message) else { return }
+        secure = s
+        channel.send(wire)
+    }
+}

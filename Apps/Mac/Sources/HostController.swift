@@ -1,0 +1,351 @@
+import AppKit
+import Combine
+import Foundation
+import IOKit.pwr_mgt
+import ScreenCaptureKit
+import ServiceManagement
+import TetherCore
+
+@MainActor
+final class HostController: ObservableObject {
+    /// Signaling port (TETHER_DEBUG_PORT overrides it in Debug builds, e.g. to run two hosts side by side).
+    nonisolated static let port: UInt16 = {
+        #if DEBUG
+        if let p = ProcessInfo.processInfo.environment["TETHER_DEBUG_PORT"].flatMap(UInt16.init) { return p }
+        #endif
+        return TetherConstants.defaultPort
+    }()
+
+    @Published private(set) var permissions = Permissions.current
+    @Published private(set) var listenerStatus = "Starting…"
+    @Published private(set) var pairedDevices: [HostIdentity.PairedDevice] = []
+    @Published private(set) var cloudDevices: [CloudDeviceRecord] = []
+    @Published private(set) var connectedDevice: String?
+    @Published private(set) var media: ClientSession.Media = .none
+    @Published private(set) var invite: PairingInvite?
+    @Published private(set) var addresses: [String] = []
+    @Published var keepAwake: Bool = UserDefaults.standard.object(forKey: "keepAwake") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(keepAwake, forKey: "keepAwake")
+            Perf.measure("updatePower()") { updatePower() }
+        }
+    }
+    @Published var skydiveShortcut: String = UserDefaults.standard.string(forKey: "skydiveShortcut") ?? "" {
+        didSet { UserDefaults.standard.set(skydiveShortcut, forKey: "skydiveShortcut") }
+    }
+    @Published var launchAtLogin: Bool = Perf.measure("SMAppService.status") { SMAppService.mainApp.status == .enabled } {
+        didSet {
+            do {
+                if launchAtLogin { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            } catch {
+                NSLog("Otoni: launch at login failed: \(error)")
+            }
+        }
+    }
+
+    var iCloudStatus: String { Perf.measure("iCloudStatus") { iCloudStatusImpl } }
+    private var iCloudStatusImpl: String {
+        if !CloudDirectory.isEnabled { return "Off in this build. Pair with a QR code instead." }
+        if !CloudDirectory.isSignedIn { return "Sign in to iCloud in System Settings to connect automatically." }
+        return "On. iPhones signed in to your Apple ID find this Mac automatically."
+    }
+
+    var isSetUp: Bool { permissions.screenRecording && permissions.accessibility }
+
+    // MARK: Skydive + voice
+
+    @Published private(set) var skydiveState = SkydiveState(installed: SkydiveBridge.isInstalled)
+    @Published private(set) var voiceStatus = VoiceStatus(available: VirtualMicrophone.isSupported, active: false)
+    /// The virtual microphone has worked at least once on this Mac (permission granted).
+    @Published private(set) var voiceReady = UserDefaults.standard.bool(forKey: "voiceVerified")
+    var skydiveInstalled: Bool { Perf.measure("skydiveInstalled") { SkydiveBridge.isInstalled } }
+    let skydive = SkydiveBridge()
+    let microphone = VirtualMicrophone()
+    private var voiceCheck = false
+
+    /// Creates "Otoni Microphone" once so macOS asks for System Audio Recording, then removes it again.
+    func setUpVoice() {
+        voiceCheck = true
+        microphone.activate()
+    }
+
+    let identity = HostIdentity()
+    let tunnel = TunnelManager(localPort: HostController.port)
+    let relay = RelayClient()
+    private var relayObserver: AnyCancellable?
+    private let injector = InputInjector()
+    private lazy var server = SignalingServer(port: HostController.port, serviceName: identity.hostId)
+    private var sessions: [UUID: ClientSession] = [:]
+    private var active: ClientSession?
+    private let idleSleep = PowerAssertion()
+    private let displaySleep = PowerAssertion()
+    private var timers: [Timer] = []
+    private var tunnelObserver: AnyCancellable?
+
+    init() {
+        Perf.startWatchdog()
+        Perf.log("HostController.init begin")
+        Perf.measure("restoreAfterCrash") { VirtualMicrophone.restoreAfterCrash() }
+        injector.skydive = skydive
+        injector.microphone = microphone
+        skydive.activateMicrophone = { [microphone] in microphone.activate() }
+        injector.onVoicePaused = { [weak self] message in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.active?.sendHostEvent(.voice(VoiceStatus(available: true, active: false, message: message)))
+            }
+        }
+        skydive.speakText = { [microphone] in microphone.speak($0) }
+        skydive.onState = { [weak self] state in
+            guard let self else { return }
+            self.skydiveState = state
+            self.active?.sendHostEvent(.skydive(state))
+        }
+        skydive.onNotice = { [weak self] in self?.active?.sendHostEvent(.notice($0)) }
+        microphone.onStatus = { [weak self] status in
+            guard let self else { return }
+            self.voiceStatus = status
+            if status.active, !self.voiceReady {
+                self.voiceReady = true
+                UserDefaults.standard.set(true, forKey: "voiceVerified")
+            }
+            if self.voiceCheck, status.active {
+                self.voiceCheck = false
+                if self.active == nil { self.microphone.deactivate() }
+            }
+            self.active?.sendHostEvent(.voice(status))
+        }
+        Perf.measure("skydive.start()") { skydive.start() }
+        refresh()
+        Perf.measure("refreshDevices()") { refreshDevices() }
+        identity.onDevicesChanged = { [weak self] in self?.refreshDevices() }
+        CloudDirectory.shared.observe { [weak self] in Task { @MainActor in self?.refreshDevices() } }
+
+        server.onState = { [weak self] in self?.listenerStatus = $0 }
+        server.onConnection = { [weak self] in self?.accept($0) }
+        Perf.measure("server.start()") { server.start() }
+
+        relay.onChannel = { [weak self] in self?.accept($0) }
+        relayObserver = relay.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        Perf.measure("relay.start()") { relay.start() }
+
+        tunnel.onURLChange = { [weak self] _ in self?.publishToCloud() }
+        tunnelObserver = tunnel.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        Perf.measure("tunnel.start()") { tunnel.start() }
+
+        updatePower()
+        timers.append(Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                let now = Perf.measure("Permissions.current") { Permissions.current }
+                if now != self.permissions { self.permissions = now } // don't re-render windows when nothing changed
+            }
+        })
+        // Addresses change when you switch networks; keep iCloud current.
+        timers.append(Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.publishToCloud() }
+        })
+        Perf.measure("publishToCloud()") { publishToCloud() }
+
+        #if DEBUG
+        let env = ProcessInfo.processInfo.environment
+        if env["TETHER_DEBUG_LOG_SKYDIVE"] != nil {
+            let prev = skydive.onState
+            skydive.onState = { s in
+                print("SKYDIVE running=\(s.running) launcher=\(s.launcherVisible) input=\(s.input.debugDescription) buttons=\(s.buttons) lines=\(s.lines)")
+                fflush(stdout)
+                prev?(s)
+            }
+            let prevMic = microphone.onStatus
+            microphone.onStatus = { st in
+                print("VOICE \(st) defaultInput=\(CoreAudio.defaultInputDevice().flatMap(CoreAudio.uid(of:)) ?? "nil")")
+                fflush(stdout)
+                prevMic?(st)
+            }
+        }
+        // TETHER_DEBUG_SKYDIVE_SEND="text": type it into Skydive and submit, as if from the phone.
+        if let text = env["TETHER_DEBUG_SKYDIVE_SEND"] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.injector.handle(.skydive(.send(text: text, submit: true))) }
+        }
+        // TETHER_DEBUG_VOICE_FILE=/path.pcm (16 kHz mono s16le): play it into Otoni Microphone, as if spoken on the phone.
+        if let path = env["TETHER_DEBUG_VOICE_FILE"], let pcm = FileManager.default.contents(atPath: path) {
+            DispatchQueue.global().asyncAfter(deadline: .now() + 2) { [injector] in
+                injector.handle(.voice(.begin(sampleRate: 16_000)))
+                // Wait until Skydive is actually listening (can take ~8 s).
+                for _ in 0..<60 where !(self.skydive.state.isListening) { Thread.sleep(forTimeInterval: 0.2) }
+                Thread.sleep(forTimeInterval: 0.5)
+                var seq = 0
+                for start in stride(from: 0, to: pcm.count, by: 1280) {
+                    seq += 1
+                    injector.handle(.voice(.chunk(seq: seq, pcm: pcm.subdata(in: start..<min(start + 1280, pcm.count)))))
+                    Thread.sleep(forTimeInterval: 0.04)
+                }
+                injector.handle(.voice(.end))
+                print("VOICE file played (\(pcm.count / 32000)s)"); fflush(stdout)
+                Thread.sleep(forTimeInterval: Double(env["TETHER_DEBUG_VOICE_WAIT"] ?? "15") ?? 15)
+                injector.handle(.skydive(.stop))
+                injector.endVoiceSession()
+                Thread.sleep(forTimeInterval: 1)
+                print("VOICE test done; default input now \(CoreAudio.defaultInputDevice().flatMap(CoreAudio.uid(of:)) ?? "nil")"); fflush(stdout)
+            }
+        }
+        // For automated testing: TETHER_DEBUG_INVITE_PATH=/path makes the host write a fresh pairing link there.
+        // TETHER_DEBUG_TUNNEL_ONLY=1 leaves only the tunnel URL in it, to test the remote path.
+        if let path = ProcessInfo.processInfo.environment["TETHER_DEBUG_INVITE_PATH"] {
+            Task {
+                let tunnelOnly = ProcessInfo.processInfo.environment["TETHER_DEBUG_TUNNEL_ONLY"] != nil
+                if tunnelOnly { while tunnel.url == nil { try? await Task.sleep(for: .milliseconds(300)) } }
+                let addrs = tunnelOnly ? [] : ["127.0.0.1"] + (await NetworkAddresses.pairingAddresses())
+                let inv = identity.makeInvite(port: HostController.port, addresses: addrs, tunnelURL: tunnel.url?.absoluteString)
+                invite = inv
+                try? inv.url.absoluteString.write(toFile: path, atomically: true, encoding: .utf8)
+            }
+        }
+        #endif
+    }
+
+    // MARK: Pairing
+
+    func createInvite() {
+        Task {
+            let addrs = await NetworkAddresses.pairingAddresses()
+            invite = identity.makeInvite(port: HostController.port, addresses: addrs, tunnelURL: tunnel.url?.absoluteString)
+        }
+    }
+
+    func cancelInvite() {
+        identity.cancelInvites()
+        invite = nil
+    }
+
+    func unpair(_ id: String) {
+        identity.remove(id)
+        relay.revoke(id)
+        refreshDevices()
+        for s in sessions.values where s.deviceId == id { s.disconnect(reason: "This device was removed on the Mac.") }
+    }
+
+    func disconnectAll() {
+        for s in sessions.values { s.disconnect(reason: "Disconnected from the Mac.") }
+    }
+
+    private func refreshDevices() {
+        pairedDevices = identity.devices.values.sorted { $0.pairedAt > $1.pairedAt }
+        cloudDevices = identity.cloudDevices
+    }
+
+    /// Tell my other devices (same Apple ID) how to reach this Mac right now.
+    private func publishToCloud() {
+        Task {
+            let addrs = await NetworkAddresses.pairingAddresses()
+            addresses = addrs
+            guard CloudDirectory.isEnabled else { return }
+            Perf.log("publishToCloud: publishing")
+            // Relay tickets for my other iCloud devices, so a phone can connect from anywhere without ever pairing on the LAN.
+            var tickets: [String: String] = [:]
+            if relay.isConfigured {
+                for d in identity.cloudDevices { tickets[d.deviceId] = relay.ticket(for: d.deviceId) }
+            }
+            Perf.measure("CloudDirectory.publish") { CloudDirectory.shared.publish(CloudHostRecord(
+                hostId: identity.hostId, name: identity.hostName, publicKey: identity.privateKey.publicKey.rawRepresentation,
+                port: HostController.port, addresses: addrs, tunnelURL: tunnel.url?.absoluteString,
+                relayURL: relay.isConfigured ? relay.baseURL : nil, relayHostId: relay.isConfigured ? relay.hostId : nil,
+                relayTickets: tickets.isEmpty ? nil : tickets
+            )) }
+        }
+    }
+
+    // MARK: Sessions
+
+    private func accept(_ channel: SignalingChannel) {
+        let s = ClientSession(channel: channel, identity: identity, injector: injector) { [weak self] in
+            self?.hostInfo() ?? HostInfo(hostName: "Mac", displays: [], chatGPTInstalled: false, permissions: Permissions.current)
+        }
+        sessions[s.id] = s
+        s.onAuthenticated = { [weak self] s in
+            guard let self else { return }
+            // One controller at a time. The newest connection wins (e.g. phone reconnecting after a network switch).
+            if let old = self.active, old.id != s.id { old.disconnect(reason: "Another device connected.") }
+            self.active = s
+            if let id = s.deviceId { self.identity.markSeen(id) }
+            if let inv = self.invite, self.identity.inviteToken(id: inv.inviteId) == nil { self.invite = nil }
+            s.sendHostEvent(.skydive(self.skydive.state))
+            if let id = s.deviceId, let access = self.relay.access(for: id) { s.sendMessage(.relayAccess(access)) }
+            s.sendHostEvent(.voice(self.microphone.status))
+            self.refresh()
+        }
+        s.onHandshakeFailed = { [weak self] s in self?.server.recordFailure(key: s.channel.peerKey) }
+        s.onChange = { [weak self] _ in self?.refresh() }
+        s.onClosed = { [weak self] s in
+            guard let self else { return }
+            self.sessions[s.id] = nil
+            if self.active?.id == s.id {
+                self.active = nil
+                self.injector.endVoiceSession()
+            }
+            self.refresh()
+        }
+        s.start()
+    }
+
+    private func refresh() {
+        skydive.readsReplies = active != nil || ProcessInfo.processInfo.environment["TETHER_DEBUG_LOG_SKYDIVE"] != nil
+        connectedDevice = active?.deviceName
+        media = active?.media ?? .none
+        updatePower()
+    }
+
+    private func hostInfo() -> HostInfo {
+        let displays = NSScreen.screens.compactMap { screen -> DisplayInfo? in
+            guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else { return nil }
+            return DisplayInfo(id: id, name: screen.localizedName, widthPoints: Int(screen.frame.width),
+                               heightPoints: Int(screen.frame.height), isMain: id == CGMainDisplayID())
+        }
+        let chatGPT = NSWorkspace.shared.urlForApplication(withBundleIdentifier: TetherConstants.chatGPTBundleID) != nil
+        return HostInfo(hostName: identity.hostName, displays: displays, chatGPTInstalled: chatGPT, permissions: Permissions.current)
+    }
+
+    // MARK: Power
+
+    /// Keep the Mac reachable (no idle sleep) and keep the display on while streaming,
+    /// otherwise the screen locks and capture shows the lock screen.
+    private func updatePower() {
+        if keepAwake {
+            idleSleep.hold(kIOPMAssertionTypePreventUserIdleSystemSleep as String, reason: "Otoni: reachable from your phone")
+        } else {
+            idleSleep.release()
+        }
+        if media != .none {
+            displaySleep.hold(kIOPMAssertionTypePreventUserIdleDisplaySleep as String, reason: "Otoni: streaming to your phone")
+        } else {
+            displaySleep.release()
+        }
+    }
+
+    func requestScreenRecording() { Permissions.requestScreenRecording() }
+
+    /// macOS 15+ shows a second prompt ("…bypass the system private window picker…") the first time an app
+    /// captures the screen directly, separate from the Screen Recording permission. Call this right after
+    /// Screen Recording is granted (in onboarding) so that prompt appears there, not later when the phone
+    /// connects. Does one tiny off-screen capture and throws the result away.
+    @Published private(set) var screenCaptureConfirmed = UserDefaults.standard.bool(forKey: "screenCaptureConfirmed")
+
+    func confirmScreenCapture() {
+        guard Permissions.screenRecording else { return }
+        Task {
+            do {
+                let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+                guard let display = content.displays.first else { return }
+                let cfg = SCStreamConfiguration()
+                cfg.width = 64
+                cfg.height = 40
+                _ = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(display: display, excludingWindows: []), configuration: cfg)
+                screenCaptureConfirmed = true
+                UserDefaults.standard.set(true, forKey: "screenCaptureConfirmed")
+            } catch {
+                NSLog("Otoni: test capture failed: \(error)")
+            }
+        }
+    }
+    func requestAccessibility() { Permissions.requestAccessibility() }
+}

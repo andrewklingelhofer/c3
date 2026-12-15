@@ -1,0 +1,167 @@
+import CoreMedia
+import Foundation
+import ScreenCaptureKit
+
+/// Captures one display with ScreenCaptureKit and hands frames to `onFrame`
+/// (WebRTC video source for live mode, JPEG encoder for glance mode).
+///
+/// ScreenCaptureKit only delivers frames when something on screen changes. For live WebRTC video
+/// the last frame is re-sent about once a second so a new viewer never sees a black screen.
+final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
+    struct Target {
+        var displayID: CGDirectDisplayID
+        /// Display bounds in global points (top-left origin). Used to map normalized input.
+        var boundsInPoints: CGRect
+        var pixelSize: CGSize
+    }
+
+    private let repeatIdleFrames: Bool
+    #if DEBUG
+    private let synthetic = Synthetic()
+    private var syntheticFPS = 30
+    #endif
+    /// Called on the capture queue with each new frame and its timestamp in nanoseconds.
+    var onFrame: ((CVPixelBuffer, Int64) -> Void)?
+    private let queue = DispatchQueue(label: "tether.capture", qos: .userInteractive)
+    private var stream: SCStream?
+    private var lastBuffer: CVPixelBuffer?
+    private var lastFrameAt: UInt64 = 0
+    private var repeatTimer: DispatchSourceTimer?
+    var onStop: ((Error?) -> Void)?
+
+    init(repeatIdleFrames: Bool) {
+        self.repeatIdleFrames = repeatIdleFrames
+    }
+
+    /// Starts capturing. Returns what is being captured so input can be mapped back onto it.
+    func start(displayID requested: CGDirectDisplayID?, maxLongEdge: Int, maxFramerate: Int) async throws -> Target {
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let mainID = CGMainDisplayID()
+        guard let display = content.displays.first(where: { $0.displayID == (requested ?? mainID) }) ?? content.displays.first else {
+            throw NSError(domain: "Otoni", code: 1, userInfo: [NSLocalizedDescriptionKey: "No display available to capture"])
+        }
+
+        let mode = CGDisplayCopyDisplayMode(display.displayID)
+        let nativeW = CGFloat(mode?.pixelWidth ?? display.width * 2)
+        let nativeH = CGFloat(mode?.pixelHeight ?? display.height * 2)
+        let scale = min(1, CGFloat(maxLongEdge) / max(nativeW, nativeH))
+        // Even dimensions keep the H.264 encoder happy.
+        let w = Int(nativeW * scale) & ~1
+        let h = Int(nativeH * scale) & ~1
+
+        let config = SCStreamConfiguration()
+        config.width = w
+        config.height = h
+        config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(max(1, maxFramerate)))
+        #if DEBUG
+        syntheticFPS = maxFramerate
+        #endif
+        config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+        config.colorSpaceName = CGColorSpace.sRGB
+        config.showsCursor = true
+        config.queueDepth = 5
+        config.capturesAudio = false
+
+        let filter = SCContentFilter(display: display, excludingApplications: [], exceptingWindows: [])
+        let stream = SCStream(filter: filter, configuration: config, delegate: self)
+        try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
+        try await stream.startCapture()
+        self.stream = stream
+        if repeatIdleFrames { startRepeatTimer() }
+
+        return Target(displayID: display.displayID,
+                      boundsInPoints: CGDisplayBounds(display.displayID),
+                      pixelSize: CGSize(width: w, height: h))
+    }
+
+    func stop() {
+        #if DEBUG
+        synthetic.stop()
+        #endif
+        repeatTimer?.cancel()
+        repeatTimer = nil
+        let s = stream
+        stream = nil
+        queue.async { self.lastBuffer = nil }
+        Task { try? await s?.stopCapture() }
+    }
+
+    // MARK: SCStreamOutput
+
+    func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard type == .screen, sampleBuffer.isValid, let pixelBuffer = sampleBuffer.imageBuffer else { return }
+        #if DEBUG
+        if Synthetic.enabled { return synthetic.feed(pixelBuffer, fps: syntheticFPS) { [weak self] in self?.emit($0) } }
+        #endif
+        lastBuffer = pixelBuffer
+        emit(pixelBuffer)
+    }
+
+    func stream(_ stream: SCStream, didStopWithError error: Error) {
+        onStop?(error)
+    }
+
+    // MARK: Private
+
+    private func emit(_ pixelBuffer: CVPixelBuffer) {
+        let now = DispatchTime.now().uptimeNanoseconds
+        lastFrameAt = now
+        onFrame?(pixelBuffer, Int64(now))
+    }
+
+    private func startRepeatTimer() {
+        let t = DispatchSource.makeTimerSource(queue: queue)
+        t.schedule(deadline: .now() + .milliseconds(300), repeating: .milliseconds(500))
+        t.setEventHandler { [weak self] in
+            guard let self, let buf = self.lastBuffer else { return }
+            if DispatchTime.now().uptimeNanoseconds - self.lastFrameAt > 900_000_000 { self.emit(buf) }
+        }
+        t.resume()
+        repeatTimer = t
+    }
+}
+
+
+#if DEBUG
+/// Benchmark helper (TETHER_DEBUG_SYNTHETIC=1): takes the first real frame and scrolls it continuously at the
+/// requested frame rate, like scrolling a long page, so streaming can be measured without touching the screen.
+final class Synthetic {
+    static let enabled = ProcessInfo.processInfo.environment["TETHER_DEBUG_SYNTHETIC"] != nil
+    private var base: CIImage?
+    private var timer: DispatchSourceTimer?
+    private var pool: CVPixelBufferPool?
+    private let context = CIContext()
+    private var offset: CGFloat = 0
+    private let queue = DispatchQueue(label: "tether.synthetic")
+
+    func feed(_ first: CVPixelBuffer, fps: Int, emit: @escaping (CVPixelBuffer) -> Void) {
+        guard base == nil else { return }
+        let w = CVPixelBufferGetWidth(first), h = CVPixelBufferGetHeight(first)
+        base = CIImage(cvPixelBuffer: first)
+        let attrs: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey: w,
+                                      kCVPixelBufferHeightKey: h, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary]
+        CVPixelBufferPoolCreate(nil, nil, attrs as CFDictionary, &pool)
+        let t = DispatchSource.makeTimerSource(queue: queue)
+        t.schedule(deadline: .now(), repeating: .nanoseconds(1_000_000_000 / max(1, fps)))
+        t.setEventHandler { [weak self] in
+            guard let self, let base = self.base, let pool = self.pool else { return }
+            var out: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, pool, &out)
+            guard let out else { return }
+            self.offset = (self.offset + 6).truncatingRemainder(dividingBy: CGFloat(h))
+            let a = base.transformed(by: CGAffineTransform(translationX: 0, y: self.offset))
+            let b = base.transformed(by: CGAffineTransform(translationX: 0, y: self.offset - CGFloat(h)))
+            self.context.render(a.composited(over: b).cropped(to: base.extent), to: out)
+            emit(out)
+        }
+        t.resume()
+        timer = t
+    }
+
+    func stop() {
+        timer?.cancel()
+        timer = nil
+        base = nil
+    }
+}
+#endif
