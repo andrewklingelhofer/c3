@@ -1,7 +1,8 @@
 import { config } from "dotenv";
 import { defineConfig } from "drizzle-kit";
 
-config({ path: [".env.local", ".env"] });
+// ENV_FILE=.env.production.local targets production on purpose; default is local dev.
+config({ path: process.env.ENV_FILE ? [process.env.ENV_FILE] : [".env.local", ".env"], quiet: true });
 
 export default defineConfig({
   schema: "./src/db/schema.ts",

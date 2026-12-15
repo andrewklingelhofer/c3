@@ -7,7 +7,7 @@
 import { config } from "dotenv";
 import { Client } from "pg";
 
-config({ path: [".env.local", ".env"] });
+config({ path: process.env.ENV_FILE ? [process.env.ENV_FILE] : [".env.local", ".env"], quiet: true });
 
 const n = Number(process.argv[2] ?? 0);
 const apply = process.argv.includes("--apply");

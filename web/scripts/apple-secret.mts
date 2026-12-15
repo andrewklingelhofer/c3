@@ -9,7 +9,7 @@ import { config } from "dotenv";
 import { createPrivateKey, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-config({ path: [".env.local", ".env"] });
+config({ path: process.env.ENV_FILE ? [process.env.ENV_FILE] : [".env.local", ".env"], quiet: true });
 
 const teamId = req("APPLE_TEAM_ID");
 const keyId = req("APPLE_KEY_ID");
