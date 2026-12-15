@@ -12,7 +12,7 @@ const STEPS = [
 const POINTS = [
   { title: "Works from anywhere", body: "Same Wi‑Fi, Tailscale or an encrypted relay. It finds the fastest way to your Mac on its own." },
   { title: "Watch it work", body: "A live view of your Mac on your phone, so you always know what it’s doing." },
-  { title: "Private by design", body: "End‑to‑end encrypted between your iPhone and your Mac. We never see your screen." },
+  { title: "Set up in a minute", body: "Open Otoni on your Mac and your iPhone finds it through iCloud. No port forwarding, no VPN." },
 ];
 
 function Cells({ items }: { items: { title: string; body: string }[] }) {
