@@ -356,8 +356,7 @@ final class InputInjector {
         let saved: [[NSPasteboard.PasteboardType: Data]] = (pb.pasteboardItems ?? []).map { item in
             Dictionary(uniqueKeysWithValues: item.types.compactMap { t in item.data(forType: t).map { (t, $0) } })
         }
-        pb.clearContents()
-        pb.setString(text, forType: .string)
+        pb.setConcealedString(text)
         press(.character("v"), [.command])
         // Restore the user's clipboard once the paste has been consumed.
         queue.asyncAfter(deadline: .now() + 0.6) {
@@ -467,4 +466,18 @@ final class InputInjector {
         ";": kVK_ANSI_Semicolon, "'": kVK_ANSI_Quote, ",": kVK_ANSI_Comma, ".": kVK_ANSI_Period,
         "/": kVK_ANSI_Slash, "\\": kVK_ANSI_Backslash, "`": kVK_ANSI_Grave, " ": kVK_Space,
     ]
+}
+
+extension NSPasteboard {
+    /// Puts dictated or typed text on the pasteboard just for a synthesized ⌘V: kept off Universal Clipboard
+    /// (`currentHostOnly`) and marked transient and concealed (nspasteboard.org) so clipboard managers and
+    /// history tools skip it.
+    func setConcealedString(_ text: String) {
+        prepareForNewContents(with: .currentHostOnly)
+        let item = NSPasteboardItem()
+        item.setString(text, forType: .string)
+        item.setData(Data(), forType: PasteboardType("org.nspasteboard.TransientType"))
+        item.setData(Data(), forType: PasteboardType("org.nspasteboard.ConcealedType"))
+        writeObjects([item])
+    }
 }

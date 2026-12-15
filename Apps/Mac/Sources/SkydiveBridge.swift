@@ -528,8 +528,7 @@ enum Keys {
         let saved = (pb.pasteboardItems ?? []).map { item in
             Dictionary(uniqueKeysWithValues: item.types.compactMap { t in item.data(forType: t).map { (t, $0) } })
         }
-        pb.clearContents()
-        pb.setString(text, forType: .string)
+        pb.setConcealedString(text)
         press(9, flags: .maskCommand) // ⌘V
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.8) {
             pb.clearContents()
