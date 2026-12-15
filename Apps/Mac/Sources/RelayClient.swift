@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 import Network
 import Security
-import TetherCore
+import OtoniCore
 
 /// Anything ClientSession can run the Otoni handshake over: a direct WebSocket or a relayed phone.
 protocol SignalingChannel: AnyObject {
@@ -29,7 +29,7 @@ final class RelayClient: ObservableObject {
     enum Status: Equatable { case off, connecting, online, failed(String) }
 
     @Published private(set) var status: Status = .off
-    @Published private(set) var baseURL: String = UserDefaults.standard.string(forKey: "relayURL") ?? TetherConstants.defaultRelayURL ?? ""
+    @Published private(set) var baseURL: String = UserDefaults.standard.string(forKey: "relayURL") ?? OtoniConstants.defaultRelayURL ?? ""
 
     /// Saves a new relay URL and reconnects (once, on submit; not per keystroke). Empty = relay off.
     /// Returns false for something that isn't an http(s) URL.
@@ -212,7 +212,7 @@ final class RelayClient: ObservableObject {
     }
 
     private static func loadOrCreateSigningKey() -> Curve25519.Signing.PrivateKey {
-        let data = KeychainKey.loadOrCreate(service: "dev.tether.host-signing-key", account: "ed25519", label: "Otoni relay identity") {
+        let data = KeychainKey.loadOrCreate(service: "dev.otoni.host-signing-key", account: "ed25519", label: "Otoni relay identity") {
             Curve25519.Signing.PrivateKey().rawRepresentation
         }
         return (try? Curve25519.Signing.PrivateKey(rawRepresentation: data)) ?? Curve25519.Signing.PrivateKey()
@@ -239,7 +239,7 @@ final class RelayChannel: SignalingChannel {
     func start() { onState?(.ready) }
 
     func send(_ message: WireMessage) {
-        guard !closed, let data = try? TetherCoding.encode(message), let s = String(data: data, encoding: .utf8) else { return }
+        guard !closed, let data = try? OtoniCoding.encode(message), let s = String(data: data, encoding: .utf8) else { return }
         Task { @MainActor in relay?.send(cid: cid, text: s) }
     }
 
@@ -250,7 +250,7 @@ final class RelayChannel: SignalingChannel {
     }
 
     func deliver(_ text: String) {
-        guard !closed, let data = text.data(using: .utf8), let m = try? TetherCoding.decode(WireMessage.self, from: data) else { return }
+        guard !closed, let data = text.data(using: .utf8), let m = try? OtoniCoding.decode(WireMessage.self, from: data) else { return }
         onMessage?(m)
     }
 

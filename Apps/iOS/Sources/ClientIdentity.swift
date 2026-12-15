@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 import Security
-import TetherCore
+import OtoniCore
 import UIKit
 
 /// A Mac this phone has paired with.
@@ -135,7 +135,7 @@ final class ClientIdentity: ObservableObject {
     private static func loadOrCreateKey() -> Curve25519.KeyAgreement.PrivateKey {
         let base: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "dev.tether.device-key",
+            kSecAttrService as String: "dev.otoni.device-key",
             kSecAttrAccount as String: "x25519",
         ]
         var q = base

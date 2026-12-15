@@ -1,6 +1,6 @@
 import Foundation
-import TetherCore
-import TetherRTC
+import OtoniCore
+import OtoniRTC
 @preconcurrency import WebRTC
 
 /// One WebRTC session: screen video out, control data channel in.
@@ -37,7 +37,7 @@ final class HostPeer: NSObject, RTCPeerConnectionDelegate, RTCDataChannelDelegat
 
         let dc = RTCDataChannelConfiguration()
         dc.isOrdered = true // input order matters (down before up)
-        guard let control = pc.dataChannel(forLabel: TetherConstants.controlChannelLabel, configuration: dc) else { return nil }
+        guard let control = pc.dataChannel(forLabel: OtoniConstants.controlChannelLabel, configuration: dc) else { return nil }
         self.control = control
         super.init()
         pc.delegate = self
@@ -45,7 +45,7 @@ final class HostPeer: NSObject, RTCPeerConnectionDelegate, RTCDataChannelDelegat
 
         let tInit = RTCRtpTransceiverInit()
         tInit.direction = .sendOnly
-        tInit.streamIds = ["tether"]
+        tInit.streamIds = ["otoni"]
         if let t = pc.addTransceiver(with: videoTrack, init: tInit) {
             RTCSupport.preferH264(on: t)
         }
@@ -107,7 +107,7 @@ final class HostPeer: NSObject, RTCPeerConnectionDelegate, RTCDataChannelDelegat
     func dataChannelDidChangeState(_ dataChannel: RTCDataChannel) {}
 
     func dataChannel(_ dataChannel: RTCDataChannel, didReceiveMessageWith buffer: RTCDataBuffer) {
-        guard let event = try? TetherCoding.decode(InputEvent.self, from: buffer.data) else { return }
+        guard let event = try? OtoniCoding.decode(InputEvent.self, from: buffer.data) else { return }
         if case .ping(let t) = event {
             dataChannel.sendJSON(HostEvent.pong(sentAt: t))
             return

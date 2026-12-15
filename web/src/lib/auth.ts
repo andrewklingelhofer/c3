@@ -20,7 +20,7 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
 
 if (process.env.APPLE_CLIENT_ID && process.env.APPLE_CLIENT_SECRET) {
   socialProviders.apple = {
-    // Services ID (web), e.g. com.glacierlabs.tether.web
+    // Services ID (web), e.g. com.glacierlabs.otoni.web
     clientId: process.env.APPLE_CLIENT_ID,
     // ES256 JWT, regenerate every <=6 months: `pnpm apple:secret`
     clientSecret: process.env.APPLE_CLIENT_SECRET,
@@ -46,7 +46,7 @@ export const auth = betterAuth({
     cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
   advanced: {
-    cookiePrefix: "tether",
+    cookiePrefix: "otoni",
     // Match the OAuth verification record lifetime, including time spent on 2FA.
     cookies: { state: { attributes: { maxAge: 10 * 60 } } },
   },

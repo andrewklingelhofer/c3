@@ -1,8 +1,8 @@
 import Foundation
 
-public enum TetherConstants {
+public enum OtoniConstants {
     /// Bumped on any breaking change to `WireMessage` / `SessionMessage` / `InputEvent`.
-    public static let protocolVersion = 1
+    public static let protocolVersion = 2
     /// Bonjour service type the Mac host advertises on the LAN.
     public static let bonjourServiceType = "_otoni._tcp"
     /// Default TCP port for the host's signaling WebSocket.

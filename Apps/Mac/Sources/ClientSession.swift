@@ -1,5 +1,5 @@
 import Foundation
-import TetherCore
+import OtoniCore
 @preconcurrency import WebRTC
 
 /// One connected phone: handshake, then encrypted signaling for the media session.
@@ -83,7 +83,7 @@ final class ClientSession: Identifiable {
     private func handle(_ message: SessionMessage) {
         switch message {
         case .startStream(let req):
-            if ProcessInfo.processInfo.environment["TETHER_FORCE_GLANCE"] != nil {
+            if ProcessInfo.processInfo.environment["OTONI_FORCE_GLANCE"] != nil {
                 // Debug: behave as if no direct path exists so glance mode can be tested on one machine.
                 return
             }

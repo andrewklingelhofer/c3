@@ -1,6 +1,6 @@
 import AppKit
 import SwiftUI
-import TetherCore
+import OtoniCore
 
 // MARK: - Main window (sidebar + grouped settings, like System Settings / Raycast)
 

@@ -1,4 +1,4 @@
-// Identity and auth helpers for the Tether relay (see server/PROTOCOL.md, "Identity and auth").
+// Identity and auth helpers for the Otoni relay (see server/PROTOCOL.md, "Identity and auth").
 //
 // There are no accounts: a Mac is identified by its Ed25519 public key. Its hostId is derived from
 // that key, so the relay can check ownership of a hostId just by checking a signature.
@@ -73,7 +73,7 @@ export type HostAuth = { ok: true; pk: Uint8Array; ts: number } | { ok: false; e
 
 /**
  * Verifies `?pk=<b64url>&ts=<unix ms>&sig=<b64url>` for `hostId`:
- * hash(pk) must equal hostId, ts must be within ±60 s, and sig must sign "tether-relay-host|<hostId>|<ts>".
+ * hash(pk) must equal hostId, ts must be within ±60 s, and sig must sign "otoni-relay-host|<hostId>|<ts>".
  */
 export async function verifyHostSignature(hostId: string, params: URLSearchParams, now = Date.now()): Promise<HostAuth> {
   const pk = b64urlDecode(params.get("pk") ?? "");
@@ -84,7 +84,7 @@ export async function verifyHostSignature(hostId: string, params: URLSearchParam
   if (Math.abs(ts - now) > HOST_TS_SKEW_MS) return { ok: false, error: "timestamp outside ±60 s" };
   if ((await hostIdFromPublicKey(pk)) !== hostId) return { ok: false, error: "public key does not match hostId" };
   // The signed string uses the ts exactly as sent, so the Mac's formatting is what counts.
-  const signed = utf8.encode(`tether-relay-host|${hostId}|${tsStr}`);
+  const signed = utf8.encode(`otoni-relay-host|${hostId}|${tsStr}`);
   if (!(await ed25519Verify(pk, sig, signed))) return { ok: false, error: "bad signature" };
   return { ok: true, pk, ts };
 }

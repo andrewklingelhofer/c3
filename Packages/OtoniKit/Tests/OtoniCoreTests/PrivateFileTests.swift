@@ -1,6 +1,6 @@
 #if os(macOS)
 import XCTest
-import TetherCore
+import OtoniCore
 
 final class PrivateFileTests: XCTestCase {
     func testOwnerOnlyOnCreateAndReplace() throws {

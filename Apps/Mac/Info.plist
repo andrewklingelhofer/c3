@@ -30,7 +30,7 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Otoni accepts connections from your paired iPhone on your local network.</string>
-	<key>TetherICloudEnabled</key>
-	<string>$(TETHER_ICLOUD_ENABLED)</string>
+	<key>OtoniICloudEnabled</key>
+	<string>$(OTONI_ICLOUD_ENABLED)</string>
 </dict>
 </plist>

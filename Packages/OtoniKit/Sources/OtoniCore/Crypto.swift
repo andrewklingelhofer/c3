@@ -11,7 +11,7 @@ import Foundation
 /// - Every connection: both sides derive K = HKDF(X25519(own, peer)) and prove knowledge of K
 ///   over fresh nonces (mutual auth). A per-connection session key then encrypts all signaling,
 ///   which protects the WebRTC DTLS fingerprints in the SDP from tampering.
-public enum TetherCrypto {
+public enum OtoniCrypto {
     public static func randomBytes(_ count: Int) -> Data {
         var g = SystemRandomNumberGenerator()
         return Data((0..<count).map { _ in UInt8.random(in: .min ... .max, using: &g) })
@@ -27,7 +27,7 @@ public enum TetherCrypto {
         let shared = try privateKey.sharedSecretFromKeyAgreement(with: peer)
         return shared.hkdfDerivedSymmetricKey(
             using: SHA256.self,
-            salt: Data("tether-v1-longterm".utf8),
+            salt: Data("otoni-v1-longterm".utf8),
             sharedInfo: Data("\(hostId)|\(deviceId)".utf8),
             outputByteCount: 32
         )
@@ -45,7 +45,7 @@ public enum TetherCrypto {
         HKDF<SHA256>.deriveKey(
             inputKeyMaterial: longTerm,
             salt: clientNonce + hostNonce,
-            info: Data("tether-v1-session".utf8),
+            info: Data("otoni-v1-session".utf8),
             outputByteCount: 32
         )
     }
@@ -70,33 +70,33 @@ public struct SecureChannel: Sendable {
     public enum Failure: Error { case replay, decrypt }
 
     private let key: SymmetricKey
-    private let role: TetherCrypto.Role
+    private let role: OtoniCrypto.Role
     private var sendSeq: UInt64 = 0
     private var lastReceivedSeq: UInt64 = 0
 
-    public init(key: SymmetricKey, role: TetherCrypto.Role) {
+    public init(key: SymmetricKey, role: OtoniCrypto.Role) {
         self.key = key
         self.role = role
     }
 
     public mutating func seal(_ message: SessionMessage) throws -> WireMessage {
         sendSeq += 1
-        let plaintext = try TetherCoding.encode(message)
+        let plaintext = try OtoniCoding.encode(message)
         let box = try ChaChaPoly.seal(plaintext, using: key, authenticating: aad(sender: role, seq: sendSeq))
         return .sealed(.init(seq: sendSeq, box: box.combined))
     }
 
     public mutating func open(_ sealed: WireMessage.Sealed) throws -> SessionMessage {
         guard sealed.seq > lastReceivedSeq else { throw Failure.replay }
-        let peer: TetherCrypto.Role = role == .host ? .client : .host
+        let peer: OtoniCrypto.Role = role == .host ? .client : .host
         guard let box = try? ChaChaPoly.SealedBox(combined: sealed.box),
               let plaintext = try? ChaChaPoly.open(box, using: key, authenticating: aad(sender: peer, seq: sealed.seq))
         else { throw Failure.decrypt }
         lastReceivedSeq = sealed.seq
-        return try TetherCoding.decode(SessionMessage.self, from: plaintext)
+        return try OtoniCoding.decode(SessionMessage.self, from: plaintext)
     }
 
-    private func aad(sender: TetherCrypto.Role, seq: UInt64) -> Data {
+    private func aad(sender: OtoniCrypto.Role, seq: UInt64) -> Data {
         var be = seq.bigEndian
         return Data(sender.rawValue.utf8) + Data(bytes: &be, count: 8)
     }

@@ -4,16 +4,16 @@ import Foundation
 import IOKit.pwr_mgt
 import ScreenCaptureKit
 import ServiceManagement
-import TetherCore
+import OtoniCore
 
 @MainActor
 final class HostController: ObservableObject {
-    /// Signaling port (TETHER_DEBUG_PORT overrides it in Debug builds, e.g. to run two hosts side by side).
+    /// Signaling port (OTONI_DEBUG_PORT overrides it in Debug builds, e.g. to run two hosts side by side).
     nonisolated static let port: UInt16 = {
         #if DEBUG
-        if let p = ProcessInfo.processInfo.environment["TETHER_DEBUG_PORT"].flatMap(UInt16.init) { return p }
+        if let p = ProcessInfo.processInfo.environment["OTONI_DEBUG_PORT"].flatMap(UInt16.init) { return p }
         #endif
-        return TetherConstants.defaultPort
+        return OtoniConstants.defaultPort
     }()
 
     @Published private(set) var permissions = Permissions.current
@@ -184,7 +184,7 @@ final class HostController: ObservableObject {
             Task { @MainActor in
                 guard let self, self.servicesRunning else { return }
                 self.publishToCloud()
-                if self.invite != nil, Date().timeIntervalSince(self.inviteCreatedAt) > TetherConstants.pairingInviteLifetime - 90 {
+                if self.invite != nil, Date().timeIntervalSince(self.inviteCreatedAt) > OtoniConstants.pairingInviteLifetime - 90 {
                     self.createInvite()
                 }
             }
@@ -200,7 +200,7 @@ final class HostController: ObservableObject {
 
         #if DEBUG
         let env = ProcessInfo.processInfo.environment
-        if env["TETHER_DEBUG_LOG_SKYDIVE"] != nil {
+        if env["OTONI_DEBUG_LOG_SKYDIVE"] != nil {
             let prev = skydive.onState
             skydive.onState = { s in
                 print("SKYDIVE running=\(s.running) launcher=\(s.launcherVisible) input=\(s.input.debugDescription) buttons=\(s.buttons) lines=\(s.lines)")
@@ -214,12 +214,12 @@ final class HostController: ObservableObject {
                 prevMic?(st)
             }
         }
-        // TETHER_DEBUG_SKYDIVE_SEND="text": type it into Skydive and submit, as if from the phone.
-        if let text = env["TETHER_DEBUG_SKYDIVE_SEND"] {
+        // OTONI_DEBUG_SKYDIVE_SEND="text": type it into Skydive and submit, as if from the phone.
+        if let text = env["OTONI_DEBUG_SKYDIVE_SEND"] {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.injector.handle(.skydive(.send(text: text, submit: true))) }
         }
-        // TETHER_DEBUG_VOICE_FILE=/path.pcm (16 kHz mono s16le): play it into Otoni Microphone, as if spoken on the phone.
-        if let path = env["TETHER_DEBUG_VOICE_FILE"], let pcm = FileManager.default.contents(atPath: path) {
+        // OTONI_DEBUG_VOICE_FILE=/path.pcm (16 kHz mono s16le): play it into Otoni Microphone, as if spoken on the phone.
+        if let path = env["OTONI_DEBUG_VOICE_FILE"], let pcm = FileManager.default.contents(atPath: path) {
             DispatchQueue.global().asyncAfter(deadline: .now() + 2) { [injector] in
                 injector.handle(.voice(.begin(sampleRate: 16_000)))
                 // Wait until Skydive is actually listening (can take ~8 s).
@@ -233,18 +233,18 @@ final class HostController: ObservableObject {
                 }
                 injector.handle(.voice(.end))
                 print("VOICE file played (\(pcm.count / 32000)s)"); fflush(stdout)
-                Thread.sleep(forTimeInterval: Double(env["TETHER_DEBUG_VOICE_WAIT"] ?? "15") ?? 15)
+                Thread.sleep(forTimeInterval: Double(env["OTONI_DEBUG_VOICE_WAIT"] ?? "15") ?? 15)
                 injector.handle(.skydive(.stop))
                 injector.endVoiceSession()
                 Thread.sleep(forTimeInterval: 1)
                 print("VOICE test done; default input now \(CoreAudio.defaultInputDevice().flatMap(CoreAudio.uid(of:)) ?? "nil")"); fflush(stdout)
             }
         }
-        // For automated testing: TETHER_DEBUG_INVITE_PATH=/path makes the host write a fresh pairing link there.
-        // TETHER_DEBUG_TUNNEL_ONLY=1 leaves only the tunnel URL in it, to test the remote path.
-        if let path = ProcessInfo.processInfo.environment["TETHER_DEBUG_INVITE_PATH"] {
+        // For automated testing: OTONI_DEBUG_INVITE_PATH=/path makes the host write a fresh pairing link there.
+        // OTONI_DEBUG_TUNNEL_ONLY=1 leaves only the tunnel URL in it, to test the remote path.
+        if let path = ProcessInfo.processInfo.environment["OTONI_DEBUG_INVITE_PATH"] {
             Task {
-                let tunnelOnly = ProcessInfo.processInfo.environment["TETHER_DEBUG_TUNNEL_ONLY"] != nil
+                let tunnelOnly = ProcessInfo.processInfo.environment["OTONI_DEBUG_TUNNEL_ONLY"] != nil
                 if tunnelOnly { while tunnel.url == nil { try? await Task.sleep(for: .milliseconds(300)) } }
                 let addrs = tunnelOnly ? [] : ["127.0.0.1"] + (await NetworkAddresses.pairingAddresses())
                 let inv = identity.makeInvite(port: HostController.port, addresses: addrs, tunnelURL: tunnel.url?.absoluteString)
@@ -360,7 +360,7 @@ final class HostController: ObservableObject {
     }
 
     private func refresh() {
-        skydive.setReadsReplies(active != nil || ProcessInfo.processInfo.environment["TETHER_DEBUG_LOG_SKYDIVE"] != nil)
+        skydive.setReadsReplies(active != nil || ProcessInfo.processInfo.environment["OTONI_DEBUG_LOG_SKYDIVE"] != nil)
         connectedDevice = active?.deviceName
         connectedDeviceId = active?.deviceId
         media = active?.media ?? .none
@@ -373,7 +373,7 @@ final class HostController: ObservableObject {
             return DisplayInfo(id: id, name: screen.localizedName, widthPoints: Int(screen.frame.width),
                                heightPoints: Int(screen.frame.height), isMain: id == CGMainDisplayID())
         }
-        let chatGPT = TetherConstants.chatGPTBundleIDs.lazy.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }.first != nil
+        let chatGPT = OtoniConstants.chatGPTBundleIDs.lazy.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }.first != nil
         return HostInfo(hostName: identity.hostName, displays: displays, chatGPTInstalled: chatGPT, permissions: Permissions.current)
     }
 

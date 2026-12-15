@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 import Foundation
 import ScreenCaptureKit
-import TetherCore
+import OtoniCore
 import Vision
 
 /// Drives OpenAI Skydive through its own UI using the Accessibility API.
@@ -20,7 +20,7 @@ import Vision
 final class SkydiveBridge {
     static let bundleID = "com.openai.sky.dive"
 
-    private let queue = DispatchQueue(label: "tether.skydive")
+    private let queue = DispatchQueue(label: "otoni.skydive")
     private var observer: AXObserver?
     private var observedPID: pid_t = 0
     private var pollTimer: DispatchSourceTimer?

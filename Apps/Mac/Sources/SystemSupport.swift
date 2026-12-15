@@ -4,7 +4,7 @@ import CoreImage.CIFilterBuiltins
 import Foundation
 import IOKit.pwr_mgt
 import SystemConfiguration
-import TetherCore
+import OtoniCore
 
 // MARK: - Permissions
 

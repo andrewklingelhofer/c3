@@ -10,7 +10,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 100 * 1024 * 1024
 PRIVATE_DIRS = {".git", ".vercel", ".wrangler", "node_modules", "xcuserdata", ".build", ".next"}
-PRIVATE_NAMES = {"signing.xcconfig", "otoni-review-code.txt", "invite.txt", ".tether-cli.json"}
+PRIVATE_NAMES = {"signing.xcconfig", "otoni-review-code.txt", "invite.txt", ".otoni-cli.json"}
 PRIVATE_TYPES = {".p8", ".pem", ".key", ".p12", ".pfx", ".cer", ".mobileprovision",
                  ".provisionprofile", ".keychain-db", ".ipa", ".dmg", ".zip", ".pkg",
                  ".sqlite", ".sqlite3", ".dump", ".log", ".env", ".xcarchive", ".xcresult", ".dsym"}

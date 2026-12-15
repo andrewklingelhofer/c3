@@ -1,5 +1,5 @@
 import SwiftUI
-import TetherCore
+import OtoniCore
 
 /// Full-screen player, like a video app: black, the Mac's screen edge to edge (letterboxed),
 /// no status bar or home indicator. Controls (close, status, a small voice pill) fade out after 3 s

@@ -1,5 +1,5 @@
 import SwiftUI
-import TetherCore
+import OtoniCore
 
 /// Bottom controls (voice only): a Stop chip while Skydive works, a tiny status line, and the voice
 /// bar. Collapsed it's a small "Talk" pill (nothing is sent); it expands into a wide live waveform

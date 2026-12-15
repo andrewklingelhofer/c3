@@ -22,7 +22,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>dev.tether.pair</string>
+			<string>dev.otoni.pair</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>otoni</string>
@@ -43,8 +43,8 @@
 	<string>Otoni connects to your Mac on your local network.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Otoni sends your voice to your Mac so Skydive can hear you.</string>
-	<key>TetherICloudEnabled</key>
-	<string>$(TETHER_ICLOUD_ENABLED)</string>
+	<key>OtoniICloudEnabled</key>
+	<string>$(OTONI_ICLOUD_ENABLED)</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

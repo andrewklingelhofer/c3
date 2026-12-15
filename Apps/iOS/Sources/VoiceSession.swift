@@ -1,6 +1,6 @@
 import Combine
 import Foundation
-import TetherCore
+import OtoniCore
 
 /// Voice is a simple switch: tap the mic to start talking to Skydive, tap again to stop.
 ///

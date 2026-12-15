@@ -1,6 +1,6 @@
 import AppKit
 import Foundation
-import TetherCore
+import OtoniCore
 
 /// Runs a free Cloudflare "quick tunnel" (`cloudflared tunnel --url …`): no Cloudflare account,
 /// no domain, no port forwarding. It gives the Mac a public `https://<random>.trycloudflare.com`
@@ -26,7 +26,7 @@ final class TunnelManager: ObservableObject {
     @Published private(set) var state: State = .off
     /// Off unless explicitly turned on: the relay replaced quick tunnels. (The old "remoteAccess" setting is
     /// ignored on purpose, so Macs that had it on stop opening public tunnels nobody uses.)
-    @Published var enabled: Bool = UserDefaults.standard.bool(forKey: "quickTunnel") || ProcessInfo.processInfo.environment["TETHER_QUICK_TUNNEL"] != nil {
+    @Published var enabled: Bool = UserDefaults.standard.bool(forKey: "quickTunnel") || ProcessInfo.processInfo.environment["OTONI_QUICK_TUNNEL"] != nil {
         didSet {
             UserDefaults.standard.set(enabled, forKey: "quickTunnel")
             enabled ? start() : stop()

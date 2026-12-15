@@ -1,6 +1,6 @@
 import CoreImage
 import Foundation
-import TetherCore
+import OtoniCore
 import VideoToolbox
 
 /// Screen over the signaling socket, for when there's no direct WebRTC path (e.g. through the
@@ -17,7 +17,7 @@ final class GlanceStreamer {
     private let codec: GlanceRequest.Codec
     private let window: Int
     private let capturer = ScreenCapturer(repeatIdleFrames: false)
-    private let queue = DispatchQueue(label: "tether.glance", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "otoni.glance", qos: .userInitiated)
     private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
     private var latest: CVPixelBuffer?
     private var latestTime: Int64 = 0

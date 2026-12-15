@@ -1,7 +1,7 @@
 import AVFoundation
 import CoreAudio
 import Foundation
-import TetherCore
+import OtoniCore
 
 /// "Otoni Microphone": a system-wide virtual input device with no driver install.
 ///
@@ -14,7 +14,7 @@ import TetherCore
 ///    from the default microphone) hears your phone. The previous input is restored afterwards, and
 ///    on next launch if Otoni crashed.
 final class VirtualMicrophone {
-    static let deviceUID = "com.glacierlabs.tether.microphone"
+    static let deviceUID = "com.glacierlabs.otoni.microphone"
     static let deviceName = "Otoni Microphone"
     static let sampleRate = 16_000.0
 
@@ -23,7 +23,7 @@ final class VirtualMicrophone {
     private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false)!
     private var tapID = AudioObjectID(kAudioObjectUnknown)
     private var aggregateID = AudioObjectID(kAudioObjectUnknown)
-    private let queue = DispatchQueue(label: "tether.vmic")
+    private let queue = DispatchQueue(label: "otoni.vmic")
     /// Only touched on `queue`.
     private var isActive = false
     private var lastError: String?

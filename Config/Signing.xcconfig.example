@@ -2,5 +2,5 @@
 // The two targets append .ios and .mac. Leave iCloud disabled for QR-only development.
 DEVELOPMENT_TEAM =
 OTONI_BUNDLE_PREFIX = com.example.otoni
-TETHER_ICLOUD_SUFFIX =
-TETHER_ICLOUD_ENABLED = NO
+OTONI_ICLOUD_SUFFIX =
+OTONI_ICLOUD_ENABLED = NO

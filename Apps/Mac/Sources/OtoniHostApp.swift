@@ -1,5 +1,5 @@
 import SwiftUI
-import TetherCore
+import OtoniCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     // Closing the window keeps Otoni running in the menu bar so your phone can still connect.
@@ -21,21 +21,21 @@ enum LaunchPlan {
         return Date().timeIntervalSince(at) < 14 * 86_400
     }()
 
-    /// Debug: TETHER_ONBOARDING_STEP=<0-2> starts onboarding at that step (implies TETHER_SHOW_ONBOARDING).
+    /// Debug: OTONI_ONBOARDING_STEP=<0-2> starts onboarding at that step (implies OTONI_SHOW_ONBOARDING).
     /// Otherwise someone who finished setup but lost a permission lands straight on Allow access.
-    static let onboardingStep = Int(env["TETHER_ONBOARDING_STEP"] ?? "") ?? OnboardingStep.access.rawValue // the sign-in screen already welcomes you
+    static let onboardingStep = Int(env["OTONI_ONBOARDING_STEP"] ?? "") ?? OnboardingStep.access.rawValue // the sign-in screen already welcomes you
 
     /// Onboarding shows on first launch, whenever required permissions are missing,
-    /// or always with TETHER_SHOW_ONBOARDING=1.
+    /// or always with OTONI_SHOW_ONBOARDING=1.
     static let showOnboarding: Bool =
-        env["TETHER_SHOW_ONBOARDING"] != nil || env["TETHER_ONBOARDING_STEP"] != nil || !completed || !permitted || !approved
+        env["OTONI_SHOW_ONBOARDING"] != nil || env["OTONI_ONBOARDING_STEP"] != nil || !completed || !permitted || !approved
 
-    /// Debug: TETHER_SHOW_MAIN=1 also opens the main window.
-    static let showMain: Bool = !showOnboarding || env["TETHER_SHOW_MAIN"] != nil
+    /// Debug: OTONI_SHOW_MAIN=1 also opens the main window.
+    static let showMain: Bool = !showOnboarding || env["OTONI_SHOW_MAIN"] != nil
 }
 
 @main
-struct TetherHostApp: App {
+struct OtoniHostApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var host = HostController()
 

@@ -38,9 +38,9 @@ function makeHostKey() {
   return { pk, privateKey, hostId };
 }
 
-/** /v1/host query: pk, ts, sig over "tether-relay-host|<hostId>|<ts>". */
+/** /v1/host query: pk, ts, sig over "otoni-relay-host|<hostId>|<ts>". */
 function hostQuery(key, { hostId = key.hostId, ts = Date.now(), signer = key } = {}) {
-  const sig = sign(null, Buffer.from(`tether-relay-host|${hostId}|${ts}`), signer.privateKey);
+  const sig = sign(null, Buffer.from(`otoni-relay-host|${hostId}|${ts}`), signer.privateKey);
   return `pk=${b64url(key.pk)}&ts=${ts}&sig=${b64url(sig)}`;
 }
 
@@ -121,7 +121,7 @@ let wrangler;
 let persistDir;
 
 before(async () => {
-  persistDir = mkdtempSync(join(tmpdir(), "tether-relay-test-"));
+  persistDir = mkdtempSync(join(tmpdir(), "otoni-relay-test-"));
   wrangler = spawn(
     join(SERVER_DIR, "node_modules/.bin/wrangler"),
     ["dev", "--local", "--ip", "127.0.0.1", "--port", String(PORT), "--persist-to", persistDir, "--show-interactive-dev-session=false"],

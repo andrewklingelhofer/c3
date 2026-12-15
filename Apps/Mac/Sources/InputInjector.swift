@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import CoreGraphics
 import Foundation
-import TetherCore
+import OtoniCore
 
 /// Turns `InputEvent`s from the phone into real mouse/keyboard events with CGEvent.
 /// Requires the Accessibility permission. All work happens on a private serial queue.
@@ -10,7 +10,7 @@ import TetherCore
 /// Note for Skydive: Skydive stops when the mouse moves. The iOS app's "Agent mode" suppresses
 /// pointer events so you can talk to Skydive without accidentally interrupting it.
 final class InputInjector {
-    private let queue = DispatchQueue(label: "tether.input", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "otoni.input", qos: .userInteractive)
     private let source = CGEventSource(stateID: .hidSystemState)
     private var bounds: CGRect = CGDisplayBounds(CGMainDisplayID())
     private var buttonsDown = Set<MouseButton>()
@@ -377,7 +377,7 @@ final class InputInjector {
         switch action {
         case .focusChatGPT:
             DispatchQueue.main.async {
-                guard let url = TetherConstants.chatGPTBundleIDs.lazy.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }.first else {
+                guard let url = OtoniConstants.chatGPTBundleIDs.lazy.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }.first else {
                     self.onNotice?("ChatGPT isn't installed on this Mac.")
                     return
                 }

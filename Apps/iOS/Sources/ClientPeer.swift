@@ -1,6 +1,6 @@
 import Foundation
-import TetherCore
-import TetherRTC
+import OtoniCore
+import OtoniRTC
 @preconcurrency import WebRTC
 
 /// Receiving side of the WebRTC session. Answers the host's offer.
@@ -58,7 +58,7 @@ final class ClientPeer: NSObject, RTCPeerConnectionDelegate, RTCDataChannelDeleg
     }
 
     func peerConnection(_ peerConnection: RTCPeerConnection, didOpen dataChannel: RTCDataChannel) {
-        guard dataChannel.label == TetherConstants.controlChannelLabel else { return }
+        guard dataChannel.label == OtoniConstants.controlChannelLabel else { return }
         control = dataChannel
         dataChannel.delegate = self
         if dataChannel.readyState == .open { DispatchQueue.main.async { self.onControlOpen?() } }
@@ -88,7 +88,7 @@ final class ClientPeer: NSObject, RTCPeerConnectionDelegate, RTCDataChannelDeleg
     }
 
     func dataChannel(_ dataChannel: RTCDataChannel, didReceiveMessageWith buffer: RTCDataBuffer) {
-        guard let e = try? TetherCoding.decode(HostEvent.self, from: buffer.data) else { return }
+        guard let e = try? OtoniCoding.decode(HostEvent.self, from: buffer.data) else { return }
         DispatchQueue.main.async { self.onHostEvent?(e) }
     }
 }

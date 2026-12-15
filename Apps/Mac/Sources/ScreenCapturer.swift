@@ -22,7 +22,7 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     #endif
     /// Called on the capture queue with each new frame and its timestamp in nanoseconds.
     var onFrame: ((CVPixelBuffer, Int64) -> Void)?
-    private let queue = DispatchQueue(label: "tether.capture", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "otoni.capture", qos: .userInteractive)
     private var stream: SCStream?
     private var lastBuffer: CVPixelBuffer?
     private var lastFrameAt: UInt64 = 0
@@ -133,16 +133,16 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
 
 
 #if DEBUG
-/// Benchmark helper (TETHER_DEBUG_SYNTHETIC=1): takes the first real frame and scrolls it continuously at the
+/// Benchmark helper (OTONI_DEBUG_SYNTHETIC=1): takes the first real frame and scrolls it continuously at the
 /// requested frame rate, like scrolling a long page, so streaming can be measured without touching the screen.
 final class Synthetic {
-    static let enabled = ProcessInfo.processInfo.environment["TETHER_DEBUG_SYNTHETIC"] != nil
+    static let enabled = ProcessInfo.processInfo.environment["OTONI_DEBUG_SYNTHETIC"] != nil
     private var base: CIImage?
     private var timer: DispatchSourceTimer?
     private var pool: CVPixelBufferPool?
     private let context = CIContext()
     private var offset: CGFloat = 0
-    private let queue = DispatchQueue(label: "tether.synthetic")
+    private let queue = DispatchQueue(label: "otoni.synthetic")
 
     func feed(_ first: CVPixelBuffer, fps: Int, emit: @escaping (CVPixelBuffer) -> Void) {
         guard base == nil else { return }

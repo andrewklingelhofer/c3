@@ -36,7 +36,7 @@ iPhone ──wss──▶  Worker  /v1/connect/:hostId ──▶ Durable Object 
   `hostId = base32(sha256(signingPublicKey))[0..26]`, lowercase. The ID is derived from the key, so nobody can
   register someone else's hostId.
 - **Mac → relay:** `GET /v1/host/:hostId?pk=<b64url pubkey>&ts=<unix ms>&sig=<b64url sig>`. The signature
-  covers `"tether-relay-host|<hostId>|<ts>"`. The relay checks hash(pk) == hostId and that ts is within ±60 s,
+  covers `"otoni-relay-host|<hostId>|<ts>"`. The relay checks hash(pk) == hostId and that ts is within ±60 s,
   then verifies the signature.
 - **Phone → relay:** `GET /v1/connect/:hostId?ticket=<ticket>`, where
   `ticket = b64url(JSON{hostId, deviceId, exp}) + "." + b64url(Ed25519 sig by the host key)`. The Mac issues

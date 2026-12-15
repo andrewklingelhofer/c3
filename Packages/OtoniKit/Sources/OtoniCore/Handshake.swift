@@ -44,8 +44,8 @@ public final class HostHandshake {
         guard !isFinished else { return [.fail(.init(reason: .internalError))] }
         switch message {
         case .hello(let h) where hello == nil:
-            guard h.protocolVersion == TetherConstants.protocolVersion else {
-                return finish(.init(reason: .versionMismatch, message: "Host speaks v\(TetherConstants.protocolVersion)"))
+            guard h.protocolVersion == OtoniConstants.protocolVersion else {
+                return finish(.init(reason: .versionMismatch, message: "Host speaks v\(OtoniConstants.protocolVersion)"))
             }
             guard h.nonce.count >= 16, !h.deviceId.isEmpty else { return finish(.init(reason: .badProof)) }
 
@@ -53,29 +53,29 @@ public final class HostHandshake {
                 guard let token = store.inviteToken(id: p.inviteId) else {
                     return finish(.init(reason: .inviteExpired, message: "Pairing code expired. Show a new QR on the Mac."))
                 }
-                let expected = TetherCrypto.pairingProof(token: token, clientPublicKey: p.clientPublicKey, deviceId: h.deviceId)
-                guard TetherCrypto.equal(expected, p.proof) else { return finish(.init(reason: .badProof)) }
+                let expected = OtoniCrypto.pairingProof(token: token, clientPublicKey: p.clientPublicKey, deviceId: h.deviceId)
+                guard OtoniCrypto.equal(expected, p.proof) else { return finish(.init(reason: .badProof)) }
                 store.consumeInvite(id: p.inviteId)
                 store.trust(deviceId: h.deviceId, deviceName: h.deviceName, publicKey: p.clientPublicKey)
                 pairedNow = true
             }
 
             guard let clientKey = store.publicKey(forDevice: h.deviceId),
-                  let k = try? TetherCrypto.longTermKey(privateKey: privateKey, peerPublicKey: clientKey, hostId: hostId, deviceId: h.deviceId)
+                  let k = try? OtoniCrypto.longTermKey(privateKey: privateKey, peerPublicKey: clientKey, hostId: hostId, deviceId: h.deviceId)
             else { return finish(.init(reason: .unpaired, message: "This device isn't paired with \(hostName).")) }
 
             hello = h
             longTermKey = k
-            hostNonce = TetherCrypto.randomBytes(32)
-            let proof = TetherCrypto.handshakeProof(key: k, role: .host, clientNonce: h.nonce, hostNonce: hostNonce)
+            hostNonce = OtoniCrypto.randomBytes(32)
+            let proof = OtoniCrypto.handshakeProof(key: k, role: .host, clientNonce: h.nonce, hostNonce: hostNonce)
             return [.send(.challenge(.init(hostId: hostId, hostName: hostName, nonce: hostNonce, proof: proof)))]
 
         case .auth(let a):
             guard let h = hello, let k = longTermKey else { return finish(.init(reason: .badProof)) }
-            let expected = TetherCrypto.handshakeProof(key: k, role: .client, clientNonce: h.nonce, hostNonce: hostNonce)
-            guard TetherCrypto.equal(expected, a.proof) else { return finish(.init(reason: .badProof)) }
+            let expected = OtoniCrypto.handshakeProof(key: k, role: .client, clientNonce: h.nonce, hostNonce: hostNonce)
+            guard OtoniCrypto.equal(expected, a.proof) else { return finish(.init(reason: .badProof)) }
             isFinished = true
-            let sk = TetherCrypto.sessionKey(longTerm: k, clientNonce: h.nonce, hostNonce: hostNonce)
+            let sk = OtoniCrypto.sessionKey(longTerm: k, clientNonce: h.nonce, hostNonce: hostNonce)
             return [.established(peerId: h.deviceId, peerName: h.deviceName, channel: SecureChannel(key: sk, role: .host))]
 
         default:
@@ -106,7 +106,7 @@ public final class ClientHandshake {
     private let expectedHostId: String
     private let hostPublicKey: Data
     private let pairing: Pairing?
-    private let clientNonce = TetherCrypto.randomBytes(32)
+    private let clientNonce = OtoniCrypto.randomBytes(32)
 
     public init(deviceId: String, deviceName: String, privateKey: Curve25519.KeyAgreement.PrivateKey,
                 hostId: String, hostPublicKey: Data, pairing: Pairing?) {
@@ -124,7 +124,7 @@ public final class ClientHandshake {
             WireMessage.PairingRequest(
                 inviteId: $0.inviteId,
                 clientPublicKey: pub,
-                proof: TetherCrypto.pairingProof(token: $0.token, clientPublicKey: pub, deviceId: deviceId)
+                proof: OtoniCrypto.pairingProof(token: $0.token, clientPublicKey: pub, deviceId: deviceId)
             )
         }
         return .hello(.init(deviceId: deviceId, deviceName: deviceName, nonce: clientNonce, pairing: pr))
@@ -134,14 +134,14 @@ public final class ClientHandshake {
         switch message {
         case .challenge(let c):
             guard c.hostId == expectedHostId,
-                  let k = try? TetherCrypto.longTermKey(privateKey: privateKey, peerPublicKey: hostPublicKey, hostId: expectedHostId, deviceId: deviceId)
+                  let k = try? OtoniCrypto.longTermKey(privateKey: privateKey, peerPublicKey: hostPublicKey, hostId: expectedHostId, deviceId: deviceId)
             else { return [.fail(.init(reason: .badProof, message: "Host identity mismatch"))] }
-            let expected = TetherCrypto.handshakeProof(key: k, role: .host, clientNonce: clientNonce, hostNonce: c.nonce)
-            guard TetherCrypto.equal(expected, c.proof) else {
+            let expected = OtoniCrypto.handshakeProof(key: k, role: .host, clientNonce: clientNonce, hostNonce: c.nonce)
+            guard OtoniCrypto.equal(expected, c.proof) else {
                 return [.fail(.init(reason: .badProof, message: "Host failed to prove its identity"))]
             }
-            let proof = TetherCrypto.handshakeProof(key: k, role: .client, clientNonce: clientNonce, hostNonce: c.nonce)
-            let sk = TetherCrypto.sessionKey(longTerm: k, clientNonce: clientNonce, hostNonce: c.nonce)
+            let proof = OtoniCrypto.handshakeProof(key: k, role: .client, clientNonce: clientNonce, hostNonce: c.nonce)
+            let sk = OtoniCrypto.sessionKey(longTerm: k, clientNonce: clientNonce, hostNonce: c.nonce)
             return [
                 .send(.auth(.init(proof: proof))),
                 .established(peerId: c.hostId, peerName: c.hostName, channel: SecureChannel(key: sk, role: .client)),

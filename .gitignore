@@ -3,8 +3,8 @@
 DerivedData/
 xcuserdata/
 *.xcuserstate
-Packages/TetherKit/.swiftpm/
-Packages/TetherKit/Package.resolved
+Packages/OtoniKit/.swiftpm/
+Packages/OtoniKit/Package.resolved
 node_modules/
 .wrangler/
 .dev.vars
@@ -45,5 +45,5 @@ invite.txt
 *.dmg
 *.pkg
 *.zip
-.tether-cli.json
+.otoni-cli.json
 *.xcuserdatad/

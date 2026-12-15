@@ -28,7 +28,7 @@ public final class WebSocketChannel: @unchecked Sendable {
 
     /// Open a client connection to a Bonjour-advertised host (service name = host ID).
     public convenience init(bonjourServiceName name: String, queue: DispatchQueue, timeout: Int = 6) {
-        let endpoint = NWEndpoint.service(name: name, type: TetherConstants.bonjourServiceType, domain: "local.", interface: nil)
+        let endpoint = NWEndpoint.service(name: name, type: OtoniConstants.bonjourServiceType, domain: "local.", interface: nil)
         self.init(accepted: NWConnection(to: endpoint, using: Self.parameters(connectTimeout: timeout)), queue: queue)
     }
 
@@ -79,7 +79,7 @@ public final class WebSocketChannel: @unchecked Sendable {
     }
 
     public func send(_ message: WireMessage) {
-        guard !closed, let data = try? TetherCoding.encode(message) else { return }
+        guard !closed, let data = try? OtoniCoding.encode(message) else { return }
         let meta = NWProtocolWebSocket.Metadata(opcode: .text)
         let ctx = NWConnection.ContentContext(identifier: "wire", metadata: [meta])
         connection.send(content: data, contentContext: ctx, isComplete: true, completion: .contentProcessed { [weak self] error in
@@ -105,7 +105,7 @@ public final class WebSocketChannel: @unchecked Sendable {
                 return
             }
             if let content, !content.isEmpty {
-                if let msg = try? TetherCoding.decode(WireMessage.self, from: content) {
+                if let msg = try? OtoniCoding.decode(WireMessage.self, from: content) {
                     self.onMessage?(msg)
                 } else {
                     self.finish("Malformed message")

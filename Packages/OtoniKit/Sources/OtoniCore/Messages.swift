@@ -29,7 +29,7 @@ public enum WireMessage: Codable, Equatable, Sendable {
         /// Present only the first time a device connects, using a token from a `PairingInvite`.
         public var pairing: PairingRequest?
 
-        public init(protocolVersion: Int = TetherConstants.protocolVersion, deviceId: String, deviceName: String, nonce: Data, pairing: PairingRequest?) {
+        public init(protocolVersion: Int = OtoniConstants.protocolVersion, deviceId: String, deviceName: String, nonce: Data, pairing: PairingRequest?) {
             self.protocolVersion = protocolVersion
             self.deviceId = deviceId
             self.deviceName = deviceName
@@ -378,7 +378,7 @@ public enum HostEvent: Codable, Equatable, Sendable {
 
 // MARK: - Coding helpers
 
-public enum TetherCoding {
+public enum OtoniCoding {
     public static func encoder() -> JSONEncoder {
         let e = JSONEncoder()
         e.outputFormatting = [.sortedKeys]

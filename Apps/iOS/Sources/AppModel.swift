@@ -1,6 +1,6 @@
 import Foundation
 import SwiftUI
-import TetherCore
+import OtoniCore
 
 /// App-wide state: which Mac we're talking to and its connection. (Voice only: no typing.)
 @MainActor

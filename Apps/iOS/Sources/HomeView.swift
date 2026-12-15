@@ -1,5 +1,5 @@
 import SwiftUI
-import TetherCore
+import OtoniCore
 
 /// Onboarding until a Mac is paired; then one screen: the Mac name, your Mac's screen in the middle,
 /// Skydive's words below it, and the voice bar at the bottom.

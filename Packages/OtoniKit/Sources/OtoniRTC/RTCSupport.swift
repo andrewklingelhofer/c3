@@ -1,5 +1,5 @@
 import Foundation
-import TetherCore
+import OtoniCore
 @preconcurrency import WebRTC
 
 /// Shared WebRTC setup for host and client.
@@ -86,7 +86,7 @@ public extension IceCandidate {
 public extension RTCDataChannel {
     @discardableResult
     func sendJSON<T: Encodable>(_ value: T) -> Bool {
-        guard readyState == .open, let data = try? TetherCoding.encode(value) else { return false }
+        guard readyState == .open, let data = try? OtoniCoding.encode(value) else { return false }
         return sendData(RTCDataBuffer(data: data, isBinary: false))
     }
 }

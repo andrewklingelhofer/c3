@@ -4,7 +4,7 @@ Next.js, Better Auth and Postgres. Use Node.js 24 and pnpm 12.18.0.
 
 ```sh
 pnpm install --frozen-lockfile
-createdb tether_web
+createdb otoni_web
 cp -n .env.example .env.local
 ```
 

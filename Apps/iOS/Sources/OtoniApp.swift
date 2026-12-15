@@ -1,8 +1,8 @@
 import SwiftUI
-import TetherCore
+import OtoniCore
 
 @main
-struct TetherApp: App {
+struct OtoniApp: App {
     @StateObject private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 

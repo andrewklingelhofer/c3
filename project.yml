@@ -1,6 +1,6 @@
 name: Otoni
 options:
-  bundleIdPrefix: com.glacierlabs.tether
+  bundleIdPrefix: com.glacierlabs.otoni
   deploymentTarget:
     macOS: "26.0"
     iOS: "26.0"
@@ -18,8 +18,8 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     DEAD_CODE_STRIPPING: YES
 packages:
-  TetherKit:
-    path: Packages/TetherKit
+  OtoniKit:
+    path: Packages/OtoniKit
 
 targets:
   OtoniMac:
@@ -33,16 +33,16 @@ targets:
         buildPhase: resources
         excludes: [".keep"]
     dependencies:
-      - package: TetherKit
-        product: TetherCore
-      - package: TetherKit
-        product: TetherRTC
+      - package: OtoniKit
+        product: OtoniCore
+      - package: OtoniKit
+        product: OtoniRTC
     info:
       path: Apps/Mac/Info.plist
       properties:
         CFBundleDisplayName: Otoni
         CFBundleName: Otoni
-        TetherICloudEnabled: $(TETHER_ICLOUD_ENABLED)
+        OtoniICloudEnabled: $(OTONI_ICLOUD_ENABLED)
         LSApplicationCategoryType: public.app-category.utilities
         NSLocalNetworkUsageDescription: Otoni accepts connections from your paired iPhone on your local network.
         NSAudioCaptureUsageDescription: Otoni plays your iPhone's voice into the Otoni Microphone so Skydive can hear you.
@@ -50,7 +50,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(OTONI_BUNDLE_PREFIX).mac
-        CODE_SIGN_ENTITLEMENTS: Apps/Mac/OtoniMac$(TETHER_ICLOUD_SUFFIX).entitlements
+        CODE_SIGN_ENTITLEMENTS: Apps/Mac/OtoniMac$(OTONI_ICLOUD_SUFFIX).entitlements
         PRODUCT_NAME: Otoni
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_HARDENED_RUNTIME: YES
@@ -69,24 +69,24 @@ targets:
         buildPhase: resources
         excludes: [".keep"]
     dependencies:
-      - package: TetherKit
-        product: TetherCore
-      - package: TetherKit
-        product: TetherRTC
+      - package: OtoniKit
+        product: OtoniCore
+      - package: OtoniKit
+        product: OtoniRTC
     info:
       path: Apps/iOS/Info.plist
       properties:
         CFBundleDisplayName: Otoni
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
-        TetherICloudEnabled: $(TETHER_ICLOUD_ENABLED)
+        OtoniICloudEnabled: $(OTONI_ICLOUD_ENABLED)
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         CFBundleURLTypes:
-          - CFBundleURLName: dev.tether.pair
+          - CFBundleURLName: dev.otoni.pair
             CFBundleURLSchemes: [otoni]
         NSLocalNetworkUsageDescription: Otoni connects to your Mac on your local network.
         # WebRTC links camera APIs even though pairing currently uses the system Camera app.
@@ -99,7 +99,7 @@ targets:
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "3"
         PRODUCT_BUNDLE_IDENTIFIER: $(OTONI_BUNDLE_PREFIX).ios
-        CODE_SIGN_ENTITLEMENTS: Apps/iOS/OtoniIOS$(TETHER_ICLOUD_SUFFIX).entitlements
+        CODE_SIGN_ENTITLEMENTS: Apps/iOS/OtoniIOS$(OTONI_ICLOUD_SUFFIX).entitlements
         PRODUCT_NAME: Otoni
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"

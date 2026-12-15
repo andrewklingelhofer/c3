@@ -1,6 +1,6 @@
 import Foundation
 import Network
-import TetherCore
+import OtoniCore
 
 /// Accepts WebSocket connections on the LAN / tailnet and advertises the host over Bonjour.
 /// The Bonjour service name is the host ID, so paired phones can find it without browsing.
@@ -14,7 +14,7 @@ final class SignalingServer {
     /// Failed handshakes per remote IP, to slow down guessing.
     private var failures: [String: [Date]] = [:]
 
-    init(port: UInt16 = TetherConstants.defaultPort, serviceName: String) {
+    init(port: UInt16 = OtoniConstants.defaultPort, serviceName: String) {
         self.port = port
         self.serviceName = serviceName
     }
@@ -22,7 +22,7 @@ final class SignalingServer {
     func start() {
         do {
             let l = try NWListener(using: WebSocketChannel.parameters(), on: NWEndpoint.Port(rawValue: port)!)
-            l.service = NWListener.Service(name: serviceName, type: TetherConstants.bonjourServiceType)
+            l.service = NWListener.Service(name: serviceName, type: OtoniConstants.bonjourServiceType)
             l.stateUpdateHandler = { [weak self] state in
                 switch state {
                 case .ready: self?.onState?("Listening on port \(self?.port ?? 0)")

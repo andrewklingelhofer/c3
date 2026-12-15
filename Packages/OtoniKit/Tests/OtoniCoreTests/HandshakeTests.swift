@@ -1,6 +1,6 @@
 import CryptoKit
 import XCTest
-@testable import TetherCore
+@testable import OtoniCore
 
 final class MemoryTrustStore: HostTrustStore {
     var devices: [String: Data] = [:]
@@ -42,7 +42,7 @@ final class HandshakeTests: XCTestCase {
 
     func testPairThenReconnect() throws {
         let store = MemoryTrustStore()
-        let token = TetherCrypto.randomBytes(32)
+        let token = OtoniCrypto.randomBytes(32)
         store.invites["inv1"] = token
         let pub = hostKey.publicKey.rawRepresentation
 
@@ -84,12 +84,12 @@ final class HandshakeTests: XCTestCase {
 
     func testWrongTokenRejected() {
         let store = MemoryTrustStore()
-        store.invites["inv1"] = TetherCrypto.randomBytes(32)
+        store.invites["inv1"] = OtoniCrypto.randomBytes(32)
         let (_, _, r) = run(
             HostHandshake(hostId: "host", hostName: "Mac", privateKey: hostKey, store: store),
             ClientHandshake(deviceId: "phone", deviceName: "iPhone", privateKey: clientKey, hostId: "host",
                             hostPublicKey: hostKey.publicKey.rawRepresentation,
-                            pairing: .init(inviteId: "inv1", token: TetherCrypto.randomBytes(32)))
+                            pairing: .init(inviteId: "inv1", token: OtoniCrypto.randomBytes(32)))
         )
         XCTAssertEqual(r?.reason, .badProof)
         XCTAssertTrue(store.devices.isEmpty)
@@ -109,7 +109,7 @@ final class HandshakeTests: XCTestCase {
 
     func testInviteURLRoundTrip() {
         let inv = PairingInvite(hostId: "h", hostName: "River's Mac", hostPublicKey: hostKey.publicKey.rawRepresentation,
-                                inviteId: "i", token: TetherCrypto.randomBytes(32), port: 7420,
+                                inviteId: "i", token: OtoniCrypto.randomBytes(32), port: 7420,
                                 addresses: ["192.168.1.2", "100.64.0.1", "mac.tail.ts.net"])
         XCTAssertEqual(PairingInvite(url: inv.url), inv)
     }
@@ -123,7 +123,7 @@ final class HandshakeTests: XCTestCase {
             .action(.stopAgent),
         ]
         for e in events {
-            XCTAssertEqual(try TetherCoding.decode(InputEvent.self, from: TetherCoding.encode(e)), e)
+            XCTAssertEqual(try OtoniCoding.decode(InputEvent.self, from: OtoniCoding.encode(e)), e)
         }
     }
 

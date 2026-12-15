@@ -11,12 +11,12 @@ public enum Relay {
         String(base32(Data(SHA256.hash(data: signingPublicKey))).prefix(26))
     }
 
-    /// Query string the Mac uses to connect: `pk`, `ts`, `sig` over "tether-relay-host|<hostId>|<ts>".
+    /// Query string the Mac uses to connect: `pk`, `ts`, `sig` over "otoni-relay-host|<hostId>|<ts>".
     public static func hostAuthQuery(key: Curve25519.Signing.PrivateKey, now: Date = Date()) throws -> [URLQueryItem] {
         let pk = key.publicKey.rawRepresentation
         let id = hostId(for: pk)
         let ts = String(Int64(now.timeIntervalSince1970 * 1000))
-        let sig = try key.signature(for: Data("tether-relay-host|\(id)|\(ts)".utf8))
+        let sig = try key.signature(for: Data("otoni-relay-host|\(id)|\(ts)".utf8))
         return [
             .init(name: "pk", value: pk.base64URLEncoded),
             .init(name: "ts", value: ts),

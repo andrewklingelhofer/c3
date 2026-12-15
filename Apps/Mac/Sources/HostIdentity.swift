@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 import Security
-import TetherCore
+import OtoniCore
 
 /// The host's long-lived identity plus the list of paired devices and outstanding invites.
 final class HostIdentity: HostTrustStore {
@@ -42,11 +42,11 @@ final class HostIdentity: HostTrustStore {
     // MARK: Invites
 
     func makeInvite(port: UInt16, addresses: [String], tunnelURL: String?) -> PairingInvite {
-        let id = TetherCrypto.randomBytes(8).base64URLEncoded
-        let token = TetherCrypto.randomBytes(32)
+        let id = OtoniCrypto.randomBytes(8).base64URLEncoded
+        let token = OtoniCrypto.randomBytes(32)
         lock.withLock {
             invites = invites.filter { $0.value.expires > Date() }
-            invites[id] = Invite(token: token, expires: Date().addingTimeInterval(TetherConstants.pairingInviteLifetime))
+            invites[id] = Invite(token: token, expires: Date().addingTimeInterval(OtoniConstants.pairingInviteLifetime))
         }
         return PairingInvite(hostId: hostId, hostName: hostName, hostPublicKey: privateKey.publicKey.rawRepresentation,
                              inviteId: id, token: token, port: port, addresses: addresses, tunnelURL: tunnelURL)
@@ -129,7 +129,7 @@ final class HostIdentity: HostTrustStore {
 
     /// Private key lives in the login Keychain. Public keys of paired devices are not secret.
     private static func loadOrCreateKey() -> Curve25519.KeyAgreement.PrivateKey {
-        let data = KeychainKey.loadOrCreate(service: "dev.tether.host-key", account: "x25519", label: "Otoni host identity") {
+        let data = KeychainKey.loadOrCreate(service: "dev.otoni.host-key", account: "x25519", label: "Otoni host identity") {
             Curve25519.KeyAgreement.PrivateKey().rawRepresentation
         }
         return (try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: data)) ?? Curve25519.KeyAgreement.PrivateKey()

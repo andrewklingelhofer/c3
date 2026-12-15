@@ -1,7 +1,7 @@
 import AVFoundation
 import CoreMedia
 import Foundation
-import TetherCore
+import OtoniCore
 
 /// Decodes H.264 sent over the signaling socket (tunnel/relay path) and shows it in every attached
 /// AVSampleBufferDisplayLayer (the preview card and the full-screen view each have one).

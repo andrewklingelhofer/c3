@@ -1,13 +1,13 @@
 import CryptoKit
 import Foundation
-import TetherCore
+import OtoniCore
 
-// tether-cli: a headless Otoni client for testing the Mac host over the LAN or the Cloudflare tunnel.
+// otoni-cli: a headless Otoni client for testing the Mac host over the LAN or the Cloudflare tunnel.
 // It speaks the same signaling protocol as the iOS app (hello/challenge/auth, then sealed SessionMessages)
 // but never starts media: input events and host events travel over the encrypted signaling channel.
 
 let usage = """
-usage: tether-cli <command> [options]
+usage: otoni-cli <command> [options]
 
 commands:
   pair <otoni://pair?... url>     pair with a host (stores key + host info in the state file)
@@ -24,9 +24,9 @@ commands:
 
 options:
   --route lan|tunnel|<host[:port]>|<ws(s)://… or https://… url>   (default: lan)
-  --state <path>                   state file (default ~/.tether-cli.json)
+  --state <path>                   state file (default ~/.otoni-cli.json)
   --seconds N                      how long to keep listening after a command (default varies)
-  --name <device name>             device name sent in hello (pair only; default "tether-cli")
+  --name <device name>             device name sent in hello (pair only; default "otoni-cli")
   --quiet                          don't print pongs / timing lines
 """
 
@@ -91,7 +91,7 @@ struct CLIState: Codable {
 
     static func load(_ path: String) -> CLIState {
         guard let data = FileManager.default.contents(atPath: path) else {
-            fail("no state at \(path); run `tether-cli pair <url>` first")
+            fail("no state at \(path); run `otoni-cli pair <url>` first")
         }
         do {
             let d = JSONDecoder()
@@ -173,7 +173,7 @@ enum Route {
 
 /// One authenticated signaling connection. All mutable state lives on `queue`.
 final class Connection: @unchecked Sendable {
-    let queue = DispatchQueue(label: "tether-cli")
+    let queue = DispatchQueue(label: "otoni-cli")
     private let channel: WebSocketChannel
     private let handshake: ClientHandshake
     private var secure: SecureChannel?
@@ -316,7 +316,7 @@ final class Connection: @unchecked Sendable {
     func close(bye: Bool = false) {
         queue.sync { onClosed = nil } // we're closing on purpose; don't report it as an error
         if bye {
-            send(.bye(reason: "tether-cli done"))
+            send(.bye(reason: "otoni-cli done"))
             Thread.sleep(forTimeInterval: 0.25)
         }
         queue.sync { channel.close() }
@@ -489,7 +489,7 @@ func printSummary(_ c: Connection) {
 // MARK: - Entry point
 
 @main
-struct TetherCLI {
+struct OtoniCLI {
     static func main() {
         setvbuf(stdout, nil, _IOLBF, 0)
         let argv = Array(CommandLine.arguments.dropFirst())
@@ -498,7 +498,7 @@ struct TetherCLI {
             exit(argv.isEmpty ? 64 : 0)
         }
         let args = Args(argv)
-        let statePath = (args.flags["--state"] ?? "~/.tether-cli.json").expandingTildeInPath
+        let statePath = (args.flags["--state"] ?? "~/.otoni-cli.json").expandingTildeInPath
         let routeSpec = args.flags["--route"] ?? "lan"
         let quiet = args.switches.contains("--quiet")
         guard let cmd = args.positional.first else { fail(usage, code: 64) }
@@ -507,11 +507,11 @@ struct TetherCLI {
         case "pair":
             guard args.positional.count >= 2, let url = URL(string: args.positional[1]),
                   let invite = PairingInvite(url: url)
-            else { fail("pair needs a valid tether://pair?… URL") }
+            else { fail("pair needs a valid otoni://pair?… URL") }
             let key = Curve25519.KeyAgreement.PrivateKey()
             let state = CLIState(
                 deviceId: "cli-" + UUID().uuidString.lowercased(),
-                deviceName: args.flags["--name"] ?? "tether-cli",
+                deviceName: args.flags["--name"] ?? "otoni-cli",
                 clientPrivateKey: key.rawRepresentation.base64URLEncoded,
                 hostId: invite.hostId, hostName: invite.hostName,
                 hostPublicKey: invite.hostPublicKey.base64URLEncoded,

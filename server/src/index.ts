@@ -1,4 +1,4 @@
-// Tether relay Worker: stateless router in front of one HostRoom Durable Object per Mac.
+// Otoni relay Worker: stateless router in front of one HostRoom Durable Object per Mac.
 //
 //   GET  /v1/host/:hostId?pk=&ts=&sig=      Mac WebSocket (host signature)
 //   GET  /v1/connect/:hostId?ticket=        phone WebSocket (host-signed device ticket)
@@ -50,21 +50,21 @@ export default {
         if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return json({ error: "expected WebSocket" }, 426);
         const auth = await verifyHostSignature(hostId, url.searchParams);
         if (!auth.ok) return json({ error: auth.error }, 401);
-        return room.fetch(internal("/host", request, hostId, { "X-Tether-Pk": url.searchParams.get("pk")!, "X-Tether-Ts": String(auth.ts) }));
+        return room.fetch(internal("/host", request, hostId, { "X-Otoni-Pk": url.searchParams.get("pk")!, "X-Otoni-Ts": String(auth.ts) }));
       }
       case "connect": {
         if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return json({ error: "expected WebSocket" }, 426);
         const ticket = ticketFrom(request, url) ?? "";
         const parsed = parseTicket(ticket, hostId);
         if ("error" in parsed) return json({ error: parsed.error }, 401);
-        return room.fetch(internal("/connect", request, hostId, { "X-Tether-Ticket": ticket }));
+        return room.fetch(internal("/connect", request, hostId, { "X-Otoni-Ticket": ticket }));
       }
       case "status": {
         if (request.method !== "GET") return json({ error: "method not allowed" }, 405);
         const ticket = ticketFrom(request, url) ?? "";
         const parsed = parseTicket(ticket, hostId);
         if ("error" in parsed) return json({ error: parsed.error }, 401);
-        return room.fetch(internal("/verify", request, hostId, { "X-Tether-Ticket": ticket }));
+        return room.fetch(internal("/verify", request, hostId, { "X-Otoni-Ticket": ticket }));
       }
     }
     return json({ error: "not found" }, 404);
@@ -74,7 +74,7 @@ export default {
 /** Builds the request forwarded to the Durable Object (keeps the WebSocket upgrade headers). */
 function internal(path: string, request: Request, hostId: string, extra: Record<string, string>): Request {
   const headers = new Headers(request.headers);
-  headers.set("X-Tether-HostId", hostId);
+  headers.set("X-Otoni-HostId", hostId);
   for (const [k, v] of Object.entries(extra)) headers.set(k, v);
   return new Request(`https://room${path}`, { method: "GET", headers });
 }
@@ -92,7 +92,7 @@ async function turn(request: Request, url: URL, env: Env): Promise<Response> {
     const parsed = isHostId(hostId) ? parseTicket(ticket, hostId) : { error: "malformed ticket" };
     if ("error" in parsed) return json({ error: parsed.error }, 401);
     const room = env.HOST_ROOM.get(env.HOST_ROOM.idFromName(hostId));
-    const verdict = await room.fetch(internal("/verify", request, hostId, { "X-Tether-Ticket": ticket }));
+    const verdict = await room.fetch(internal("/verify", request, hostId, { "X-Otoni-Ticket": ticket }));
     if (!verdict.ok) return verdict;
   } else {
     const pk = b64urlDecode(url.searchParams.get("pk") ?? "");

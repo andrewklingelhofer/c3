@@ -1,5 +1,5 @@
 import SwiftUI
-import TetherCore
+import OtoniCore
 
 enum OnboardingStep: Int, CaseIterable {
     case welcome, access, connect
@@ -255,7 +255,7 @@ private struct AccessTiles: View {
         }
         #if DEBUG
         .onAppear {
-            if ProcessInfo.processInfo.environment["TETHER_DEBUG_DRAG_HELPER"] != nil { DragHelperPanel.shared.show() }
+            if ProcessInfo.processInfo.environment["OTONI_DEBUG_DRAG_HELPER"] != nil { DragHelperPanel.shared.show() }
         }
         #endif
     }

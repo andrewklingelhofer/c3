@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: 24
       - run: npm install --global pnpm@12.18.0
-      - run: swift test --package-path Packages/TetherKit
+      - run: swift test --package-path Packages/OtoniKit
       - run: pnpm install --frozen-lockfile && pnpm test
         working-directory: web
       - run: pnpm install --frozen-lockfile && pnpm test

@@ -87,7 +87,7 @@ export class HostRoom extends DurableObject<Env> {
     if (path === "/host") return this.acceptHost(request);
     if (path === "/connect") return this.acceptPhone(request);
     if (path === "/verify") {
-      const auth = await this.authorizeTicket(request.headers.get("X-Tether-HostId")!, request.headers.get("X-Tether-Ticket") ?? "");
+      const auth = await this.authorizeTicket(request.headers.get("X-Otoni-HostId")!, request.headers.get("X-Otoni-Ticket") ?? "");
       return "error" in auth ? json({ error: auth.error }, auth.status) : json({ online: this.host() !== null });
     }
     return json({ error: "not found" }, 404);
@@ -95,8 +95,8 @@ export class HostRoom extends DurableObject<Env> {
 
   /** The Mac connects. The Worker has already verified its signature (and hence the hostId). */
   private async acceptHost(request: Request): Promise<Response> {
-    const pk = request.headers.get("X-Tether-Pk")!;
-    const ts = Number(request.headers.get("X-Tether-Ts"));
+    const pk = request.headers.get("X-Otoni-Pk")!;
+    const ts = Number(request.headers.get("X-Otoni-Ts"));
 
     // Replay guard: each host connection must use a newer timestamp than the last one.
     const lastTs = (await this.ctx.storage.get<number>("lastHostTs")) ?? 0;
@@ -119,7 +119,7 @@ export class HostRoom extends DurableObject<Env> {
 
   /** A phone connects with a host-signed ticket. */
   private async acceptPhone(request: Request): Promise<Response> {
-    const auth = await this.authorizeTicket(request.headers.get("X-Tether-HostId")!, request.headers.get("X-Tether-Ticket") ?? "");
+    const auth = await this.authorizeTicket(request.headers.get("X-Otoni-HostId")!, request.headers.get("X-Otoni-Ticket") ?? "");
     if ("error" in auth) return json({ error: auth.error }, auth.status);
 
     const host = this.host();

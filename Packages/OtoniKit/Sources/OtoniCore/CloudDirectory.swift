@@ -59,7 +59,7 @@ public final class CloudDirectory: @unchecked Sendable {
 
     /// Whether this build was signed with the iCloud entitlement (set via Info.plist from the build settings).
     public static var isEnabled: Bool {
-        (Bundle.main.object(forInfoDictionaryKey: "TetherICloudEnabled") as? String).map { $0 == "YES" } ?? false
+        (Bundle.main.object(forInfoDictionaryKey: "OtoniICloudEnabled") as? String).map { $0 == "YES" } ?? false
     }
 
     /// True when the user is signed in to iCloud on this device.
@@ -84,10 +84,10 @@ public final class CloudDirectory: @unchecked Sendable {
     // MARK: Hosts
 
     public func publish(_ host: CloudHostRecord) {
-        guard let data = try? TetherCoding.encode(host) else { return }
+        guard let data = try? OtoniCoding.encode(host) else { return }
         let key = "h.\(host.hostId)"
         // Avoid churning iCloud when nothing changed except the timestamp.
-        if let old = store.data(forKey: key), var prev = try? TetherCoding.decode(CloudHostRecord.self, from: old) {
+        if let old = store.data(forKey: key), var prev = try? OtoniCoding.decode(CloudHostRecord.self, from: old) {
             prev.updatedAt = host.updatedAt
             if prev == host { return }
         }
@@ -100,9 +100,9 @@ public final class CloudDirectory: @unchecked Sendable {
     // MARK: Devices
 
     public func publish(_ device: CloudDeviceRecord) {
-        guard let data = try? TetherCoding.encode(device) else { return }
+        guard let data = try? OtoniCoding.encode(device) else { return }
         let key = "d.\(device.deviceId)"
-        if let old = store.data(forKey: key), let prev = try? TetherCoding.decode(CloudDeviceRecord.self, from: old),
+        if let old = store.data(forKey: key), let prev = try? OtoniCoding.decode(CloudDeviceRecord.self, from: old),
            prev.publicKey == device.publicKey, prev.name == device.name { return }
         store.set(data, forKey: key)
         store.synchronize()
@@ -111,7 +111,7 @@ public final class CloudDirectory: @unchecked Sendable {
     public func devices() -> [CloudDeviceRecord] { records(prefix: "d.") }
 
     public func device(_ id: String) -> CloudDeviceRecord? {
-        store.data(forKey: "d.\(id)").flatMap { try? TetherCoding.decode(CloudDeviceRecord.self, from: $0) }
+        store.data(forKey: "d.\(id)").flatMap { try? OtoniCoding.decode(CloudDeviceRecord.self, from: $0) }
     }
 
     public func removeDevice(_ id: String) {
@@ -124,7 +124,7 @@ public final class CloudDirectory: @unchecked Sendable {
     private func records<T: Decodable>(prefix: String) -> [T] {
         store.dictionaryRepresentation
             .filter { $0.key.hasPrefix(prefix) }
-            .compactMap { ($0.value as? Data).flatMap { try? TetherCoding.decode(T.self, from: $0) } }
+            .compactMap { ($0.value as? Data).flatMap { try? OtoniCoding.decode(T.self, from: $0) } }
     }
 
     private func notify() {

@@ -1,5 +1,5 @@
 import Foundation
-import TetherCore
+import OtoniCore
 import UIKit
 @preconcurrency import WebRTC
 
@@ -88,7 +88,7 @@ final class HostConnection: ObservableObject {
         }
 
         #if DEBUG
-        // Testing: `defaults write com.glacierlabs.tether.ios debugOnlyRoute Relay` forces a single route.
+        // Testing: `defaults write com.glacierlabs.otoni.ios debugOnlyRoute Relay` forces a single route.
         if let only = UserDefaults.standard.string(forKey: "debugOnlyRoute"), !only.isEmpty {
             routes = routes.filter { $0.0 == only }
         }

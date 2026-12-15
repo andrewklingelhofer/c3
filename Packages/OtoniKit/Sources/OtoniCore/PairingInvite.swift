@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the Mac host encodes in its pairing QR code:
-/// `otoni://pair?v=1&id=…&n=…&k=…&i=…&t=…&p=7420&a=192.168.1.5,100.101.102.103,my-mac.tail1234.ts.net`
+/// `otoni://pair?v=2&id=…&n=…&k=…&i=…&t=…&p=7420&a=192.168.1.5,100.101.102.103,my-mac.tail1234.ts.net`
 ///
 /// Scanning it with the iPhone Camera opens the Otoni app via the URL scheme.
 public struct PairingInvite: Equatable, Sendable {
@@ -31,10 +31,10 @@ public struct PairingInvite: Equatable, Sendable {
 
     public var url: URL {
         var c = URLComponents()
-        c.scheme = TetherConstants.urlScheme
+        c.scheme = OtoniConstants.urlScheme
         c.host = "pair"
         c.queryItems = [
-            .init(name: "v", value: String(TetherConstants.protocolVersion)),
+            .init(name: "v", value: String(OtoniConstants.protocolVersion)),
             .init(name: "id", value: hostId),
             .init(name: "n", value: hostName),
             .init(name: "k", value: hostPublicKey.base64URLEncoded),
@@ -47,7 +47,7 @@ public struct PairingInvite: Equatable, Sendable {
     }
 
     public init?(url: URL) {
-        guard url.scheme == TetherConstants.urlScheme, url.host == "pair",
+        guard url.scheme == OtoniConstants.urlScheme, url.host == "pair",
               let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
         else { return nil }
         func q(_ name: String) -> String? { items.first { $0.name == name }?.value }
