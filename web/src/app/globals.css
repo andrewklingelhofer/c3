@@ -19,7 +19,7 @@
   /* ink: deep green-black */
   --ink: #1d2520;
   --ink-2: #545d55;
-  --ink-3: #8a9088;
+  --ink-3: #616960;
   --line: rgb(29 37 32 / 0.09);
   --line-2: rgb(29 37 32 / 0.15);
 
@@ -32,7 +32,7 @@
   --blue-lo: #6d8199;
   --sage: #b7c7a6;
   --sage-hi: #d3dfc6;
-  --sage-lo: #7b8f68;
+  --sage-lo: #536a48;
   --leaf: #5f7d50; /* readable green for accents and dots */
 
   --ease: cubic-bezier(0.2, 0.9, 0.25, 1);

@@ -6,20 +6,18 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { WaitlistView } from "@/lib/waitlist-view";
+import { RedeemCode } from "./redeem-code";
 import { Questionnaire } from "./questionnaire";
 import { SignInButtons } from "./sign-in-buttons";
 
-type Ctx = { open: () => void; inviter: string | null };
-const WaitlistCtx = createContext<Ctx>({ open: () => {}, inviter: null });
+type Ctx = { open: () => void };
+const WaitlistCtx = createContext<Ctx>({ open: () => {} });
 
 type Step = WaitlistView | { kind: "loading" } | { kind: "error" };
-
-const REF_KEY = "otoni_ref";
 
 export function WaitlistProvider({ providers, children }: { providers: Array<"apple" | "google">; children: ReactNode }) {
   const [isOpen, setOpen] = useState(false);
   const [step, setStep] = useState<Step>({ kind: "loading" });
-  const [inviter, setInviter] = useState<string | null>(null);
   // Read once on the client; the dialog isn't rendered during hydration, so this can't mismatch.
   const [authFailed] = useState(
     () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("auth") === "failed",
@@ -52,28 +50,8 @@ export function WaitlistProvider({ providers, children }: { providers: Array<"ap
     return () => cancelAnimationFrame(id);
   }, [open]);
 
-  // Arrived through a friend's link: remember the code for this visit and look up their first name.
-  useEffect(() => {
-    let code: string | null = null;
-    try {
-      code = new URLSearchParams(window.location.search).get("r")?.toLowerCase() ?? sessionStorage.getItem(REF_KEY);
-      if (code) sessionStorage.setItem(REF_KEY, code);
-    } catch {
-      /* storage blocked */
-    }
-    if (!code || !/^[a-z2-9]{6}$/.test(code)) return;
-    let alive = true;
-    fetch(`/api/invite?r=${code}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { name: string | null } | null) => alive && d?.name && setInviter(d.name))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
-
   return (
-    <WaitlistCtx.Provider value={{ open, inviter }}>
+    <WaitlistCtx.Provider value={{ open }}>
       {children}
       <Dialog
         open={isOpen}
@@ -84,7 +62,7 @@ export function WaitlistProvider({ providers, children }: { providers: Array<"ap
           }
         }}
       >
-        <DialogContent aria-describedby={undefined} onOpenAutoFocus={(e) => e.preventDefault()}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto" aria-describedby={undefined} onOpenAutoFocus={(e) => e.preventDefault()}>
           <AutoHeight>
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.div
@@ -95,7 +73,7 @@ export function WaitlistProvider({ providers, children }: { providers: Array<"ap
                 transition={{ duration: 0.28, ease: [0.2, 0.9, 0.25, 1] }}
                 className="p-6 sm:p-7"
               >
-                <StepView step={step} providers={providers} authFailed={authFailed} inviter={inviter} onRefresh={refresh} />
+                <StepView step={step} providers={providers} authFailed={authFailed} onRefresh={refresh} />
               </motion.div>
             </AnimatePresence>
           </AutoHeight>
@@ -116,25 +94,6 @@ export function JoinButton({ children = "Join the waitlist", ...props }: React.C
     <Button type="button" onClick={open} {...props}>
       {children}
     </Button>
-  );
-}
-
-/** "A friend invited you", shown when someone arrives through a friend's link. */
-export function InvitedBy({ className }: { className?: string }) {
-  const { inviter } = useWaitlist();
-  return (
-    <AnimatePresence>
-      {inviter && (
-        <motion.div
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          className={`inline-flex items-center gap-2 rounded-full border border-line-2 bg-surface/80 px-3 py-1 text-[12.5px] text-ink-2 ${className ?? ""}`}
-        >
-          <span className="size-1.5 rounded-full bg-leaf" />
-          {inviter} invited you
-        </motion.div>
-      )}
-    </AnimatePresence>
   );
 }
 
@@ -183,13 +142,11 @@ function StepView({
   step,
   providers,
   authFailed,
-  inviter,
   onRefresh,
 }: {
   step: Step;
   providers: Array<"apple" | "google">;
   authFailed: boolean;
-  inviter: string | null;
   onRefresh: () => Promise<void>;
 }) {
   switch (step.kind) {
@@ -217,12 +174,12 @@ function StepView({
       return (
         <>
           <Header
-            title={inviter ? `${inviter} saved you a spot` : "Join the waitlist"}
-            sub="Early access to Otoni for iPhone and Mac."
+            title="Join the Otoni waitlist"
+            sub="Sign in with your provider, then return to Otoni for early access."
           />
           {authFailed && (
             <p role="alert" className="mt-4 text-center text-[13px] text-destructive">
-              Sign‑in didn’t finish. Please try again.
+              Sign‑in didn’t finish. Choose a provider below to start again.
             </p>
           )}
           <div className="mt-7">
@@ -237,6 +194,7 @@ function StepView({
           <div className="pr-8">
             <DialogTitle>One last step</DialogTitle>
           </div>
+          <RedeemCode onApproved={onRefresh} />
           <div className="mt-6">
             <Questionnaire email={step.email} defaults={step.defaults} onSaved={onRefresh} />
           </div>
@@ -244,19 +202,19 @@ function StepView({
       );
 
     case "joined":
-      return <Joined view={step} />;
+      return <Joined view={step} onRefresh={onRefresh} />;
   }
 }
 
-function Joined({ view }: { view: Extract<WaitlistView, { kind: "joined" }> }) {
+function Joined({ view, onRefresh }: { onRefresh: () => void | Promise<void>; view: Extract<WaitlistView, { kind: "joined" }> }) {
   const [copied, setCopied] = useState(false);
 
-  const shareText = "I’m on the list for Otoni: talk to your Mac from your iPhone and it does the rest. Join me:";
-  const xIntent = `https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(view.referralUrl)}`;
+  const shareText = "I’m on the list for Otoni: run your Mac from your iPhone, powered by Skydive by OpenAI. Join me:";
+  const xIntent = `https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(view.shareUrl)}`;
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(view.referralUrl);
+      await navigator.clipboard.writeText(view.shareUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {
@@ -267,7 +225,7 @@ function Joined({ view }: { view: Extract<WaitlistView, { kind: "joined" }> }) {
   /** Native share sheet where available (phones, Safari); otherwise copy the link. */
   async function share() {
     if (typeof navigator.share === "function") {
-      await navigator.share({ title: "Otoni", text: shareText, url: view.referralUrl }).catch(() => {});
+      await navigator.share({ title: "Otoni", text: shareText, url: view.shareUrl }).catch(() => {});
     } else {
       await copy();
     }
@@ -281,17 +239,21 @@ function Joined({ view }: { view: Extract<WaitlistView, { kind: "joined" }> }) {
         title={invited ? "You’re in." : "You’re on the list."}
         sub={
           invited
-            ? `Check ${view.email} for your TestFlight invite.`
+            ? `Access approved for ${view.email}. Sign in with the same account on your devices. TestFlight invitations are sent separately.`
             : "We’ll email you when your invite is ready."
         }
       />
 
+      {!invited && <RedeemCode onApproved={onRefresh} />}
+
       <div className="mt-7 rounded-xl border border-line bg-paper/60 p-4">
-        <div className="text-[14px] font-medium">Invite friends</div>
-        <p className="mt-0.5 text-[13px] leading-relaxed text-ink-2">Share your link. When friends join, you both get in sooner.</p>
+        <div className="text-[14px] font-medium">Tell friends</div>
+        <p className="mt-0.5 text-[13px] leading-relaxed text-ink-2">
+          Know someone who’d use Otoni? Send them the link.
+        </p>
         <div className="mt-3 flex gap-2">
           <div className="flex h-10 min-w-0 flex-1 items-center truncate rounded-lg bg-surface px-3 text-[13px] text-ink-2 shadow-[inset_0_0_0_1px_var(--line)]">
-            {view.referralUrl.replace(/^https?:\/\//, "")}
+            {view.shareUrl.replace(/^https?:\/\//, "")}
           </div>
           <Button onClick={copy} className="w-[76px] rounded-lg">
             {copied ? "Copied" : "Copy"}
@@ -307,14 +269,6 @@ function Joined({ view }: { view: Extract<WaitlistView, { kind: "joined" }> }) {
             Share
           </Button>
         </div>
-        {view.friendJoined && (
-          <p className="mt-3 flex items-center gap-1.5 text-[12.5px] text-leaf">
-            <svg viewBox="0 0 16 16" className="size-3.5" fill="none" aria-hidden>
-              <path d="m3.5 8.5 3 3 6-6.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            A friend joined with your link
-          </p>
-        )}
       </div>
     </>
   );

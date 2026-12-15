@@ -108,7 +108,7 @@ final class HandshakeTests: XCTestCase {
     }
 
     func testInviteURLRoundTrip() {
-        let inv = PairingInvite(hostId: "h", hostName: "My Mac", hostPublicKey: hostKey.publicKey.rawRepresentation,
+        let inv = PairingInvite(hostId: "h", hostName: "River's Mac", hostPublicKey: hostKey.publicKey.rawRepresentation,
                                 inviteId: "i", token: TetherCrypto.randomBytes(32), port: 7420,
                                 addresses: ["192.168.1.2", "100.64.0.1", "mac.tail.ts.net"])
         XCTAssertEqual(PairingInvite(url: inv.url), inv)

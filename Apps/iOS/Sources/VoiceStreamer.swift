@@ -9,6 +9,8 @@ final class VoiceStreamer: ObservableObject {
 
     @Published private(set) var isStreaming = false
     @Published private(set) var level: Float = 0
+    /// Voice bands 0…1 for the waveform (see VoiceMeter).
+    @Published private(set) var bands: [Float] = Array(repeating: 0, count: VoiceMeter.bandCount)
     @Published private(set) var error: String?
 
     /// Called on the main queue with each chunk.
@@ -53,8 +55,10 @@ final class VoiceStreamer: ObservableObject {
             let target = self.target
             let chunkBytes = self.chunkBytes
             var pending = Data()
+            let meter = VoiceMeter()
 
             input.installTap(onBus: 0, bufferSize: 1024, format: inFormat) { [weak self] buffer, _ in
+                let (lvl, bands) = meter.process(buffer)
                 let ratio = target.sampleRate / inFormat.sampleRate
                 let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 32
                 guard let out = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else { return }
@@ -68,18 +72,16 @@ final class VoiceStreamer: ObservableObject {
                 }
                 guard err == nil, out.frameLength > 0, let ch = out.int16ChannelData else { return }
                 let n = Int(out.frameLength)
-                var peak: Int16 = 0
-                for i in 0..<n { peak = max(peak, abs(ch[0][i] == .min ? .max : ch[0][i])) }
                 pending.append(Data(bytes: ch[0], count: n * 2))
                 var chunks: [Data] = []
                 while pending.count >= chunkBytes {
                     chunks.append(pending.prefix(chunkBytes))
                     pending.removeFirst(chunkBytes)
                 }
-                let lvl = Float(peak) / Float(Int16.max)
                 DispatchQueue.main.async {
                     guard let self else { return }
                     self.level = lvl
+                    if !bands.isEmpty { self.bands = bands }
                     chunks.forEach { self.onChunk?($0) }
                 }
             }
@@ -99,6 +101,7 @@ final class VoiceStreamer: ObservableObject {
         engine.inputNode.removeTap(onBus: 0)
         isStreaming = false
         level = 0
+        bands = Array(repeating: 0, count: VoiceMeter.bandCount)
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 }

@@ -16,12 +16,23 @@ struct ControlBar: View {
     private var expanded: Bool { PreviewState.current.expandedVoice || audio.expanded }
     private var working: Bool { connection.skydive?.isWorking == true || PreviewState.current == .working }
 
+    /// Skydive is actually hearing us (its voice session is up).
+    private var skydiveReady: Bool {
+        if preview { return PreviewState.current != .connecting }
+        return connection.skydive?.isListening == true || working
+    }
+    /// Mic tapped on, but Skydive's voice is still starting (~8 s). Audio is held on the Mac meanwhile.
+    private var preparing: Bool { expanded && !skydiveReady }
+
+    @State private var slow = false
+    @State private var justReady = false
+
     private var status: String? {
         guard expanded else { return nil }
-        let s = PreviewState.current == .connecting ? "Connecting…" : (connection.skydive?.status ?? "")
-        if s.hasPrefix("Connecting") || s.hasPrefix("Starting voice") { return "Connecting to Skydive…" }
+        if preparing { return slow ? "Still connecting…" : "Getting Skydive ready…" }
+        if justReady { return "Go ahead" }
         if working { return "Working…" }
-        return "Listening"
+        return nil // the live waveform shows it's listening
     }
 
     var body: some View {
@@ -61,7 +72,8 @@ struct ControlBar: View {
                     .creamGlass(in: Capsule(), strength: compact ? 0.85 : 0.6)
                     .transition(.opacity)
             } else {
-                VoiceBar(voice: audio.voice, expanded: expanded, working: working,
+                VoiceBar(voice: audio.voice, expanded: expanded && !preparing, working: working,
+                         preparing: preparing,
                          fakeLevels: PreviewState.current.expandedVoice, compact: compact)
                     .opacity(connected ? 1 : 0.5)
                     .onTapGesture {
@@ -71,7 +83,7 @@ struct ControlBar: View {
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityAddTraits(.isButton)
-                    .accessibilityLabel(expanded ? "Stop talking" : "Talk")
+                    .accessibilityLabel(expanded ? "Stop talking to Skydive" : "Talk to Skydive")
                     .accessibilityValue(status ?? "")
                     .transition(.opacity)
             }
@@ -84,6 +96,24 @@ struct ControlBar: View {
         .animation(.calm, value: needsUpdate)
         .animation(.calm, value: connected)
         .animation(.easeInOut(duration: 0.35), value: expanded)
+        .animation(.calm, value: preparing)
+        .task(id: preparing) {
+            // Let people know it hasn't frozen if Skydive takes unusually long.
+            slow = false
+            guard preparing else { return }
+            try? await Task.sleep(for: .seconds(15))
+            if !Task.isCancelled, preparing { slow = true }
+        }
+        .onChange(of: preparing) { was, now in
+            guard was, !now, expanded else { return }
+            // Skydive is listening: a light tap and a brief "Go ahead".
+            Haptics.tap(.light)
+            justReady = true
+            Task {
+                try? await Task.sleep(for: .seconds(1.6))
+                justReady = false
+            }
+        }
     }
 }
 
@@ -95,6 +125,8 @@ struct VoiceBar: View {
     let voice: VoiceStreamer
     var expanded: Bool
     var working: Bool
+    /// Skydive's voice is still starting: a ring spins around the mic; the bar expands once it's listening.
+    var preparing = false
     var fakeLevels = false
     var compact = false
 
@@ -107,21 +139,16 @@ struct VoiceBar: View {
                 .foregroundStyle(Palette.sageDeep)
                 .frame(width: expanded ? (compact ? 36 : 44) : (compact ? 38 : 48), height: expanded ? (compact ? 36 : 44) : (compact ? 38 : 48))
                 .background(Circle().fill(Palette.mint.opacity(0.55)))
+                .overlay { if preparing { StartingRing().padding(-5).transition(.opacity) } }
 
             if expanded {
                 Waveform(voice: voice, working: working, fakeLevels: fakeLevels, maxBar: height - (compact ? 26 : 32))
                     .transition(.opacity)
-            } else {
-                Text("Talk")
-                    .font(.system(size: compact ? 17 : 21, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Palette.ink)
-                    .fixedSize()
-                    .transition(.opacity)
             }
         }
         .padding(.leading, expanded ? (compact ? 12 : 16) : 12)
-        .padding(.trailing, expanded ? (compact ? 18 : 24) : 34)
-        .frame(minWidth: expanded ? nil : (compact ? 170 : 210), maxWidth: expanded ? .infinity : nil, alignment: .leading)
+        .padding(.trailing, expanded ? (compact ? 18 : 24) : 12)
+        .frame(maxWidth: expanded ? .infinity : nil)
         .frame(height: height)
         .contentShape(Capsule())
         .background {
@@ -145,8 +172,16 @@ private struct Waveform: View {
     var fakeLevels: Bool
     var maxBar: CGFloat
 
-    private static let count = 42
-    @State private var samples = [CGFloat](repeating: 0, count: Waveform.count)
+    /// 15 bars mirrored around the middle: the center follows low voice frequencies (the strongest part of
+    /// speech), the edges follow higher ones. Driven by VoiceMeter's FFT bands with auto-gain, so normal
+    /// speech fills the bar and a quiet room is flat.
+    private static let count = 15
+    private static let emphasis: [CGFloat] = (0..<count).map { i in
+        let d = abs(CGFloat(i) - CGFloat(count - 1) / 2) / (CGFloat(count - 1) / 2)
+        return 1.0 - 0.35 * d
+    }
+
+    @State private var values = [CGFloat](repeating: 0, count: Waveform.count)
     @State private var shimmer = false
     @State private var tick = 0
 
@@ -171,14 +206,15 @@ private struct Waveform: View {
             }
             .frame(width: w, height: geo.size.height)
         }
-        .onChange(of: voice.level) { _, l in push(CGFloat(l)) }
+        .onChange(of: voice.bands) { _, b in update(b.map { CGFloat($0) }) }
         .task(id: fakeLevels) {
             // DEBUG previews only: fake a voice so screenshots show a living waveform.
             while fakeLevels, !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(45))
                 tick += 1
                 let t = Double(tick) * 0.045
-                push(CGFloat(max(0, 0.22 + 0.2 * sin(t * 5.1) * sin(t * 1.3) + Double.random(in: -0.08...0.12))))
+                let env = max(0, 0.55 + 0.45 * sin(t * 4.3) * sin(t * 1.1))
+                update((0..<VoiceMeter.bandCount).map { i in CGFloat(env * max(0, 1 - Double(i) * 0.09 + Double.random(in: -0.25...0.2))) })
             }
         }
         .animation(.calm, value: working)
@@ -188,21 +224,42 @@ private struct Waveform: View {
         HStack(alignment: .center, spacing: 0) {
             ForEach(0..<Waveform.count, id: \.self) { i in
                 Capsule()
-                    .frame(width: 3, height: height(samples[i]))
+                    .frame(width: 4, height: 4 + (maxBar - 4) * values[i])
+                    .opacity(values[i] > 0.02 ? 1 : 0.4)
                     .frame(maxWidth: .infinity)
             }
         }
-        .animation(.easeOut(duration: 0.08), value: samples)
+        .animation(.interactiveSpring(response: 0.12, dampingFraction: 0.82), value: values)
     }
 
-    private func height(_ level: CGFloat) -> CGFloat {
-        // Speech peaks ~0.1–0.5: lift quiet sounds so the bars feel alive. Never below a short bar.
-        let a = min(1, sqrt(max(0, level)) * 1.35)
-        return 8 + (maxBar - 8) * a
+    /// Mirror bands around the center; fast attack, smooth release.
+    private func update(_ bands: [CGFloat]) {
+        guard !bands.isEmpty else { return }
+        let mid = (Waveform.count - 1) / 2
+        var next = values
+        for i in 0..<Waveform.count {
+            let d = abs(i - mid)
+            let b = min(bands.count - 1, d * bands.count / (mid + 1))
+            let target = min(1, bands[b] * Waveform.emphasis[i])
+            next[i] = target > values[i] ? target : max(target, values[i] * 0.78)
+        }
+        values = next
     }
+}
 
-    private func push(_ level: CGFloat) {
-        samples.removeFirst()
-        samples.append(level)
+
+/// A thin sage arc spinning around the mic while Skydive's voice starts up.
+private struct StartingRing: View {
+    @State private var spin = false
+
+    var body: some View {
+        Circle()
+            .trim(from: 0, to: 0.28)
+            .stroke(Palette.sageDeep, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            .rotationEffect(.degrees(spin ? 360 : 0))
+            .onAppear {
+                withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) { spin = true }
+            }
+            .accessibilityHidden(true)
     }
 }

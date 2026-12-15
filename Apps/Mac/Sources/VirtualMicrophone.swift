@@ -24,8 +24,12 @@ final class VirtualMicrophone {
     private var tapID = AudioObjectID(kAudioObjectUnknown)
     private var aggregateID = AudioObjectID(kAudioObjectUnknown)
     private let queue = DispatchQueue(label: "tether.vmic")
-    private(set) var isActive = false
+    /// Only touched on `queue`.
+    private var isActive = false
     private var lastError: String?
+    private let statusLock = NSLock()
+    private var _status = VoiceStatus(available: VirtualMicrophone.isSupported, active: false)
+    private var configObserver: NSObjectProtocol?
 
     var onStatus: ((VoiceStatus) -> Void)?
 
@@ -34,13 +38,41 @@ final class VirtualMicrophone {
         return false
     }
 
-    var status: VoiceStatus {
-        VoiceStatus(available: Self.isSupported && lastError == nil, active: isActive, message: lastError)
-    }
+    /// Thread-safe copy of the latest status.
+    var status: VoiceStatus { statusLock.withLock { _status } }
 
     init() {
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
+        // The engine stops itself when the output device changes (AirPods connect, a display with speakers
+        // is plugged in…). Restart it, or the phone's voice silently stops reaching Skydive.
+        configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
+            guard let self else { return }
+            self.queue.async {
+                guard self.isActive, !self.engine.isRunning else { return }
+                NSLog("Otoni: audio configuration changed; restarting the voice engine")
+                do { try self.startEngine() } catch {
+                    self.lastError = "Voice stopped after an audio device change: \(error.localizedDescription)"
+                    self.report()
+                }
+            }
+        }
+    }
+
+    /// Synchronous cleanup for app quit: put the real mic back and remove Otoni Microphone.
+    func shutdownNow() {
+        let done = DispatchSemaphore(value: 0)
+        queue.async { [self] in
+            if isActive || aggregateID != kAudioObjectUnknown {
+                restoreDefaultInput()
+                teardownDevice()
+                player.stop()
+                engine.stop()
+                isActive = false
+            }
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + 2)
     }
 
     // MARK: Lifecycle
@@ -205,7 +237,14 @@ final class VirtualMicrophone {
         throw MicError("Couldn't make Otoni Microphone the default input.")
     }
 
+    /// Puts the previous input back, but only if Otoni Microphone is still the default: if the user picked
+    /// another mic meanwhile (say, for a FaceTime call), leave their choice alone.
     private func restoreDefaultInput() {
+        let current = CoreAudio.defaultInputDevice().flatMap { CoreAudio.uid(of: $0) }
+        guard current == nil || current == Self.deviceUID else {
+            UserDefaults.standard.removeObject(forKey: "previousDefaultInputUID")
+            return
+        }
         if let saved = UserDefaults.standard.string(forKey: "previousDefaultInputUID"), let id = CoreAudio.device(withUID: saved) {
             CoreAudio.setDefaultInputDevice(id)
         }
@@ -223,12 +262,15 @@ final class VirtualMicrophone {
         }
     }
 
+    /// Runs on `queue`.
     private func report() {
-        let s = status
+        let s = VoiceStatus(available: Self.isSupported && lastError == nil, active: isActive, message: lastError)
+        statusLock.withLock { _status = s }
         DispatchQueue.main.async { self.onStatus?(s) }
     }
 
     deinit {
+        if let configObserver { NotificationCenter.default.removeObserver(configObserver) }
         restoreDefaultInput()
         teardownDevice()
     }
@@ -261,7 +303,11 @@ enum CoreAudio {
     }
 
     static func uid(of id: AudioObjectID) -> String? {
-        get(id, kAudioDevicePropertyDeviceUID, "" as CFString).map { $0 as String }
+        var addr = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyDeviceUID, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var value: Unmanaged<CFString>?
+        var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        guard AudioObjectGetPropertyData(id, &addr, 0, nil, &size, &value) == noErr, let value else { return nil }
+        return value.takeRetainedValue() as String // the property returns a +1 reference
     }
 
     static func device(withUID uid: String) -> AudioObjectID? {

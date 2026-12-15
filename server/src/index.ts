@@ -24,7 +24,7 @@ export interface Env {
 const TURN_TTL_S = 3600;
 
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {

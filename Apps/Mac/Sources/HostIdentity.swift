@@ -129,30 +129,47 @@ final class HostIdentity: HostTrustStore {
 
     /// Private key lives in the login Keychain. Public keys of paired devices are not secret.
     private static func loadOrCreateKey() -> Curve25519.KeyAgreement.PrivateKey {
-        let service = "dev.tether.host-key"
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: "x25519",
-            kSecReturnData as String: true,
-        ]
-        var out: CFTypeRef?
-        if SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess,
-           let data = out as? Data,
-           let key = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: data) {
-            return key
+        let data = KeychainKey.loadOrCreate(service: "dev.tether.host-key", account: "x25519", label: "Otoni host identity") {
+            Curve25519.KeyAgreement.PrivateKey().rawRepresentation
         }
-        let key = Curve25519.KeyAgreement.PrivateKey()
-        let add: [String: Any] = [
+        return (try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: data)) ?? Curve25519.KeyAgreement.PrivateKey()
+    }
+}
+
+/// Long-lived identity keys in the login Keychain.
+///
+/// A new key is created *only* when none exists. Any other Keychain error (a denied access prompt after
+/// a re-signed build, a locked keychain) must never replace the stored key: that would unpair every phone
+/// and invalidate every relay ticket. In that case Otoni retries, then runs this launch with a temporary
+/// key and leaves the real one alone, so the next launch picks it up again.
+enum KeychainKey {
+    static func loadOrCreate(service: String, account: String, label: String, make: () -> Data) -> Data {
+        let base: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: "x25519",
-            kSecAttrLabel as String: "Otoni host identity",
-            kSecValueData as String: key.rawRepresentation,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
+            kSecAttrAccount as String: account,
         ]
-        SecItemDelete(add as CFDictionary)
-        SecItemAdd(add as CFDictionary, nil)
-        return key
+        var query = base
+        query[kSecReturnData as String] = true
+        var status = errSecSuccess
+        for attempt in 0..<3 {
+            var out: CFTypeRef?
+            status = SecItemCopyMatching(query as CFDictionary, &out)
+            if status == errSecSuccess, let data = out as? Data { return data }
+            if status == errSecItemNotFound { break }
+            if attempt < 2 { usleep(200_000) }
+        }
+        let fresh = make()
+        guard status == errSecItemNotFound else {
+            NSLog("Otoni: couldn't read \(label) from the Keychain (\(status)); using a temporary key this launch")
+            return fresh
+        }
+        var add = base
+        add[kSecValueData as String] = fresh
+        add[kSecAttrLabel as String] = label
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        let st = SecItemAdd(add as CFDictionary, nil)
+        if st != errSecSuccess { NSLog("Otoni: couldn't save \(label) to the Keychain (\(st))") }
+        return fresh
     }
 }

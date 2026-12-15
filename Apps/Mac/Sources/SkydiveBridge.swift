@@ -32,8 +32,21 @@ final class SkydiveBridge {
     private var _current = SkydiveState()
     /// Thread-safe copy of the latest state (for other queues, e.g. the audio path).
     var currentState: SkydiveState { stateLock.withLock { _current } }
-    /// Read Skydive's on-screen replies (OCR) only while someone is watching.
-    var readsReplies = false
+    /// Read Skydive's on-screen replies (OCR) only while someone is watching. Only touched on `queue`.
+    private var readsReplies = false
+    /// Last time Skydive was listening or working; replies stay on screen for a bit after that.
+    private var lastActiveAt = Date.distantPast
+
+    func setReadsReplies(_ on: Bool) {
+        queue.async { [self] in
+            guard readsReplies != on else { return }
+            readsReplies = on
+            if on { lastActiveAt = Date() }
+        }
+    }
+
+    /// Called on `queue` after Otoni ends the Skydive voice session it started.
+    var onVoiceSessionEnded: (() -> Void)?
     private var ocrLines: [String] = []
     private var ocrBusy = false
     private var lastOCR = Date.distantPast
@@ -58,8 +71,32 @@ final class SkydiveBridge {
 
     // MARK: Watching
 
+    func stop() {
+        queue.async { [self] in
+            pollTimer?.cancel()
+            pollTimer = nil
+            readsReplies = false
+            attachObserver(0) // detach
+        }
+    }
+
+    /// Synchronous, for app quit: if Otoni started the current Skydive voice session, stop it now.
+    func stopNowIfOurs() {
+        let done = DispatchSemaphore(value: 0)
+        queue.async { [self] in
+            if startedVoiceSession, AXIsProcessTrusted() {
+                endWatcher?.cancel()
+                endWatcher = nil
+                pressStop()
+            }
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + 1.5)
+    }
+
     func start() {
         queue.async { [self] in
+            guard pollTimer == nil else { return }
             let t = DispatchSource.makeTimerSource(queue: queue)
             t.schedule(deadline: .now(), repeating: .milliseconds(250))
             t.setEventHandler { [weak self] in self?.tick() }
@@ -75,8 +112,13 @@ final class SkydiveBridge {
     private func tick() {
         let pid = app?.processIdentifier ?? 0
         if pid != observedPID { attachObserver(pid) }
-        let active = state.status == nil || state.isListening || state.isWorking
-        if readsReplies, active, pid > 0, Date().timeIntervalSince(lastOCR) > 0.5 { readReplies() }
+        // OCR only around a live voice session: while listening/working and for ~20 s after (the answer stays
+        // on screen). Idle Skydive costs nothing.
+        if state.isListening || state.isWorking { lastActiveAt = Date() }
+        let active = Date().timeIntervalSince(lastActiveAt) < 20
+        // Back-to-back reads while Skydive is working/answering (one in flight at a time), slower while just listening.
+        let interval = state.isWorking ? 0.2 : 0.45
+        if readsReplies, active, pid > 0, Date().timeIntervalSince(lastOCR) > interval { readReplies() }
         guard (readsReplies && Date().timeIntervalSince(lastPoll) > 0.5) || Date().timeIntervalSince(lastPoll) > 3 else { return }
         lastPoll = Date()
         refresh()
@@ -100,23 +142,37 @@ final class SkydiveBridge {
         }
     }
 
+    /// Cached capture filter for Skydive's windows (querying shareable content is the slow part).
+    nonisolated(unsafe) private static var cachedFilter: (filter: SCContentFilter, size: CGSize, at: Date)?
+    private static let filterLock = NSLock()
+
+    private static func skydiveFilter() async throws -> (SCContentFilter, CGSize)? {
+        if let c = filterLock.withLock({ cachedFilter }), Date().timeIntervalSince(c.at) < 3 { return (c.filter, c.size) }
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        guard let app = content.applications.first(where: { $0.bundleIdentifier == bundleID }) else { return nil }
+        let windows = content.windows.filter { $0.owningApplication?.bundleIdentifier == bundleID && $0.isOnScreen }
+        guard let frame = windows.map(\.frame).reduce(nil, { (acc: CGRect?, r) in acc?.union(r) ?? r }),
+              let display = content.displays.first(where: { $0.frame.intersects(frame) }) ?? content.displays.first
+        else { return nil }
+        let filter = SCContentFilter(display: display, including: [app], exceptingWindows: [])
+        let size = display.frame.size
+        filterLock.withLock { cachedFilter = (filter, size, Date()) }
+        return (filter, size)
+    }
+
     private static func recognizeSkydiveText() async -> [String]? {
         do {
-            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-            guard let app = content.applications.first(where: { $0.bundleIdentifier == bundleID }) else { return [] }
-            let windows = content.windows.filter { $0.owningApplication?.bundleIdentifier == bundleID && $0.isOnScreen }
-            guard let frame = windows.map(\.frame).reduce(nil, { (acc: CGRect?, r) in acc?.union(r) ?? r }),
-                  let display = content.displays.first(where: { $0.frame.intersects(frame) }) ?? content.displays.first
-            else { return [] }
-            let filter = SCContentFilter(display: display, including: [app], exceptingWindows: [])
+            guard let (filter, size) = try await skydiveFilter() else { return [] }
             let cfg = SCStreamConfiguration()
-            cfg.width = Int(display.frame.width) * 2
-            cfg.height = Int(display.frame.height) * 2
+            // 1× (points) is plenty for Skydive's large reply text and ~4× cheaper than Retina pixels.
+            cfg.width = Int(size.width)
+            cfg.height = Int(size.height)
             cfg.showsCursor = false
             let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg)
             let req = VNRecognizeTextRequest()
             req.recognitionLevel = .accurate
-            req.usesLanguageCorrection = true
+            req.usesLanguageCorrection = false // faster; replies are short and Skydive renders them cleanly
+            req.minimumTextHeight = 0.012
             try VNImageRequestHandler(cgImage: image).perform([req])
             // Top-to-bottom, left-to-right (Vision's origin is bottom-left).
             let obs = (req.results ?? []).sorted {
@@ -124,6 +180,7 @@ final class SkydiveBridge {
             }
             return obs.compactMap { $0.topCandidates(1).first?.string.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         } catch {
+            filterLock.withLock { cachedFilter = nil } // windows changed; re-query next time
             return nil
         }
     }
@@ -216,7 +273,8 @@ final class SkydiveBridge {
                 case kAXStaticTextRole:
                     let text = (AX.string(e, kAXValueAttribute) ?? AX.string(e, kAXTitleAttribute) ?? AX.string(e, kAXDescriptionAttribute) ?? "")
                         .trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !text.isEmpty, s.lines.last != text { s.lines.append(text) }
+                    let line = Self.cleanCaption(text)
+                    if !line.isEmpty, line != "…", line != "...", s.lines.last != line { s.lines.append(line) }
                 default:
                     break
                 }
@@ -236,10 +294,9 @@ final class SkydiveBridge {
                 ensureListening()
             case .stop:
                 startedVoiceSession = false
+                // AX only. (No Escape fallback: key presses would land in whatever app is in front.)
                 if let b = element(role: kAXButtonRole, description: "Stop Skydive") {
                     AXUIElementPerformAction(b, kAXPressAction as CFString)
-                } else {
-                    Keys.press(53); usleep(90_000); Keys.press(53) // Escape twice
                 }
             case .send(let text, _):
                 send(text)
@@ -260,11 +317,11 @@ final class SkydiveBridge {
     @discardableResult
     func ensureListening() -> Bool {
         guard ensureLauncher() else { return false }
-        state = snapshot()
-        if state.buttons.contains("Unmute microphone"), let b = element(role: kAXButtonRole, description: "Unmute microphone") {
+        let now = snapshot()
+        if now.buttons.contains("Unmute microphone"), let b = element(role: kAXButtonRole, description: "Unmute microphone") {
             AXUIElementPerformAction(b, kAXPressAction as CFString)
         }
-        if Set(state.buttons).isDisjoint(with: Self.listeningButtons) {
+        if Set(now.buttons).isDisjoint(with: Self.listeningButtons) {
             guard let b = element(role: kAXButtonRole, description: "Speak to Skydive") else {
                 notice("Couldn't find Skydive's voice button.")
                 return false
@@ -297,30 +354,35 @@ final class SkydiveBridge {
             guard startedVoiceSession else { return }
             endWatcher?.cancel()
             endWatcher = nil
-            let s = snapshot()
-            NSLog("Otoni: ending Skydive voice session (\(reason)); working=\(s.isWorking)")
-            if s.isWorking {
-                if s.buttons.contains("Mute microphone"), let b = element(role: kAXButtonRole, description: "Mute microphone") {
-                    AXUIElementPerformAction(b, kAXPressAction as CFString)
-                }
-                // Wait for the task to finish (up to 15 min), then end the session.
-                let t = DispatchSource.makeTimerSource(queue: queue)
-                var waited = 0
-                t.schedule(deadline: .now() + 2, repeating: 2)
-                t.setEventHandler { [weak self] in
-                    guard let self else { return }
-                    waited += 2
-                    if !self.snapshot().isWorking || waited > 900 {
-                        self.endWatcher?.cancel()
-                        self.endWatcher = nil
-                        self.pressStop()
-                    }
-                }
-                t.resume()
-                endWatcher = t
-            } else {
-                pressStop()
+            // 1) Stop listening right away (no more voice time), but let Skydive answer what it already heard.
+            let first = snapshot()
+            if first.buttons.contains("Mute microphone"), let b = element(role: kAXButtonRole, description: "Mute microphone") {
+                AXUIElementPerformAction(b, kAXPressAction as CFString)
             }
+            NSLog("Otoni: ending Skydive voice session (\(reason)); waiting for it to finish")
+            // 2) Press Stop once Skydive is done: not working and nothing has changed for ~5 s (2 min max).
+            var last = first
+            var lastChange = Date()
+            let started = Date()
+            let t = DispatchSource.makeTimerSource(queue: queue)
+            t.schedule(deadline: .now() + 1, repeating: 1)
+            t.setEventHandler { [weak self] in
+                guard let self else { return }
+                let now = self.snapshot()
+                if now.lines != last.lines || now.status != last.status || now.isWorking != last.isWorking {
+                    last = now
+                    lastChange = Date()
+                }
+                let settled = !now.isWorking && Date().timeIntervalSince(lastChange) > 5 && Date().timeIntervalSince(started) > 4
+                if settled || Date().timeIntervalSince(started) > 120 || !now.running {
+                    self.endWatcher?.cancel()
+                    self.endWatcher = nil
+                    NSLog("Otoni: Skydive finished; stopping it")
+                    self.pressStop()
+                }
+            }
+            t.resume()
+            endWatcher = t
         }
     }
 
@@ -336,9 +398,11 @@ final class SkydiveBridge {
         if let b = element(role: kAXButtonRole, description: "Stop Skydive") {
             AXUIElementPerformAction(b, kAXPressAction as CFString)
         }
+        let wasOurs = startedVoiceSession
         startedVoiceSession = false
         usleep(150_000)
         refresh()
+        if wasOurs { onVoiceSessionEnded?() }
     }
 
     /// Typed text from the phone is *spoken* into Otoni Microphone with on-device text-to-speech, so it
@@ -358,12 +422,16 @@ final class SkydiveBridge {
         speakText?(text)
     }
 
-    private func pressSkydiveShortcut() {
+    /// Brings up Skydive's launcher: the user's Skydive shortcut if they set one in Settings, otherwise
+    /// reopening the app (no guessed key combo: ⌃Space would switch the Mac's input source instead).
+    private func showLauncher() {
         let shortcut = UserDefaults.standard.string(forKey: "skydiveShortcut").flatMap(InputInjector.parseShortcut)
         if let (key, mods) = shortcut, let code = InputInjector.keyCode(for: key) {
             Keys.press(code, flags: InputInjector.flags(mods))
-        } else {
-            Keys.press(49, flags: .maskControl)
+        } else if let url = Self.appURL {
+            let cfg = NSWorkspace.OpenConfiguration()
+            cfg.activates = true
+            NSWorkspace.shared.openApplication(at: url, configuration: cfg)
         }
     }
 
@@ -378,7 +446,7 @@ final class SkydiveBridge {
             usleep(800_000)
         }
         if element(role: kAXTextAreaRole, description: "Instructions") != nil { return true }
-        pressSkydiveShortcut()
+        showLauncher()
         for _ in 0..<15 {
             usleep(100_000)
             if element(role: kAXTextAreaRole, description: "Instructions") != nil { return true }

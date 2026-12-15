@@ -178,6 +178,7 @@ test("status: requires a valid ticket and reports online", async () => {
   assert.equal(r0.status, 401);
   const r1 = await fetch(`${HTTP}/v1/status/${A.hostId}`, { headers: { Authorization: `Ticket ${mintTicket(A)}` } });
   assert.equal(r1.status, 200);
+  assert.equal(r1.headers.get("cache-control"), "private, no-store");
   assert.deepEqual(await r1.json(), { online: true });
   const r2 = await fetch(`${HTTP}/v1/status/${A.hostId}?ticket=${mintTicket(B, { hostId: A.hostId })}`);
   assert.equal(r2.status, 401);
@@ -311,6 +312,7 @@ test("turn: auth required; clear error when TURN secrets are missing", async () 
     await fetch(`${HTTP}/v1/turn?${hostQuery(A)}`, { method: "POST" }),
   ]) {
     assert.equal(r.status, 503);
+    assert.equal(r.headers.get("cache-control"), "private, no-store");
     assert.match((await r.json()).error, /TURN not configured/);
   }
 });

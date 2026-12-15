@@ -1,0 +1,14 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Swift type declarations with no key material"
+condition = "AND"
+paths = ['''^(Apps/(Mac/Sources/HostIdentity|iOS/Sources/ClientIdentity)|Packages/TetherKit/Sources/(TetherCore/Handshake|tether-cli/TetherCLI))\.swift$''']
+regexTarget = "line"
+regexes = ['''^\s*(private )?(let|var) privateKey: Curve25519\.KeyAgreement\.PrivateKey( \{)?\s*$''']
+
+[[rules]]
+id = "otoni-invitation"
+description = "Otoni invitation code"
+regex = '''\b(?:[A-HJ-NP-Z2-9]{4}[- ]){3}[A-HJ-NP-Z2-9]{4}\b|\b[A-HJ-NP-Z2-9]{16}\b'''

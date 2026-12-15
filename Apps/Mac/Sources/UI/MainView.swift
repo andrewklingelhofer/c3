@@ -5,81 +5,55 @@ import TetherCore
 // MARK: - Main window (sidebar + grouped settings, like System Settings / Raycast)
 
 enum Pane: String, CaseIterable, Identifiable {
-    case overview, iphone, skydive, voice, network, general, account, about
+    case home, settings, account
     var id: String { rawValue }
-
     var title: String {
         switch self {
-        case .overview: "Overview"
-        case .iphone: "iPhone"
-        case .skydive: "Skydive"
-        case .voice: "Voice"
-        case .network: "Network"
-        case .general: "General"
+        case .home: "Home"
+        case .settings: "Settings"
         case .account: "Account"
-        case .about: "About"
         }
     }
-
     var symbol: String {
         switch self {
-        case .overview: "house"
-        case .iphone: "iphone"
-        case .skydive: "sparkles"
-        case .voice: "waveform"
-        case .network: "network"
-        case .general: "gearshape"
+        case .home: "house"
+        case .settings: "gearshape"
         case .account: "person.crop.circle"
-        case .about: "info.circle"
         }
     }
 }
 
 struct MainView: View {
     @EnvironmentObject var host: HostController
-    @AppStorage("mainPane") private var paneRaw = Pane.overview.rawValue
+    @AppStorage("mainPane") private var paneRaw = Pane.home.rawValue
 
     private var pane: Binding<Pane?> {
-        Binding(get: { Pane(rawValue: paneRaw) ?? .overview }, set: { paneRaw = ($0 ?? .overview).rawValue })
+        Binding(get: { Pane(rawValue: paneRaw) ?? .home }, set: { paneRaw = ($0 ?? .home).rawValue })
     }
 
     var body: some View {
         NavigationSplitView {
             List(selection: pane) {
-                Section {
-                    ForEach([Pane.overview, .iphone, .skydive, .voice, .network]) { p in
-                        SidebarLabel(pane: p).tag(p)
-                    }
-                }
-                Section {
-                    ForEach([Pane.general, .account, .about]) { p in
-                        SidebarLabel(pane: p).tag(p)
-                    }
-                }
+                ForEach(Pane.allCases) { p in SidebarLabel(pane: p).tag(p) }
             }
             .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 240)
             .safeAreaInset(edge: .bottom) { SidebarFooter().environmentObject(host) }
         } detail: {
             Group {
-                switch Pane(rawValue: paneRaw) ?? .overview {
-                case .overview: OverviewPane()
-                case .iphone: IPhonePane()
-                case .skydive: SkydivePane()
-                case .voice: VoicePane()
-                case .network: NetworkPane(relay: host.relay)
-                case .general: GeneralPane()
+                switch Pane(rawValue: paneRaw) ?? .home {
+                case .home: HomePane()
+                case .settings: SettingsPane(relay: host.relay)
                 case .account: AccountPane()
-                case .about: AboutPane()
                 }
             }
             .environmentObject(host)
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
             .background(Theme.cream)
-            .navigationTitle((Pane(rawValue: paneRaw) ?? .overview).title)
+            .navigationTitle((Pane(rawValue: paneRaw) ?? .home).title)
             .animation(Theme.fade, value: paneRaw)
         }
-        .frame(minWidth: 700, idealWidth: 780, minHeight: 480, idealHeight: 540)
+        .frame(minWidth: 680, idealWidth: 760, minHeight: 500, idealHeight: 560)
         .preferredColorScheme(.light)
         .tint(Theme.sageDeep)
     }
@@ -107,11 +81,10 @@ private struct SidebarFooter: View {
     }
 }
 
-// MARK: - Overview
+// MARK: - Home: status, pairing, devices
 
-private struct OverviewPane: View {
+private struct HomePane: View {
     @EnvironmentObject var host: HostController
-    @AppStorage("mainPane") private var paneRaw = Pane.overview.rawValue
 
     var body: some View {
         Form {
@@ -129,9 +102,6 @@ private struct OverviewPane: View {
                     Spacer()
                     if host.connectedDevice != nil {
                         Button("Disconnect") { host.disconnectAll() }
-                    } else {
-                        Button("Pair iPhone") { paneRaw = Pane.iphone.rawValue }
-                            .buttonStyle(.borderedProminent)
                     }
                 }
                 .padding(.vertical, 6)
@@ -147,12 +117,42 @@ private struct OverviewPane: View {
             }
 
             Section("Right now") {
-                LabeledContent("iPhone") { Text(host.connectedDevice ?? "Not connected").foregroundStyle(Theme.secondaryText) }
-                LabeledContent("Screen") { Text(screenText).foregroundStyle(Theme.secondaryText) }
-                LabeledContent("Voice") { Text(host.voiceStatus.active ? "Live into Skydive" : "Idle").foregroundStyle(Theme.secondaryText) }
                 LabeledContent("Skydive") { Text(skydiveText).foregroundStyle(Theme.secondaryText) }
+                LabeledContent("Voice") { Text(host.voiceStatus.active ? "Live into Skydive" : "Idle").foregroundStyle(Theme.secondaryText) }
+                if let last = host.skydiveState.lines.last {
+                    LabeledContent("Last reply") { Text(last).foregroundStyle(Theme.secondaryText).lineLimit(2).multilineTextAlignment(.trailing) }
+                }
+            }
+
+            Section("Pair an iPhone") {
+                HStack(alignment: .center, spacing: 20) {
+                    PhoneArt(qr: host.invite.flatMap { QRCode.image(for: $0.url.absoluteString, size: 360)?.cgImage(forProposedRect: nil, context: nil, hints: nil) },
+                             paired: false)
+                        .scaleEffect(0.62)
+                        .frame(width: 150, height: 150)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Scan with your iPhone's Camera").font(.system(size: 14, weight: .semibold))
+                        if CloudDirectory.isEnabled {
+                            Text("iPhones on your iCloud account connect automatically.").font(.system(size: 12)).foregroundStyle(Theme.secondaryText)
+                        }
+                        Button("New Code") { host.createInvite() }.padding(.top, 2)
+                    }
+                    Spacer()
+                }
+            }
+
+            if !host.pairedDevices.isEmpty || !host.cloudDevices.isEmpty {
+                Section("Devices") {
+                    ForEach(host.pairedDevices) { d in
+                        DeviceRow(name: d.name, connected: host.connectedDeviceId == d.id) { host.unpair(d.id) }
+                    }
+                    ForEach(host.cloudDevices, id: \.deviceId) { d in
+                        DeviceRow(name: d.name, connected: host.connectedDeviceId == d.deviceId) { host.unpair(d.deviceId) }
+                    }
+                }
             }
         }
+        .onAppear { if host.invite == nil { host.createInvite() } }
     }
 
     private var headline: String {
@@ -165,19 +165,11 @@ private struct OverviewPane: View {
         return "Open Otoni on your iPhone."
     }
 
-    private var screenText: String {
-        switch host.media {
-        case .live: "Live"
-        case .glance: "Glance"
-        case .none: "Off"
-        }
-    }
-
     private var skydiveText: String {
         let s = host.skydiveState
         if !s.installed { return "Not installed" }
         if !s.running { return "Not running" }
-        return s.status ?? "Ready"
+        return s.displayStatus
     }
 }
 
@@ -201,63 +193,8 @@ private struct PermissionRow: View {
     }
 }
 
-// MARK: - iPhone
-
-private struct IPhonePane: View {
-    @EnvironmentObject var host: HostController
-
-    var body: some View {
-        Form {
-            Section("Pair a new iPhone") {
-                HStack(alignment: .center, spacing: 20) {
-                    PhoneArt(qr: host.invite.flatMap { QRCode.image(for: $0.url.absoluteString, size: 360)?.cgImage(forProposedRect: nil, context: nil, hints: nil) },
-                             paired: false)
-                        .scaleEffect(0.72)
-                        .frame(width: 180, height: 180)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Scan with your iPhone's Camera").font(.system(size: 14, weight: .semibold))
-                        Text("Works once, for 10 minutes.").font(.system(size: 12)).foregroundStyle(Theme.secondaryText)
-                        HStack {
-                            Button("New Code") { host.createInvite() }
-                            if let url = host.invite?.url {
-                                Button("Copy Link") {
-                                    NSPasteboard.general.clearContents()
-                                    NSPasteboard.general.setString(url.absoluteString, forType: .string)
-                                }
-                            }
-                        }
-                        .padding(.top, 4)
-                    }
-                    Spacer()
-                }
-                .padding(.vertical, 4)
-            }
-
-            Section("Devices") {
-                if host.pairedDevices.isEmpty && host.cloudDevices.isEmpty {
-                    Text("No iPhones yet").foregroundStyle(Theme.secondaryText)
-                }
-                ForEach(host.pairedDevices) { d in
-                    DeviceRow(name: d.name, detail: "Paired with a code", connected: host.connectedDevice == d.name) { host.unpair(d.id) }
-                }
-                ForEach(host.cloudDevices, id: \.deviceId) { d in
-                    DeviceRow(name: d.name, detail: "Same iCloud account", connected: host.connectedDevice == d.name) { host.unpair(d.deviceId) }
-                }
-            }
-
-            Section("iCloud") {
-                LabeledContent("Automatic pairing") {
-                    Text(CloudDirectory.isEnabled && CloudDirectory.isSignedIn ? "On" : "Off").foregroundStyle(Theme.secondaryText)
-                }
-            }
-        }
-        .onAppear { if host.invite == nil { host.createInvite() } }
-    }
-}
-
 private struct DeviceRow: View {
     var name: String
-    var detail: String
     var connected: Bool
     var remove: () -> Void
 
@@ -268,120 +205,58 @@ private struct DeviceRow: View {
                 Button("Remove", role: .destructive, action: remove)
             }
         } label: {
-            Label {
-                Text(name)
-                Text(detail)
-            } icon: {
-                Image(systemName: "iphone").foregroundStyle(Theme.sageDeep)
-            }
+            Label { Text(name) } icon: { Image(systemName: "iphone").foregroundStyle(Theme.sageDeep) }
         }
     }
 }
 
-// MARK: - Skydive
+// MARK: - Settings: one page
 
-private struct SkydivePane: View {
-    @EnvironmentObject var host: HostController
-
-    var body: some View {
-        Form {
-            Section {
-                LabeledContent("Status") { Text(status).foregroundStyle(Theme.secondaryText) }
-                if let last = host.skydiveState.lines.last {
-                    LabeledContent("Last reply") { Text(last).foregroundStyle(Theme.secondaryText).lineLimit(3).multilineTextAlignment(.trailing) }
-                }
-            }
-            Section {
-                LabeledContent {
-                    ShortcutRecorder(shortcut: $host.skydiveShortcut)
-                } label: {
-                    Text("Skydive shortcut")
-                    Text("Otoni uses it to open Skydive's launcher")
-                }
-            }
-            Section {
-                HStack {
-                    Button("Open Skydive") { host.skydive.perform(.open) }
-                    Button("Stop Skydive") { host.skydive.perform(.stop) }
-                    Spacer()
-                }
-            }
-        }
-    }
-
-    private var status: String {
-        let s = host.skydiveState
-        if !s.installed { return "Not installed — open the ChatGPT app to set up Skydive" }
-        if !s.running { return "Not running" }
-        return s.status ?? "Ready"
-    }
-}
-
-// MARK: - Voice
-
-private struct VoicePane: View {
-    @EnvironmentObject var host: HostController
-    @AppStorage("voicePauseAfter") private var pauseAfter: Double = 180
-    @AppStorage("endSkydiveOnDisconnect") private var endOnDisconnect = true
-
-    var body: some View {
-        Form {
-            Section {
-                LabeledContent {
-                    if host.voiceStatus.active {
-                        Text("Live").foregroundStyle(Theme.sageDeep)
-                    } else if host.voiceReady {
-                        Text("Ready").foregroundStyle(Theme.secondaryText)
-                    } else {
-                        Button("Set Up") { host.setUpVoice() }
-                    }
-                } label: {
-                    Text("Otoni Microphone")
-                    Text("Your iPhone's voice goes into Skydive through this")
-                }
-            }
-            Section("Save usage") {
-                Picker(selection: $pauseAfter) {
-                    Text("1 minute").tag(60.0)
-                    Text("3 minutes").tag(180.0)
-                    Text("5 minutes").tag(300.0)
-                    Text("10 minutes").tag(600.0)
-                    Text("Never").tag(0.0)
-                } label: {
-                    Text("Pause when nobody's talking")
-                    Text("Skydive voice time counts toward your ChatGPT usage")
-                }
-                Toggle(isOn: $endOnDisconnect) {
-                    Text("End Skydive's voice when iPhone leaves")
-                    Text("Only sessions Otoni started")
-                }
-            }
-        }
-    }
-}
-
-// MARK: - Network
-
-private struct NetworkPane: View {
+private struct SettingsPane: View {
     @EnvironmentObject var host: HostController
     @ObservedObject var relay: RelayClient
-
-    private var lan: String? { host.addresses.first { !$0.hasSuffix(".ts.net") && !NetworkAddresses.isCGNAT($0) && !$0.hasSuffix(".local") } }
-    private var tailscale: String? { host.addresses.first { $0.hasSuffix(".ts.net") } ?? host.addresses.first { NetworkAddresses.isCGNAT($0) } }
+    @Environment(\.openWindow) private var openWindow
+    @AppStorage("voicePauseAfter") private var pauseAfter: Double = 0
+    @AppStorage("endSkydiveOnDisconnect") private var endOnDisconnect = true
+    @State private var relayDraft = ""
+    @State private var relayInvalid = false
 
     var body: some View {
         Form {
-            Section("Reachable from") {
-                LabeledContent("Same Wi‑Fi") { Text(lan ?? "Not on a network").foregroundStyle(Theme.secondaryText).textSelection(.enabled) }
-                LabeledContent("Tailscale") { Text(tailscale ?? "Not running").foregroundStyle(Theme.secondaryText).textSelection(.enabled) }
-                LabeledContent("Anywhere (relay)") { Text(relayStatus).foregroundStyle(Theme.secondaryText) }
-            }
-            Section {
-                TextField(text: $relay.baseURL, prompt: Text("https://…workers.dev")) {
-                    Text("Relay URL")
-                    Text("Your free Cloudflare relay")
+            Section("Voice") {
+                Picker("Stop when nobody's talking", selection: $pauseAfter) {
+                    Text("Never").tag(0.0)
+                    Text("After 1 minute").tag(60.0)
+                    Text("After 3 minutes").tag(180.0)
+                    Text("After 10 minutes").tag(600.0)
                 }
-                LabeledContent("Relay ID") { Text(relay.hostId).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.secondaryText).textSelection(.enabled) }
+                Toggle("Stop Skydive when iPhone disconnects", isOn: $endOnDisconnect)
+                if !host.voiceReady {
+                    LabeledContent("Otoni Microphone") { Button("Set Up") { host.setUpVoice() } }
+                }
+            }
+            Section("Skydive") {
+                LabeledContent("Shortcut") { ShortcutRecorder(shortcut: $host.skydiveShortcut) }
+            }
+            Section("General") {
+                Toggle("Open Otoni at login", isOn: $host.launchAtLogin)
+                Toggle("Keep this Mac awake", isOn: $host.keepAwake)
+                LabeledContent("Setup") {
+                    Button("Run Setup Again") {
+                        UserDefaults.standard.set(false, forKey: "onboardingComplete")
+                        openWindow(id: "onboarding")
+                        NSApp.activate()
+                    }
+                }
+            }
+            Section("Network") {
+                LabeledContent("Anywhere (relay)") { Text(relayStatus).foregroundStyle(Theme.secondaryText) }
+                TextField("Relay URL", text: $relayDraft, prompt: Text("https://…workers.dev"))
+                    .onSubmit { relayInvalid = !relay.setBaseURL(relayDraft, restartIfRunning: host.servicesRunning) }
+                    .onAppear { relayDraft = relay.baseURL }
+                if relayInvalid {
+                    Text("That isn't a web address. Use https://…").font(.system(size: 11)).foregroundStyle(.red)
+                }
             }
         }
     }
@@ -396,65 +271,31 @@ private struct NetworkPane: View {
     }
 }
 
-// MARK: - General
-
-private struct GeneralPane: View {
-    @EnvironmentObject var host: HostController
-    @Environment(\.openWindow) private var openWindow
-
-    var body: some View {
-        Form {
-            Section {
-                Toggle("Open Otoni at login", isOn: $host.launchAtLogin)
-                Toggle(isOn: $host.keepAwake) {
-                    Text("Keep this Mac awake")
-                    Text("So your iPhone can always reach it")
-                }
-            }
-            Section {
-                LabeledContent("Setup") {
-                    Button("Run Setup Again") {
-                        UserDefaults.standard.set(false, forKey: "onboardingComplete")
-                        openWindow(id: "onboarding")
-                        NSApp.activate()
-                    }
-                }
-            }
-        }
-    }
-}
-
-// MARK: - Account / About
+// MARK: - Account
 
 private struct AccountPane: View {
-    @Environment(\.openWindow) private var openWindow
+    @ObservedObject private var account = AccountStore.shared
 
     var body: some View {
         Form {
             Section {
-                LabeledContent {
-                    Button("Open Account…") { openWindow(id: "account"); NSApp.activate() }
-                } label: {
-                    Text("Otoni account")
-                    Text("Waitlist and invites")
+                LabeledContent("Signed in as") { Text(account.email ?? "—").foregroundStyle(Theme.secondaryText).textSelection(.enabled) }
+                LabeledContent("Access") { Text(account.isApproved ? "Approved" : "On the waitlist").foregroundStyle(Theme.secondaryText) }
+                LabeledContent("") { Button("Sign Out") { Task { await account.signOut() } }.disabled(account.busy) }
+            }
+            Section {
+                LabeledContent("Version") {
+                    Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–").foregroundStyle(Theme.secondaryText)
                 }
+                HStack(spacing: 16) {
+                    Link("Privacy", destination: AccountStore.origin.appendingPathComponent("privacy-policy"))
+                    Link("Terms", destination: AccountStore.origin.appendingPathComponent("terms-and-conditions"))
+                    Link("Support", destination: AccountStore.origin.appendingPathComponent("support"))
+                }
+                .font(.system(size: 12))
+                .tint(Theme.sageDeep)
             }
         }
-    }
-}
-
-private struct AboutPane: View {
-    var body: some View {
-        VStack(spacing: 14) {
-            Spacer()
-            AppIconView(size: 96)
-            Text("Otoni").font(.system(size: 26, weight: .semibold, design: .rounded)).foregroundStyle(Theme.ink)
-            Text("Talk to your Mac from anywhere.").foregroundStyle(Theme.secondaryText)
-            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")")
-                .font(.system(size: 12)).foregroundStyle(Theme.tertiaryText)
-            Spacer()
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -464,19 +305,35 @@ struct MenuBarMenu: View {
     @EnvironmentObject var host: HostController
     @Environment(\.openWindow) private var openWindow
 
+    @ObservedObject private var account = AccountStore.shared
+
     var body: some View {
+        if !account.isApproved {
+            Text(account.email == nil ? "Not signed in" : "On the waitlist")
+            Button(account.email == nil ? "Sign In…" : "Check Again…") {
+                openWindow(id: "onboarding")
+                NSApp.activate()
+            }
+            Divider()
+            Button("Quit Otoni") { NSApp.terminate(nil) }.keyboardShortcut("q")
+        } else {
+            approvedMenu
+        }
+    }
+
+    @ViewBuilder private var approvedMenu: some View {
         Text(statusLine)
         if host.skydiveState.running {
-            Text("Skydive: \(host.skydiveState.status ?? "Ready")")
+            Text("Skydive: \(host.skydiveState.displayStatus)")
         }
         Divider()
-        Button("Open Otoni") { open(.overview) }
-        Button("Pair iPhone…") { open(.iphone) }
+        Button("Open Otoni") { open(.home) }
+        Button("Pair iPhone…") { open(.home) }
         if host.connectedDevice != nil {
             Button("Disconnect iPhone") { host.disconnectAll() }
         }
         Divider()
-        Button("Settings…") { open(.general) }
+        Button("Settings…") { open(.settings) }
             .keyboardShortcut(",")
         Button("Quit Otoni") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
@@ -491,5 +348,15 @@ struct MenuBarMenu: View {
         UserDefaults.standard.set(pane.rawValue, forKey: "mainPane")
         openWindow(id: "main")
         NSApp.activate()
+    }
+}
+
+extension SkydiveState {
+    /// Skydive's own turn label when it shows one, otherwise what its buttons imply.
+    var displayStatus: String {
+        if let status, !status.isEmpty { return status }
+        if isWorking { return "Working" }
+        if isListening { return "Listening" }
+        return "Ready"
     }
 }

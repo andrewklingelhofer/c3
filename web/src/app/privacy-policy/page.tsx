@@ -10,7 +10,7 @@ Glacier Labs, LLC operates Otoni. This policy covers otoni.app, the beta waitlis
 
 When you sign in with Apple or Google, we receive an account identifier, authentication tokens and the profile details your provider shares, such as your email address, name and profile photo. Apple may supply a private relay address. We do not receive your Apple or Google password.
 
-We use this information to recognize you, secure your session, show your place in line and send beta invitations. We store your signup date, invitation status, referral code and referral activity. We may also record a campaign source, approximate country, IP address, browser details and your questionnaire responses, including your name, optional X handle and how you plan to use Otoni.
+We use this information to recognize you, secure your session, show your place in line and send beta invitations. We store your signup date, invitation status, referral code and referral activity. We may also record the referring site’s domain, campaign source, medium and name, approximate country, IP address, browser details and your questionnaire responses, including your name, optional X handle and how you plan to use Otoni.
 
 ## Your devices and commands
 
@@ -20,7 +20,7 @@ Otoni uses Apple speech recognition for dictation. If on-device recognition is u
 
 ## Storage and service providers
 
-We use cookies for sign-in and to remember referrals and campaign sources for up to 30 days. Native apps use the device Keychain for sign-in. Signing out ends the session on that device. It does not unpair your devices.
+We use cookies for sign-in. We keep the first referring domain or campaign details and a referral code in separate cookies until you join or for up to 30 days. We use these to credit invitations and measure which channels bring people to Otoni. Native apps use the device Keychain for sign-in. Signing out ends the session on that device. It does not unpair your devices.
 
 We use Cloudflare Web Analytics to count page views and visits, see which sites refer visitors and measure page speed. It does not use tracking cookies. We don’t send your sign-in details or waitlist answers to the analytics service.
 

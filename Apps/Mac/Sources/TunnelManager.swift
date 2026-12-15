@@ -24,9 +24,11 @@ final class TunnelManager: ObservableObject {
     }
 
     @Published private(set) var state: State = .off
-    @Published var enabled: Bool = UserDefaults.standard.object(forKey: "remoteAccess") as? Bool ?? true {
+    /// Off unless explicitly turned on: the relay replaced quick tunnels. (The old "remoteAccess" setting is
+    /// ignored on purpose, so Macs that had it on stop opening public tunnels nobody uses.)
+    @Published var enabled: Bool = UserDefaults.standard.bool(forKey: "quickTunnel") || ProcessInfo.processInfo.environment["TETHER_QUICK_TUNNEL"] != nil {
         didSet {
-            UserDefaults.standard.set(enabled, forKey: "remoteAccess")
+            UserDefaults.standard.set(enabled, forKey: "quickTunnel")
             enabled ? start() : stop()
         }
     }
@@ -84,7 +86,7 @@ final class TunnelManager: ObservableObject {
         }
         p.terminationHandler = { [weak self] proc in
             pipe.fileHandleForReading.readabilityHandler = nil
-            Task { @MainActor in self?.processExited(status: proc.terminationStatus) }
+            Task { @MainActor in self?.processExited(proc) }
         }
         do {
             try p.run()
@@ -128,7 +130,9 @@ final class TunnelManager: ObservableObject {
         }
     }
 
-    private func processExited(status: Int32) {
+    private func processExited(_ proc: Process) {
+        guard proc === process else { return } // an older tunnel we already replaced or stopped
+        let status = proc.terminationStatus
         process = nil
         onURLChange?(nil)
         guard enabled, !stopping else {
@@ -151,21 +155,26 @@ final class TunnelManager: ObservableObject {
     /// If the app crashed last time, its cloudflared child may still be running.
     /// Only kill a cloudflared left behind by a crashed Otoni: one whose parent is gone (reparented to launchd).
     /// A tunnel owned by another running Otoni instance is left alone.
+    /// Matches every quick tunnel to this port (any number of earlier crashed copies), not just the last PID.
     private func killOrphan() {
-        let pid = pid_t(UserDefaults.standard.integer(forKey: "cloudflaredPID"))
-        guard pid > 0, Self.processName(pid)?.contains("cloudflared") == true, Self.parentPID(of: pid) == 1 else { return }
-        kill(pid, SIGTERM)
-    }
-
-    private static func parentPID(of pid: pid_t) -> pid_t? {
-        var info = proc_bsdinfo()
-        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
-        return proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size ? pid_t(info.pbi_ppid) : nil
-    }
-
-    private static func processName(_ pid: pid_t) -> String? {
-        var buf = [CChar](repeating: 0, count: 1024)
-        return proc_name(pid, &buf, UInt32(buf.count)) > 0 ? String(cString: buf) : nil
+        let needle = "--url http://127.0.0.1:\(localPort)"
+        DispatchQueue.global(qos: .utility).async {
+            let ps = Process()
+            ps.executableURL = URL(fileURLWithPath: "/bin/ps")
+            ps.arguments = ["-axo", "pid=,ppid=,command="]
+            let out = Pipe()
+            ps.standardOutput = out
+            guard (try? ps.run()) != nil else { return }
+            let text = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            ps.waitUntilExit()
+            for line in text.split(separator: "\n") {
+                let parts = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
+                guard parts.count == 3, let pid = pid_t(parts[0]), parts[1] == "1",
+                      parts[2].contains("cloudflared tunnel"), parts[2].hasSuffix(needle) else { continue }
+                NSLog("Otoni: stopping leftover tunnel \(pid)")
+                kill(pid, SIGTERM)
+            }
+        }
     }
 
     static var supportBinDir: URL {

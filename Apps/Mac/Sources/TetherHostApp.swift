@@ -15,15 +15,20 @@ enum LaunchPlan {
     private static let env = ProcessInfo.processInfo.environment
     private static let completed = UserDefaults.standard.bool(forKey: "onboardingComplete")
     private static let permitted = Permissions.screenRecording && Permissions.accessibility
+    /// Same cache AccountStore uses: an approved account within the 14-day offline grace.
+    private static let approved: Bool = {
+        guard let at = UserDefaults.standard.object(forKey: "accountApprovedAt") as? Date else { return false }
+        return Date().timeIntervalSince(at) < 14 * 86_400
+    }()
 
     /// Debug: TETHER_ONBOARDING_STEP=<0-2> starts onboarding at that step (implies TETHER_SHOW_ONBOARDING).
     /// Otherwise someone who finished setup but lost a permission lands straight on Allow access.
-    static let onboardingStep = Int(env["TETHER_ONBOARDING_STEP"] ?? "") ?? (completed && !permitted ? OnboardingStep.access.rawValue : 0)
+    static let onboardingStep = Int(env["TETHER_ONBOARDING_STEP"] ?? "") ?? OnboardingStep.access.rawValue // the sign-in screen already welcomes you
 
     /// Onboarding shows on first launch, whenever required permissions are missing,
     /// or always with TETHER_SHOW_ONBOARDING=1.
     static let showOnboarding: Bool =
-        env["TETHER_SHOW_ONBOARDING"] != nil || env["TETHER_ONBOARDING_STEP"] != nil || !completed || !permitted
+        env["TETHER_SHOW_ONBOARDING"] != nil || env["TETHER_ONBOARDING_STEP"] != nil || !completed || !permitted || !approved
 
     /// Debug: TETHER_SHOW_MAIN=1 also opens the main window.
     static let showMain: Bool = !showOnboarding || env["TETHER_SHOW_MAIN"] != nil
@@ -36,8 +41,10 @@ struct TetherHostApp: App {
 
     var body: some Scene {
         Window("Otoni Setup", id: "onboarding") {
-            OnboardingView(initialStep: LaunchPlan.onboardingStep)
-                .environmentObject(host)
+            Gated {
+                OnboardingView(initialStep: LaunchPlan.onboardingStep)
+                    .environmentObject(host)
+            }
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
@@ -46,8 +53,10 @@ struct TetherHostApp: App {
         .restorationBehavior(.disabled)
 
         Window("Otoni", id: "main") {
-            MainView()
-                .environmentObject(host)
+            Gated {
+                MainView()
+                    .environmentObject(host)
+            }
         }
         .windowToolbarStyle(.unified)
         .windowResizability(.contentMinSize)

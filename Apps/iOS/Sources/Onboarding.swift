@@ -1,11 +1,10 @@
 import AVFoundation
 import SwiftUI
 
-/// First run: welcome → microphone → connect. Calm crossfades only.
-/// Finishes (and is never shown again) once a Mac is connected.
+/// First run, after the account gate (which already shows the pebbles): microphone → connect.
+/// Calm crossfades only. Finishes (and is never shown again) once a Mac is connected.
 struct OnboardingView: View {
     @EnvironmentObject var model: AppModel
-    @Environment(\.showOtoniAccount) private var showAccount
     var onFinish: () -> Void
     @State private var step: Int
 
@@ -18,8 +17,7 @@ struct OnboardingView: View {
         VStack(spacing: 0) {
             Group {
                 switch step {
-                case 0: WelcomeStep()
-                case 1: MicStep()
+                case 0: MicStep()
                 default: ConnectStep(onConnected: onFinish)
                 }
             }
@@ -27,11 +25,11 @@ struct OnboardingView: View {
             .transition(.opacity)
             .frame(maxHeight: .infinity)
 
-            StepDots(count: 3, current: step)
+            StepDots(count: 2, current: step)
                 .padding(.bottom, 24)
 
             Group {
-                if step < 2 {
+                if step < 1 {
                     Button("Continue") {
                         Haptics.tap(.light)
                         step += 1
@@ -46,16 +44,6 @@ struct OnboardingView: View {
         }
         .padding(.horizontal, 28)
         .padding(.bottom, 12)
-        .overlay(alignment: .topTrailing) {
-            if step == 0 {
-                Button(action: showAccount) {
-                    Label("Account", systemImage: "person.crop.circle")
-                        .font(.subheadline.weight(.medium))
-                        .frame(minHeight: 44)
-                }
-                .padding(.trailing, 24)
-            }
-        }
         .animation(.calm, value: step)
     }
 }
@@ -96,13 +84,6 @@ struct StepLayout<Extra: View>: View {
 extension StepLayout where Extra == EmptyView {
     init(title: String, line: String, art: AnyView) {
         self.init(title: title, line: line, art: art) { EmptyView() }
-    }
-}
-
-private struct WelcomeStep: View {
-    var body: some View {
-        StepLayout(title: "Otoni", line: "Talk to your Mac from anywhere.",
-                   art: AnyView(BrandPebbles().frame(maxWidth: 340).frame(height: 300)))
     }
 }
 

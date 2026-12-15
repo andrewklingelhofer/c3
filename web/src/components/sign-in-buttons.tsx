@@ -27,7 +27,7 @@ export function SignInButtons({ providers }: { providers: Provider[] }) {
       const result = await authClient.signIn.social({
         provider,
         callbackURL: "/?waitlist=1",
-        errorCallbackURL: "/?waitlist=1&auth=failed",
+        errorCallbackURL: "/api/auth/error",
       });
       if (!result.error && result.data?.url) return;
       setError(`${LABEL[provider]} sign-in failed. Please try again.`);

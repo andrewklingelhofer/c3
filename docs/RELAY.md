@@ -1,5 +1,7 @@
 # Otoni Relay (Cloudflare Worker + Durable Object)
 
+> Design history. The [current relay guide](../server/README.md) and [Worker source](../server/src/index.ts) describe the implemented protocol. Treat early cost estimates as historical.
+
 Goal: the Mac is reachable from anywhere with a **stable URL**, **no extra install** (replaces the `cloudflared`
 quick tunnel), **no accounts or database**, and **~$0** for personal use. The relay only forwards bytes that
 are already end-to-end encrypted between the phone and the Mac.

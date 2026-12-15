@@ -8,7 +8,6 @@ import {
   text,
   timestamp,
   uuid,
-  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 // ── Better Auth core tables (user, session, account, verification) ──────────
@@ -88,12 +87,6 @@ export const waitlistEntry = pgTable(
       .unique()
       .references(() => user.id, { onDelete: "cascade" }),
     status: waitlistStatus("status").notNull().default("waiting"),
-    /** Short public code used in share links: otoni.app/?r=<code> */
-    referralCode: text("referral_code").notNull().unique(),
-    referredBy: uuid("referred_by").references((): AnyPgColumn => waitlistEntry.id, {
-      onDelete: "set null",
-    }),
-    referralCount: integer("referral_count").notNull().default(0),
     platforms: text("platforms")
       .array()
       .notNull()
@@ -115,3 +108,22 @@ export const waitlistEntry = pgTable(
 );
 
 export type WaitlistEntry = typeof waitlistEntry.$inferSelect;
+
+// Access codes: only the hash is stored.
+export const accessCode = pgTable("access_code", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  digest: text("digest").notNull().unique(),
+  label: text("label").notNull(),
+  remaining: integer("remaining").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// One row per account bounds storage and enforces the limit across devices and regions.
+export const accessAttempt = pgTable("access_attempt", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  attempts: integer("attempts").notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  redeemedId: uuid("redeemed_id").references(() => accessCode.id),
+});

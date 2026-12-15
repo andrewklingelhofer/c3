@@ -27,6 +27,9 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     private var lastBuffer: CVPixelBuffer?
     private var lastFrameAt: UInt64 = 0
     private var repeatTimer: DispatchSourceTimer?
+    /// Bumped by stop(), so a start() that's still awaiting ScreenCaptureKit knows it was cancelled.
+    private var generation = 0
+    private let genLock = NSLock()
     var onStop: ((Error?) -> Void)?
 
     init(repeatIdleFrames: Bool) {
@@ -35,6 +38,7 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
 
     /// Starts capturing. Returns what is being captured so input can be mapped back onto it.
     func start(displayID requested: CGDirectDisplayID?, maxLongEdge: Int, maxFramerate: Int) async throws -> Target {
+        let gen = genLock.withLock { generation }
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let mainID = CGMainDisplayID()
         guard let display = content.displays.first(where: { $0.displayID == (requested ?? mainID) }) ?? content.displays.first else {
@@ -66,6 +70,11 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
         let stream = SCStream(filter: filter, configuration: config, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         try await stream.startCapture()
+        // stop() ran while we were starting: don't leave a capture running that nobody will stop.
+        guard genLock.withLock({ generation == gen }) else {
+            try? await stream.stopCapture()
+            throw CancellationError()
+        }
         self.stream = stream
         if repeatIdleFrames { startRepeatTimer() }
 
@@ -75,6 +84,7 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     func stop() {
+        genLock.withLock { generation += 1 }
         #if DEBUG
         synthetic.stop()
         #endif

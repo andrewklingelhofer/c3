@@ -74,8 +74,8 @@ final class ClientSession: Identifiable {
                 secure = ch
                 deviceId = peerId
                 deviceName = peerName
+                send(.hostInfo(hostInfo())) // first, so the phone knows the Mac before any events
                 onAuthenticated?(self)
-                send(.hostInfo(hostInfo()))
             }
         }
     }
@@ -126,7 +126,7 @@ final class ClientSession: Identifiable {
         }
         injector.onNotice = { [weak p] text in p?.sendNotice(text) }
         Task { @MainActor in
-            do { try await p.start() } catch {
+            do { try await p.start() } catch where !(error is CancellationError) {
                 self.send(.bye(reason: "Could not start screen capture: \(error.localizedDescription)"))
             }
         }
@@ -146,7 +146,7 @@ final class ClientSession: Identifiable {
         g.onVideo = { [weak self] in self?.send(.video($0)) }
         injector.onNotice = { [weak self] text in DispatchQueue.main.async { self?.send(.hostEvent(.notice(text))) } }
         Task { @MainActor in
-            do { try await g.start(injector: injector) } catch {
+            do { try await g.start(injector: injector) } catch where !(error is CancellationError) {
                 self.send(.bye(reason: "Could not start screen capture: \(error.localizedDescription)"))
             }
         }
@@ -163,7 +163,10 @@ final class ClientSession: Identifiable {
     private func stopMedia() {
         peer?.close()
         peer = nil
-        glance?.stop()
+        if let g = glance {
+            g.stop()
+            injector.reset() // release a button held mid-drag (HostPeer.close does this for live video)
+        }
         glance = nil
         media = .none
     }

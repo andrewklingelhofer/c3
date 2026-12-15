@@ -18,4 +18,6 @@ public enum TetherConstants {
     public static let defaultRelayURL: String? = nil
     /// Bundle identifier of the ChatGPT desktop app (Skydive lives inside it).
     public static let chatGPTBundleID = "com.openai.chat"
+    /// The ChatGPT Mac app has shipped under both IDs (the Skydive-era build is `com.openai.codex`).
+    public static let chatGPTBundleIDs = ["com.openai.chat", "com.openai.codex"]
 }

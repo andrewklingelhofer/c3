@@ -21,6 +21,7 @@ final class HostController: ObservableObject {
     @Published private(set) var pairedDevices: [HostIdentity.PairedDevice] = []
     @Published private(set) var cloudDevices: [CloudDeviceRecord] = []
     @Published private(set) var connectedDevice: String?
+    @Published private(set) var connectedDeviceId: String?
     @Published private(set) var media: ClientSession.Media = .none
     @Published private(set) var invite: PairingInvite?
     @Published private(set) var addresses: [String] = []
@@ -35,10 +36,13 @@ final class HostController: ObservableObject {
     }
     @Published var launchAtLogin: Bool = Perf.measure("SMAppService.status") { SMAppService.mainApp.status == .enabled } {
         didSet {
+            guard launchAtLogin != (SMAppService.mainApp.status == .enabled) else { return }
             do {
                 if launchAtLogin { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             } catch {
                 NSLog("Otoni: launch at login failed: \(error)")
+                // Show the real state instead of a switch that's on but did nothing.
+                DispatchQueue.main.async { self.launchAtLogin = SMAppService.mainApp.status == .enabled }
             }
         }
     }
@@ -81,6 +85,40 @@ final class HostController: ObservableObject {
     private let displaySleep = PowerAssertion()
     private var timers: [Timer] = []
     private var tunnelObserver: AnyCancellable?
+    private var accountObserver: AnyCancellable?
+    @Published private(set) var servicesRunning = false
+
+    /// Otoni only works for approved otoni.app accounts (off the waitlist). Starts listening for the phone,
+    /// the relay connection and the Skydive watcher. Idempotent.
+    func startServices() {
+        guard !servicesRunning else { return }
+        servicesRunning = true
+        skydive.start()
+        server.start()
+        relay.start()
+        if tunnel.enabled { tunnel.start() }
+        publishToCloud()
+        updatePower()
+        NSLog("Otoni: account approved, services started")
+    }
+
+    /// Signed out or back on the waitlist: drop phones and stop listening.
+    func stopServices() {
+        guard servicesRunning else { return }
+        servicesRunning = false
+        disconnectAll()
+        injector.endVoiceSession(reason: "signed out")
+        updatePower()
+        // Give the "bye" a moment to reach phones (relay phones included) before closing the transports.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
+            guard !servicesRunning else { return }
+            server.stop()
+            relay.stop()
+            tunnel.stop()
+            skydive.stop()
+        }
+        NSLog("Otoni: account not approved, services stopped")
+    }
 
     init() {
         Perf.startWatchdog()
@@ -115,7 +153,7 @@ final class HostController: ObservableObject {
             }
             self.active?.sendHostEvent(.voice(status))
         }
-        Perf.measure("skydive.start()") { skydive.start() }
+        // Services start only once the otoni.app account is approved (see startServices()).
         refresh()
         Perf.measure("refreshDevices()") { refreshDevices() }
         identity.onDevicesChanged = { [weak self] in self?.refreshDevices() }
@@ -123,15 +161,15 @@ final class HostController: ObservableObject {
 
         server.onState = { [weak self] in self?.listenerStatus = $0 }
         server.onConnection = { [weak self] in self?.accept($0) }
-        Perf.measure("server.start()") { server.start() }
+
 
         relay.onChannel = { [weak self] in self?.accept($0) }
         relayObserver = relay.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
-        Perf.measure("relay.start()") { relay.start() }
+
 
         tunnel.onURLChange = { [weak self] _ in self?.publishToCloud() }
         tunnelObserver = tunnel.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
-        Perf.measure("tunnel.start()") { tunnel.start() }
+
 
         updatePower()
         timers.append(Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -141,11 +179,24 @@ final class HostController: ObservableObject {
                 if now != self.permissions { self.permissions = now } // don't re-render windows when nothing changed
             }
         })
-        // Addresses change when you switch networks; keep iCloud current.
+        // Addresses change when you switch networks; keep iCloud current. Also keep the pairing QR fresh.
         timers.append(Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.publishToCloud() }
+            Task { @MainActor in
+                guard let self, self.servicesRunning else { return }
+                self.publishToCloud()
+                if self.invite != nil, Date().timeIntervalSince(self.inviteCreatedAt) > TetherConstants.pairingInviteLifetime - 90 {
+                    self.createInvite()
+                }
+            }
         })
-        Perf.measure("publishToCloud()") { publishToCloud() }
+        // Quitting (menu, ⌘Q, logout, SIGTERM): give the Mac its real mic back and end Skydive's session now.
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { self?.shutdownForQuit() }
+        }
+        accountObserver = AccountStore.shared.$state.sink { [weak self] state in
+            guard let self else { return }
+            if case .approved = state { self.startServices() } else if case .checking = state { } else { self.stopServices() }
+        }
 
         #if DEBUG
         let env = ProcessInfo.processInfo.environment
@@ -172,7 +223,7 @@ final class HostController: ObservableObject {
             DispatchQueue.global().asyncAfter(deadline: .now() + 2) { [injector] in
                 injector.handle(.voice(.begin(sampleRate: 16_000)))
                 // Wait until Skydive is actually listening (can take ~8 s).
-                for _ in 0..<60 where !(self.skydive.state.isListening) { Thread.sleep(forTimeInterval: 0.2) }
+                for _ in 0..<60 where !(self.skydive.currentState.isListening) { Thread.sleep(forTimeInterval: 0.2) }
                 Thread.sleep(forTimeInterval: 0.5)
                 var seq = 0
                 for start in stride(from: 0, to: pcm.count, by: 1280) {
@@ -198,7 +249,7 @@ final class HostController: ObservableObject {
                 let addrs = tunnelOnly ? [] : ["127.0.0.1"] + (await NetworkAddresses.pairingAddresses())
                 let inv = identity.makeInvite(port: HostController.port, addresses: addrs, tunnelURL: tunnel.url?.absoluteString)
                 invite = inv
-                try? inv.url.absoluteString.write(toFile: path, atomically: true, encoding: .utf8)
+                try? PrivateFile.write(Data(inv.url.absoluteString.utf8), to: path)
             }
         }
         #endif
@@ -206,9 +257,14 @@ final class HostController: ObservableObject {
 
     // MARK: Pairing
 
+    private var inviteCreatedAt = Date.distantPast
+
+    /// A fresh pairing code. Older codes stop working, so only the QR on screen can pair.
     func createInvite() {
         Task {
             let addrs = await NetworkAddresses.pairingAddresses()
+            identity.cancelInvites()
+            inviteCreatedAt = Date()
             invite = identity.makeInvite(port: HostController.port, addresses: addrs, tunnelURL: tunnel.url?.absoluteString)
         }
     }
@@ -216,6 +272,15 @@ final class HostController: ObservableObject {
     func cancelInvite() {
         identity.cancelInvites()
         invite = nil
+    }
+
+    /// Runs synchronously while the app quits.
+    private func shutdownForQuit() {
+        injector.shutdownNow()
+        microphone.shutdownNow()
+        skydive.stopNowIfOurs()
+        idleSleep.release()
+        displaySleep.release()
     }
 
     func unpair(_ id: String) {
@@ -236,6 +301,7 @@ final class HostController: ObservableObject {
 
     /// Tell my other devices (same Apple ID) how to reach this Mac right now.
     private func publishToCloud() {
+        guard servicesRunning else { return } // signed out / waitlisted: don't advertise this Mac
         Task {
             let addrs = await NetworkAddresses.pairingAddresses()
             addresses = addrs
@@ -265,11 +331,16 @@ final class HostController: ObservableObject {
         s.onAuthenticated = { [weak self] s in
             guard let self else { return }
             // One controller at a time. The newest connection wins (e.g. phone reconnecting after a network switch).
+            // Through the relay, the device must be the one whose ticket the relay checked.
+            if let relayed = s.channel as? RelayChannel, let expected = relayed.deviceId, expected != s.deviceId {
+                s.disconnect(reason: "This connection isn't for this device.")
+                return
+            }
             if let old = self.active, old.id != s.id { old.disconnect(reason: "Another device connected.") }
             self.active = s
             if let id = s.deviceId { self.identity.markSeen(id) }
             if let inv = self.invite, self.identity.inviteToken(id: inv.inviteId) == nil { self.invite = nil }
-            s.sendHostEvent(.skydive(self.skydive.state))
+            s.sendHostEvent(.skydive(self.skydive.currentState))
             if let id = s.deviceId, let access = self.relay.access(for: id) { s.sendMessage(.relayAccess(access)) }
             s.sendHostEvent(.voice(self.microphone.status))
             self.refresh()
@@ -289,8 +360,9 @@ final class HostController: ObservableObject {
     }
 
     private func refresh() {
-        skydive.readsReplies = active != nil || ProcessInfo.processInfo.environment["TETHER_DEBUG_LOG_SKYDIVE"] != nil
+        skydive.setReadsReplies(active != nil || ProcessInfo.processInfo.environment["TETHER_DEBUG_LOG_SKYDIVE"] != nil)
         connectedDevice = active?.deviceName
+        connectedDeviceId = active?.deviceId
         media = active?.media ?? .none
         updatePower()
     }
@@ -301,7 +373,7 @@ final class HostController: ObservableObject {
             return DisplayInfo(id: id, name: screen.localizedName, widthPoints: Int(screen.frame.width),
                                heightPoints: Int(screen.frame.height), isMain: id == CGMainDisplayID())
         }
-        let chatGPT = NSWorkspace.shared.urlForApplication(withBundleIdentifier: TetherConstants.chatGPTBundleID) != nil
+        let chatGPT = TetherConstants.chatGPTBundleIDs.lazy.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }.first != nil
         return HostInfo(hostName: identity.hostName, displays: displays, chatGPTInstalled: chatGPT, permissions: Permissions.current)
     }
 
@@ -310,7 +382,7 @@ final class HostController: ObservableObject {
     /// Keep the Mac reachable (no idle sleep) and keep the display on while streaming,
     /// otherwise the screen locks and capture shows the lock screen.
     private func updatePower() {
-        if keepAwake {
+        if keepAwake, servicesRunning {
             idleSleep.hold(kIOPMAssertionTypePreventUserIdleSystemSleep as String, reason: "Otoni: reachable from your phone")
         } else {
             idleSleep.release()

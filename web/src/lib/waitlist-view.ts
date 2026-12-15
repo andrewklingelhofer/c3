@@ -6,7 +6,7 @@ import { ensureEntry, getEntry } from "@/lib/waitlist";
 
 /**
  * Where a visitor is in the waitlist flow. Serializable: sent to the modal as JSON.
- * Never includes a position, totals or referral counts: nothing about the size of the list leaves the server.
+ * Never includes a position or totals: nothing about the size of the list leaves the server.
  */
 export type WaitlistView =
   | { kind: "signed-out" }
@@ -16,17 +16,16 @@ export type WaitlistView =
       firstName: string | null;
       email: string;
       status: "waiting" | "invited" | "active";
-      referralUrl: string;
-      friendJoined: boolean;
+      shareUrl: string;
     };
 
 /**
- * Signed in but not on the list yet (first visit back from Apple/Google): add them, crediting
- * whoever referred them. Idempotent, so repeat calls are harmless.
+ * Signed in but not on the list yet (first visit back from Apple/Google): add them.
+ * Idempotent, so repeat calls are harmless.
  */
 export async function loadWaitlistView(
   headers: Headers,
-  join: Partial<Attribution> & { referralCode?: string | null; country?: string | null },
+  join: Partial<Attribution> & { country?: string | null },
 ): Promise<WaitlistView> {
   const session = await auth.api.getSession({ headers });
   if (!session) return { kind: "signed-out" };
@@ -42,7 +41,6 @@ export async function loadWaitlistView(
     firstName: session.user.name?.split(" ")[0] || null,
     email: session.user.email,
     status: entry.status,
-    referralUrl: `${siteUrl}?r=${entry.referralCode}`,
-    friendJoined: entry.referralCount > 0,
+    shareUrl: siteUrl,
   };
 }

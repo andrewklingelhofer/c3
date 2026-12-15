@@ -18,8 +18,17 @@ final class InputInjector {
     private var currentClickCount = 1
     var skydiveShortcut: () -> String = { UserDefaults.standard.string(forKey: "skydiveShortcut") ?? "" }
     var onNotice: ((String) -> Void)?
-    var skydive: SkydiveBridge?
+    var skydive: SkydiveBridge? {
+        didSet {
+            // Skydive's session ended (Otoni pressed Stop after the reply): give the Mac its real mic back,
+            // unless the phone has started talking again.
+            skydive?.onVoiceSessionEnded = { [weak self] in
+                self?.queue.async { self?.releaseMicIfIdle() }
+            }
+        }
+    }
     var microphone: VirtualMicrophone?
+    private var micRelease: DispatchWorkItem?
     /// "Speak to Skydive" is pressed once per voice session, on the first voice turn.
     private var pressedSpeak = false
 
@@ -53,13 +62,33 @@ final class InputInjector {
         }
     }
 
+    /// Runs on `queue`.
+    private func releaseMicIfIdle() {
+        micRelease?.cancel()
+        micRelease = nil
+        guard !voiceLive else { return }
+        microphone?.deactivate()
+    }
+
+    /// Synchronous, for app quit.
+    func shutdownNow() {
+        queue.sync {
+            voiceLive = false
+            holding = false
+            held.removeAll()
+            micRelease?.cancel()
+            guardTimer?.cancel()
+            guardTimer = nil
+        }
+    }
+
     // MARK: Voice usage guard
 
     /// Phone audio stopped arriving this long ago → treat the phone as gone (backgrounded, locked, lost signal).
     static let noAudioTimeout: TimeInterval = 45
     /// Nobody has spoken for this long and Skydive isn't working → pause to save usage (Settings › Voice; 0 = never).
     static var silenceTimeout: TimeInterval {
-        let v = UserDefaults.standard.object(forKey: "voicePauseAfter") as? Double ?? 180
+        let v = UserDefaults.standard.object(forKey: "voicePauseAfter") as? Double ?? 0 // off by default
         return v <= 0 ? .infinity : v
     }
 
@@ -97,7 +126,6 @@ final class InputInjector {
             NSLog("Otoni: long silence, pausing voice session to save usage")
             voiceLive = false
             pausedForIdle = true
-            microphone?.deactivate()
             skydive?.endVoiceSessionGracefully(reason: "silence")
             onVoicePaused?("Paused to save usage — tap to resume.")
         }
@@ -143,6 +171,8 @@ final class InputInjector {
                 lastAudioAt = Date()
                 lastSpeechAt = Date()
                 startGuard()
+                micRelease?.cancel()
+                micRelease = nil
                 microphone?.activate()
                 skydive?.cancelPendingEnd()
                 if let skydive, SkydiveBridge.isInstalled {
@@ -172,12 +202,17 @@ final class InputInjector {
                 voiceLive = false
                 holding = false
                 held.removeAll()
+                // Stop talking on the phone = stop Skydive: immediately if it's idle/listening; if it's mid-request,
+                // mute its mic now (no more listening time) and press Stop as soon as it finishes (≤2 min).
                 skydive?.endVoiceSessionGracefully(reason: "phone stopped talking")
-                // Give Skydive a moment to stop/mute before the Mac's real mic becomes the default again.
-                queue.asyncAfter(deadline: .now() + 0.8) { [weak self] in
-                    guard let self, !self.voiceLive else { return }
-                    self.microphone?.deactivate()
-                }
+                // Keep Otoni Microphone in place while Skydive finishes: rebuilding it mid-session gives it a new
+                // device ID and Skydive would keep listening to the old one. The real mic comes back once
+                // Skydive's session ends (onVoiceSessionEnded), or after 2.5 min at the latest (say, the
+                // session wasn't Otoni's to end), or when the phone disconnects.
+                micRelease?.cancel()
+                let release = DispatchWorkItem { [weak self] in self?.releaseMicIfIdle() }
+                micRelease = release
+                queue.asyncAfter(deadline: .now() + 150, execute: release)
             }
             return
         }
@@ -342,7 +377,7 @@ final class InputInjector {
         switch action {
         case .focusChatGPT:
             DispatchQueue.main.async {
-                guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: TetherConstants.chatGPTBundleID) else {
+                guard let url = TetherConstants.chatGPTBundleIDs.lazy.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }.first else {
                     self.onNotice?("ChatGPT isn't installed on this Mac.")
                     return
                 }

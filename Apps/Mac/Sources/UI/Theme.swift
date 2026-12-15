@@ -82,12 +82,13 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: compact ? 13 : 14, weight: .semibold, design: .rounded))
-            .foregroundStyle(Theme.cream)
+            .foregroundStyle(.white)
             .padding(.horizontal, compact ? 16 : 22)
             .frame(height: compact ? 30 : 38)
             .background {
+                // Deep sage keeps white text readable (light sage was too low-contrast).
                 Capsule()
-                    .fill(configuration.isPressed ? Theme.sageDeep : Theme.sage)
+                    .fill(Theme.sageDeep.opacity(configuration.isPressed ? 0.85 : 1))
                     .shadow(color: Theme.sageDeep.opacity(isEnabled ? 0.28 : 0), radius: 8, y: 3)
             }
             .opacity(isEnabled ? 1 : 0.4)

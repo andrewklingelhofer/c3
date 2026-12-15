@@ -10,7 +10,7 @@ let usage = """
 usage: tether-cli <command> [options]
 
 commands:
-  pair <tether://pair?... url>     pair with a host (stores key + host info in the state file)
+  pair <otoni://pair?... url>     pair with a host (stores key + host info in the state file)
   ping [--count N]                 round-trip latency probes (default 5)
   watch [--seconds N]              print every message from the host for N seconds (default 10)
   skydive open|speak|stop          press a Skydive control
@@ -104,8 +104,7 @@ struct CLIState: Codable {
         let e = JSONEncoder()
         e.outputFormatting = [.prettyPrinted, .sortedKeys]
         e.dateEncodingStrategy = .iso8601
-        try e.encode(self).write(to: URL(fileURLWithPath: path), options: .atomic)
-        chmod(path, 0o600)
+        try PrivateFile.write(e.encode(self), to: path)
     }
 
     var privateKey: Curve25519.KeyAgreement.PrivateKey {

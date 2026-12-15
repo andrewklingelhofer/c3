@@ -73,8 +73,8 @@ struct OnboardingView: View {
                 ArtImage(name: Art.hero, symbol: "iphone.radiowaves.left.and.right", tint: Theme.sage)
                     .frame(width: 520, height: 310)
                     // Feather the photo's edges so the pebbles float on the window instead of sitting in a box.
-                    .mask(EllipticalGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.62),
-                                                     .init(color: .clear, location: 0.98)],
+                    .mask(EllipticalGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.5),
+                                                     .init(color: .clear, location: 0.86)],
                                              center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5))
                     .padding(.top, 34)
                     .transition(.opacity)

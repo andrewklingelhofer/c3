@@ -1,3 +1,5 @@
+import Image from "next/image";
+
 export function AppleLogo(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 384 512" fill="currentColor" aria-hidden {...props}>
@@ -20,13 +22,14 @@ export function GoogleLogo(props: React.SVGProps<SVGSVGElement>) {
 /** The full Otoni mark: the 3D pebble stack, blended into the page (its paper background disappears). */
 export function Logo({ className }: { className?: string }) {
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
+    <Image
       src="/logo.png"
       alt=""
       aria-hidden
       width={256}
       height={256}
+      sizes="28px"
+      priority
       className={`object-contain ${className ?? ""}`}
     />
   );

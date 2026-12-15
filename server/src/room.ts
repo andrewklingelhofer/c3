@@ -49,7 +49,7 @@ type HostFrame =
   | { t: "revoke"; deviceId: string };
 
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" } });
 
 const utf8 = new TextEncoder();
 /** UTF-8 byte length of s, without encoding unless it is close to the limit. */

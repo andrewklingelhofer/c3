@@ -7,8 +7,9 @@ export async function GET(request: NextRequest) {
   try {
     const name = await getInviterFirstName(code);
     return NextResponse.json({ name }, { headers: { "Cache-Control": "public, max-age=300" } });
-  } catch (error) {
-    console.error("invite lookup failed", error);
+  } catch {
+    // Database exceptions can contain SQL parameters and account details.
+    console.error("invite lookup failed");
     return NextResponse.json({ name: null }, { headers: { "Cache-Control": "no-store" } });
   }
 }

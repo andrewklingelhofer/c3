@@ -2,3 +2,16 @@
 !.env.example
 node_modules
 .next
+
+*.p8
+*.p12
+*.pem
+*.key
+*.dump
+*.log
+invite.txt
+*.env
+*review-code*.txt
+*invite-code*.txt
+*access-code*.txt
+Otoni-Review-Code.txt

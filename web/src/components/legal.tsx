@@ -6,11 +6,12 @@ import { publicOrigin } from "@/lib/seo";
 
 export function legalMetadata(title: string, path: string, description: string): Metadata {
   const url = publicOrigin + path;
+  const images = [{ url: publicOrigin + "/opengraph-image.png", width: 1200, height: 630, alt: "Otoni · Run your Mac from your pocket." }];
   return {
     title, description,
     alternates: { canonical: url },
-    openGraph: { type: "website", title: `${title} · Otoni`, siteName: "Otoni", url, description },
-    twitter: { title: `${title} · Otoni`, description, card: "summary_large_image" },
+    openGraph: { type: "website", title: `${title} · Otoni`, siteName: "Otoni", url, description, images },
+    twitter: { title: `${title} · Otoni`, description, card: "summary_large_image", images },
   };
 }
 

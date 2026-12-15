@@ -29,11 +29,21 @@ final class RelayClient: ObservableObject {
     enum Status: Equatable { case off, connecting, online, failed(String) }
 
     @Published private(set) var status: Status = .off
-    @Published var baseURL: String = UserDefaults.standard.string(forKey: "relayURL") ?? TetherConstants.defaultRelayURL ?? "" {
-        didSet {
-            UserDefaults.standard.set(baseURL, forKey: "relayURL")
-            restart()
+    @Published private(set) var baseURL: String = UserDefaults.standard.string(forKey: "relayURL") ?? TetherConstants.defaultRelayURL ?? ""
+
+    /// Saves a new relay URL and reconnects (once, on submit; not per keystroke). Empty = relay off.
+    /// Returns false for something that isn't an http(s) URL.
+    @discardableResult
+    func setBaseURL(_ raw: String, restartIfRunning running: Bool) -> Bool {
+        let v = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !v.isEmpty {
+            guard let u = URL(string: v), ["https", "http"].contains(u.scheme?.lowercased() ?? ""), u.host != nil else { return false }
         }
+        guard v != baseURL else { return true }
+        baseURL = v
+        UserDefaults.standard.set(v, forKey: "relayURL")
+        if running { restart() }
+        return true
     }
 
     let signingKey = RelayClient.loadOrCreateSigningKey()
@@ -133,7 +143,13 @@ final class RelayClient: ObservableObject {
                 guard let self, gen == self.generation else { return }
                 switch result {
                 case .failure(let e):
-                    self.disconnected(e.localizedDescription)
+                    if t.closeCode.rawValue == 4000 {
+                        // The relay keeps one connection per Mac identity; another copy of Otoni (a second build,
+                        // or this Mac's identity on another Mac) just took over. Don't fight it every 2 s.
+                        self.replaced()
+                    } else {
+                        self.disconnected(e.localizedDescription)
+                    }
                 case .success(let msg):
                     var text: String?
                     switch msg {
@@ -155,7 +171,7 @@ final class RelayClient: ObservableObject {
         let cid = obj["cid"] as? String ?? ""
         switch type {
         case "open":
-            let ch = RelayChannel(cid: cid, relay: self)
+            let ch = RelayChannel(cid: cid, deviceId: obj["deviceId"] as? String, relay: self)
             channels[cid] = ch
             onChannel?(ch)
         case "msg":
@@ -164,6 +180,19 @@ final class RelayClient: ObservableObject {
             channels.removeValue(forKey: cid)?.remoteClosed()
         default:
             break // pong, errors
+        }
+    }
+
+    private func replaced() {
+        task = nil
+        pingTimer?.invalidate()
+        channels.values.forEach { $0.remoteClosed() }
+        channels.removeAll()
+        status = .failed("Another copy of Otoni is using the relay. Retrying in 5 min…")
+        let gen = generation
+        DispatchQueue.main.asyncAfter(deadline: .now() + 300) { [weak self] in
+            guard let self, gen == self.generation else { return }
+            self.start()
         }
     }
 
@@ -183,38 +212,27 @@ final class RelayClient: ObservableObject {
     }
 
     private static func loadOrCreateSigningKey() -> Curve25519.Signing.PrivateKey {
-        let base: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "dev.tether.host-signing-key",
-            kSecAttrAccount as String: "ed25519",
-        ]
-        var q = base
-        q[kSecReturnData as String] = true
-        var out: CFTypeRef?
-        if SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data,
-           let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: d) { return key }
-        let key = Curve25519.Signing.PrivateKey()
-        var add = base
-        add[kSecValueData as String] = key.rawRepresentation
-        add[kSecAttrLabel as String] = "Otoni relay identity"
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        SecItemDelete(base as CFDictionary)
-        SecItemAdd(add as CFDictionary, nil)
-        return key
+        let data = KeychainKey.loadOrCreate(service: "dev.tether.host-signing-key", account: "ed25519", label: "Otoni relay identity") {
+            Curve25519.Signing.PrivateKey().rawRepresentation
+        }
+        return (try? Curve25519.Signing.PrivateKey(rawRepresentation: data)) ?? Curve25519.Signing.PrivateKey()
     }
 }
 
 /// One phone connected through the relay.
 final class RelayChannel: SignalingChannel {
     let cid: String
+    /// The device the relay checked the ticket for. The handshake must authenticate this same device.
+    let deviceId: String?
     private weak var relay: RelayClient?
     var onState: ((WebSocketChannel.State) -> Void)?
     var onMessage: ((WireMessage) -> Void)?
     var peerKey: String { "relay" } // the relay rate-limits per IP itself
     private var closed = false
 
-    init(cid: String, relay: RelayClient) {
+    init(cid: String, deviceId: String?, relay: RelayClient) {
         self.cid = cid
+        self.deviceId = deviceId
         self.relay = relay
     }
 

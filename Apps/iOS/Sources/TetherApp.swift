@@ -12,10 +12,14 @@ struct TetherApp: App {
                 .environmentObject(model)
                 .preferredColorScheme(.light)
                 .tint(Palette.sageDeep)
-                .onOpenURL { model.handle(url: $0) }
                 .onChange(of: scenePhase, initial: true) { _, phase in
-                    // iOS drops sockets in the background; reconnect when you come back.
-                    if phase == .active { model.autoConnect() }
+                    guard phase == .active else { return }
+                    // Re-check the account (signed in, off the waitlist) on launch and every return to the app;
+                    // only then reconnect (iOS drops sockets in the background).
+                    Task {
+                        if !AccountPreview.isActive { await AccountStore.shared.refresh() }
+                        if AccountPreview.isApproved(AccountStore.shared) { model.autoConnect() }
+                    }
                 }
                 .alert("Couldn't pair", isPresented: Binding(get: { model.pairingError != nil }, set: { if !$0 { model.pairingError = nil } })) {
                     Button("OK") { model.pairingError = nil }

@@ -2,39 +2,26 @@ import Combine
 import Foundation
 import TetherCore
 
-/// Voice that only costs Skydive usage while you're actually talking.
+/// Voice is a simple switch: tap the mic to start talking to Skydive, tap again to stop.
 ///
-/// While connected, the phone's mic runs **locally** for voice-activity detection (nothing is sent).
-/// When speech is detected (~150 ms above a threshold) — or you tap the pill — the session expands:
-/// `beginVoice()`, a ~0.6 s pre-roll of what you just said, then live audio. After ~12 s without
-/// speech (and Skydive not working) — or a tap — it collapses: sending stops and `endVoice()` lets
-/// the Mac end Skydive's voice session. Background/inactive or a dropped connection stops everything.
+/// - The phone's mic only runs while you've switched it on (nothing listens in the background).
+/// - Starting sends `beginVoice()` then live audio; stopping sends `endVoice()` so the Mac ends Skydive's
+///   voice session and it stops counting against your usage.
+/// - Going to the background, a dropped connection, or the Mac's long-silence safety pause also stop it.
 /// Voice only: Macs without the virtual mic get an "Update Otoni on your Mac" note instead.
 @MainActor
 final class SessionAudio: ObservableObject {
     let voice = VoiceStreamer()
 
-    /// Streaming to Skydive right now (the wide waveform bar).
+    /// Talking to Skydive right now (the wide waveform bar).
     @Published private(set) var expanded = false
-    /// The local mic is running (VAD).
+    /// The phone's mic is running.
     @Published private(set) var listening = false
     @Published private(set) var voiceError: String?
-
-    private static let chunkSeconds = 0.04
-    private static let preRollChunks = 15 // 0.6 s
-    private static let startLevel: Float = 0.08
-    private static let keepLevel: Float = 0.05
-    private static let speechToExpand = 0.15
-    private static let idleToCollapse: TimeInterval = 12
 
     private weak var connection: HostConnection?
     private var active = true
     private var starting = false
-    /// Starting the mic failed (e.g. permission denied); retried when the user taps.
-    private var blocked = false
-    private var ring: [Data] = []
-    private var speechRun = 0.0
-    private var lastSpeech = Date()
 
     init() {
         voice.$isStreaming.removeDuplicates().assign(to: &$listening)
@@ -43,92 +30,46 @@ final class SessionAudio: ObservableObject {
 
     /// Call whenever the connection, its voice status, or the scene phase changes.
     func sync(_ c: HostConnection?, active: Bool) {
-        if connection !== c {
-            collapse()
-            if voice.isStreaming { voice.stop() }
-        }
+        if connection !== c { stop() }
         connection = c
         self.active = active
-        resync()
+        let ready = c.map { ($0.phase == .negotiating || $0.phase == .streaming) && $0.voice?.available == true } ?? false
+        if !active || !ready { stop() }
+        // The mic was cut off (e.g. a phone call) while we were talking: show it as stopped.
+        if expanded, !voice.isStreaming, !starting { stop() }
     }
 
-    /// Tap on the bar: collapsed → start talking now; expanded → stop sending now.
+    /// The only way to start or stop talking.
     func toggle() {
-        if expanded {
-            collapse()
-        } else if voice.isStreaming {
-            expand()
-        } else {
-            blocked = false
-            expandWhenReady = true
-            resync()
-        }
+        expanded ? stop() : start()
     }
 
-    /// The Mac reports `available && !active` with a message after pausing an idle voice session.
+    /// The Mac paused an idle voice session to save usage.
     func voiceStatusChanged(_ v: VoiceStatus?) {
         guard let v, v.available, !v.active, v.message != nil, expanded else { return }
-        collapse()
+        stop()
     }
 
-    // MARK: Engine
-
-    private var expandWhenReady = false
-
-    private func resync() {
-        guard let c = connection else {
-            collapse()
-            if voice.isStreaming { voice.stop() }
-            return
-        }
-        let ready = c.phase == .negotiating || c.phase == .streaming
-        let want = ready && active && !blocked && c.voice?.available == true
-        if want, !voice.isStreaming, !starting {
-            starting = true
-            voice.onChunk = { [weak self] in self?.handle($0) }
-            Task {
-                let ok = await voice.start()
-                starting = false
-                if !ok { blocked = true; expandWhenReady = false }
-                if ok, expandWhenReady { expandWhenReady = false; expand() }
-                resync() // things may have changed while starting
-            }
-        } else if !want {
-            collapse()
-            if voice.isStreaming { voice.stop() }
-        }
-    }
-
-    private func handle(_ chunk: Data) {
-        guard let c = connection else { return }
-        let level = voice.level
-        if expanded {
-            c.sendVoice(chunk)
-            if level > Self.keepLevel || c.skydive?.isWorking == true { lastSpeech = Date() }
-            if Date().timeIntervalSince(lastSpeech) > Self.idleToCollapse { collapse() }
-        } else {
-            ring.append(chunk)
-            if ring.count > Self.preRollChunks { ring.removeFirst(ring.count - Self.preRollChunks) }
-            speechRun = level > Self.startLevel ? speechRun + Self.chunkSeconds : max(0, speechRun - Self.chunkSeconds / 2)
-            if speechRun >= Self.speechToExpand { expand() }
-        }
-    }
-
-    private func expand() {
-        guard let c = connection, !expanded else { return }
-        c.beginVoice()
-        for chunk in ring { c.sendVoice(chunk) }
-        ring = []
-        speechRun = 0
-        lastSpeech = Date()
+    private func start() {
+        guard let c = connection, active, c.voice?.available == true, !starting else { return }
+        starting = true
         expanded = true
+        voice.onChunk = { [weak self] chunk in
+            guard let self, self.expanded else { return }
+            self.connection?.sendVoice(chunk)
+        }
+        c.beginVoice()
+        Task {
+            let ok = await voice.start()
+            starting = false
+            if !ok { stop() }
+        }
     }
 
-    private func collapse() {
-        ring = []
-        speechRun = 0
-        guard expanded else { return }
+    private func stop() {
+        let wasTalking = expanded
         expanded = false
-        connection?.endVoice()
+        if voice.isStreaming { voice.stop() }
+        if wasTalking { connection?.endVoice() }
     }
 }

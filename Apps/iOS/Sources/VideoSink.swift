@@ -71,10 +71,13 @@ final class VideoSink {
     private static func makeSample(_ chunk: VideoChunk, format: CMVideoFormatDescription) -> CMSampleBuffer? {
         var block: CMBlockBuffer?
         let len = chunk.data.count
-        guard CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: len, blockAllocator: nil, customBlockSource: nil,
+        guard len > 0, CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: len, blockAllocator: nil, customBlockSource: nil,
                                                  offsetToData: 0, dataLength: len, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block) == noErr,
               let block else { return nil }
-        chunk.data.withUnsafeBytes { CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: block, offsetIntoDestination: 0, dataLength: len) }
+        let copied = chunk.data.withUnsafeBytes { bytes in
+            CMBlockBufferReplaceDataBytes(with: bytes.baseAddress!, blockBuffer: block, offsetIntoDestination: 0, dataLength: len)
+        }
+        guard copied == noErr else { return nil }
         var sample: CMSampleBuffer?
         var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: CMTime(value: chunk.ptsMicros, timescale: 1_000_000), decodeTimeStamp: .invalid)
         var size = len

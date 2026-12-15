@@ -23,7 +23,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
         />
         <WaitlistProvider providers={enabledProviders}>{children}</WaitlistProvider>
-        {process.env.VERCEL_ENV === "production" && (
+        {process.env.VERCEL_ENV === "production" && process.env.NEXT_PUBLIC_SITE_URL === "https://otoni.app" && (
           <script
             type="module"
             defer

@@ -2,3 +2,7 @@ allowBuilds:
   esbuild: true
   sharp: false
   unrs-resolver: false
+
+# Drizzle's legacy loader still requests esbuild 0.18 (GHSA-67mh-4wv8-2f99).
+overrides:
+  '@esbuild-kit/core-utils>esbuild': 0.25.12

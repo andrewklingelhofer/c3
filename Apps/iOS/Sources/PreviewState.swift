@@ -13,7 +13,7 @@ enum PreviewState: String {
         return .off
     }()
 
-    /// `-OtoniOnboarding 1|2|3|connected` forces onboarding at that step (DEBUG only).
+    /// `-OtoniOnboarding 1|2|connected` forces onboarding at that step (1 = mic, 2 = connect; DEBUG only).
     static let onboardingArg: String? = {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
@@ -25,8 +25,8 @@ enum PreviewState: String {
     /// Zero-based forced step, or nil when onboarding isn't forced.
     static var onboardingStep: Int? {
         guard let a = onboardingArg else { return nil }
-        if a == "connected" { return 2 }
-        return max(0, min(2, (Int(a) ?? 1) - 1))
+        if a == "connected" { return 1 }
+        return max(0, min(1, (Int(a) ?? 1) - 1))
     }
 
     static var onboardingConnected: Bool { onboardingArg == "connected" }

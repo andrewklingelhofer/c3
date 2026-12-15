@@ -6,9 +6,14 @@ import TetherCore
 struct HomeView: View {
     @EnvironmentObject var model: AppModel
     @AppStorage("onboardingComplete") private var onboardingComplete = false
-    @State private var showAccount = false
+    @ObservedObject private var account = AccountStore.shared
     @StateObject private var audio = SessionAudio()
     @State private var previewConnection: HostConnection?
+    /// A pairing link opened before the account was approved; used once it is.
+    @State private var pendingLink: URL?
+
+    /// Signed in and off the waitlist. Until then nothing runs: no connecting, no mic.
+    private var approved: Bool { AccountPreview.isApproved(account) }
 
     private var showOnboarding: Bool {
         if PreviewState.onboardingStep != nil { return true }
@@ -19,7 +24,9 @@ struct HomeView: View {
         ZStack {
             Backdrop()
             Group {
-                if showOnboarding {
+                if !approved {
+                    AccountGate()
+                } else if showOnboarding {
                     OnboardingView(startStep: PreviewState.onboardingStep ?? 0) { onboardingComplete = true }
                 } else if PreviewState.current == .empty {
                     EmptyHome()
@@ -32,12 +39,7 @@ struct HomeView: View {
             }
             .transition(.opacity)
         }
-        .environment(\.showOtoniAccount, { showAccount = true })
-        .sheet(isPresented: $showAccount) {
-            ScrollView { OtoniAccountView().frame(maxWidth: .infinity) }
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-        }
+        .animation(.calm, value: approved)
         .animation(.calm, value: showOnboarding)
         .animation(.calm, value: model.connection?.host.id)
         .onChange(of: model.connection?.host.id) { _, id in
@@ -47,6 +49,23 @@ struct HomeView: View {
             // People who paired before onboarding existed skip it.
             if !model.hosts.isEmpty { onboardingComplete = true }
         }
+        .onChange(of: approved) { _, ok in
+            if ok {
+                if let url = pendingLink {
+                    pendingLink = nil
+                    model.handle(url: url)
+                } else {
+                    model.autoConnect()
+                }
+            } else {
+                // Signed out (or back on the waitlist): stop everything.
+                audio.sync(nil, active: false)
+                model.connection?.disconnect()
+            }
+        }
+        .onOpenURL { url in
+            if approved { model.handle(url: url) } else { pendingLink = url }
+        }
         .task {
             #if DEBUG
             if PreviewState.current.fakesSession, let h = PreviewState.fakeHost() {
@@ -55,10 +74,6 @@ struct HomeView: View {
             #endif
         }
     }
-}
-
-extension EnvironmentValues {
-    @Entry var showOtoniAccount: () -> Void = {}
 }
 
 // MARK: - Connected
@@ -268,7 +283,6 @@ struct StatusDot: View {
 
 /// The compact pill at the top: Mac name and one-word state. Its menu holds everything else.
 struct StatusPill: View {
-    @Environment(\.showOtoniAccount) private var showAccount
     @EnvironmentObject var model: AppModel
     @ObservedObject var connection: HostConnection
     @Binding var pasteLink: Bool
@@ -294,11 +308,17 @@ struct StatusPill: View {
                 Button { pasteLink = true } label: { Label("Pair with Link", systemImage: "link") }
             }
             Section {
-                Button(action: showAccount) { Label("Otoni Account", systemImage: "person.crop.circle") }
                 Button { connection.connect() } label: { Label("Reconnect", systemImage: "arrow.clockwise") }
                 Button(role: .destructive) { model.forget(connection.host) } label: { Label("Forget This Mac", systemImage: "trash") }
             } header: {
                 Text([connection.statusText, connection.route].compactMap { $0 }.joined(separator: " · "))
+            }
+            Section {
+                Button { Task { await AccountStore.shared.signOut() } } label: {
+                    Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
+                }
+            } header: {
+                if let email = AccountStore.shared.email { Text(email) }
             }
         } label: {
             HStack(spacing: 8) {
@@ -348,9 +368,20 @@ struct Captions: View {
             .last { !$0.isEmpty && !Self.statusLines.contains($0.lowercased()) }
     }
 
+    /// Skydive is working on the request (its status/buttons say so).
+    private var thinking: Bool {
+        preview ? PreviewState.current == .working : (connection.skydive?.isWorking == true)
+    }
+
     var body: some View {
         VStack(spacing: 12) {
-            if let caption {
+            if thinking {
+                // Like Skydive's own shimmering progress text: what it's doing, or "Thinking…".
+                ShimmerText(text: latestCaption ?? "Thinking…")
+                    .id("thinking-\(latestCaption ?? "")")
+                    .transition(.opacity)
+                    .accessibilityLabel("Skydive is working: \(latestCaption ?? "thinking")")
+            } else if let caption {
                 Text(caption)
                     .font(.rounded(.title3, .medium))
                     .foregroundStyle(Palette.ink)
@@ -370,12 +401,39 @@ struct Captions: View {
         .lineLimit(3)
         .frame(maxWidth: .infinity)
         .animation(.calm, value: caption)
-        .task(id: latestCaption) {
+        .animation(.calm, value: thinking)
+        .task(id: "\(latestCaption ?? "")|\(thinking)") {
             caption = latestCaption
-            guard caption != nil, !preview else { return }
+            // Keep the answer up while Skydive is still working; fade it ~4 s after it settles.
+            guard caption != nil, !preview, !thinking else { return }
             try? await Task.sleep(for: .seconds(4))
             if !Task.isCancelled { caption = nil }
         }
+    }
+}
+
+/// Gray text with a soft moving sheen, for "Skydive is thinking/working" (vs. solid text for its answer).
+struct ShimmerText: View {
+    var text: String
+    @State private var phase: CGFloat = -1
+
+    var body: some View {
+        let label = Text(text).font(.rounded(.title3, .medium))
+        label
+            .foregroundStyle(Palette.secondary.opacity(0.75))
+            .overlay {
+                GeometryReader { g in
+                    LinearGradient(colors: [.clear, Palette.ink.opacity(0.9), .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: max(60, g.size.width * 0.45))
+                        .offset(x: phase * g.size.width)
+                }
+                .mask(label)
+                .allowsHitTesting(false)
+            }
+            .onAppear {
+                phase = -0.5
+                withAnimation(.linear(duration: 1.6).repeatForever(autoreverses: false)) { phase = 1.1 }
+            }
     }
 }
 
@@ -383,14 +441,12 @@ struct Captions: View {
 
 /// Shown after onboarding if every Mac was forgotten.
 struct EmptyHome: View {
-    @Environment(\.showOtoniAccount) private var showAccount
-
     var body: some View {
         VStack(spacing: 0) {
             ConnectStep(showsBrand: true)
                 .frame(maxHeight: .infinity)
-            Button(action: showAccount) {
-                Label("Otoni Account", systemImage: "person.crop.circle")
+            Button { Task { await AccountStore.shared.signOut() } } label: {
+                Text("Sign out")
                     .font(.subheadline)
                     .foregroundStyle(Palette.secondary)
                     .frame(minHeight: 44)

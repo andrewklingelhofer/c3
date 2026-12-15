@@ -1,6 +1,6 @@
 "use client";
 
-import { InvitedBy, JoinButton } from "@/components/waitlist-dialog";
+import { JoinButton } from "@/components/waitlist-dialog";
 import { Fill, MacBook, Phone } from "./hero-art";
 
 const BAR_KEYFRAMES = `@keyframes hero-bar{0%,100%{transform:scaleY(.55)}50%{transform:scaleY(1.15)}}.hero-bar{animation:hero-bar 1.1s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.hero-bar{animation:none}}`;
