@@ -153,7 +153,8 @@ final class AccountStore: ObservableObject {
     }
 
     private var cachedApprovalIsFresh: Bool {
-        guard let at = UserDefaults.standard.object(forKey: "accountApprovedAt") as? Date else { return false }
+        // A date in the future (a tampered or clock-skewed value) must not stretch the grace period.
+        guard let at = UserDefaults.standard.object(forKey: "accountApprovedAt") as? Date, at <= Date() else { return false }
         return Date().timeIntervalSince(at) < Self.offlineGrace
     }
 

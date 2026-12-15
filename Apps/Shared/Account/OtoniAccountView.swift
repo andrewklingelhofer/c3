@@ -128,22 +128,15 @@ struct OtoniAccountView: View {
         }
     }
 
+    /// One sign-out for the whole app: AccountStore drops the local session even if otoni.app can't be reached.
     private func signOut() async {
         guard !busy else { return }
         busy = true
         defer { busy = false }
-        do {
-            if let token = try AccountKeychain.load() {
-                do { _ = try await Self.request("account", method: "DELETE", token: token) }
-                catch AuthError.expired { /* Already signed out on the server. */ }
-            }
-            try AccountKeychain.remove()
-            account = nil
-            hasSession = false
-            message = nil
-        } catch {
-            message = "Couldn’t sign out. Check your connection and try again."
-        }
+        await AccountStore.shared.signOut()
+        hasSession = (try? AccountStore.hasStoredSession()) ?? true
+        account = nil
+        message = hasSession ? "Couldn’t remove your session from Keychain. Unlock your device and try again." : nil
     }
 
     private static func request(_ path: String, method: String, token: String? = nil,
