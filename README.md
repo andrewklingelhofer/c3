@@ -46,7 +46,7 @@ swift test --package-path Packages/TetherKit
 
 To preview the app without an account or a paired Mac, run `OtoniIOS` in Simulator with the launch arguments `-OtoniPreview working`.
 
-For device builds, copy [the signing example](Config/Signing.local.xcconfig.example) to `Config/Signing.local.xcconfig` and enter your own team and bundle prefix.
+For device builds, copy [the signing example](Config/Signing.xcconfig.example) to `Config/Signing.xcconfig` and enter your own team and bundle prefix.
 
 ## Contributing
 

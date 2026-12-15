@@ -68,7 +68,6 @@
 
 /* Begin PBXFileReference section */
 		00AA3894F9BAB2531C7FD63A /* MenuBarIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarIcon.swift; sourceTree = "<group>"; };
-		0416C9BB869F085A7684B3D9 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		04D84A26105C651C27C8F2D9 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		0F4F886F6C270D166C047EB8 /* AccountGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountGate.swift; sourceTree = "<group>"; };
 		0FDBDD65A924A524321EF155 /* Perf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Perf.swift; sourceTree = "<group>"; };
@@ -104,6 +103,7 @@
 		BE8B480B94D3BE5509AE0BF5 /* VirtualMicrophone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VirtualMicrophone.swift; sourceTree = "<group>"; };
 		C045B319A140D7093C932E3E /* SignalingServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignalingServer.swift; sourceTree = "<group>"; };
 		C375899498951AF748CD79B0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		CFBEE056669141E11161D4DD /* Project.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Project.xcconfig; sourceTree = "<group>"; };
 		D2DEB059882DF934528F12E4 /* HostIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostIdentity.swift; sourceTree = "<group>"; };
 		D3D910CE9320A52256CC883B /* SystemSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemSupport.swift; sourceTree = "<group>"; };
 		DF20B68387B71E7176B8107A /* OtoniMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OtoniMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -283,7 +283,7 @@
 		F35C2CEC72FFAFC6562A440E /* Config */ = {
 			isa = PBXGroup;
 			children = (
-				0416C9BB869F085A7684B3D9 /* Signing.xcconfig */,
+				CFBEE056669141E11161D4DD /* Project.xcconfig */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -474,7 +474,7 @@
 /* Begin XCBuildConfiguration section */
 		29237C4515CBD72E15663719 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 0416C9BB869F085A7684B3D9 /* Signing.xcconfig */;
+			baseConfigurationReference = CFBEE056669141E11161D4DD /* Project.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -604,7 +604,7 @@
 		};
 		E824816F8D102E64942B2C24 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 0416C9BB869F085A7684B3D9 /* Signing.xcconfig */;
+			baseConfigurationReference = CFBEE056669141E11161D4DD /* Project.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

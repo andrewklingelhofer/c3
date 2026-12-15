@@ -1,0 +1,8 @@
+// Shared defaults: unsigned, QR-only pairing. For device builds, copy Signing.xcconfig.example to
+// Signing.xcconfig (gitignored) and set your own team and bundle prefix there.
+DEVELOPMENT_TEAM =
+OTONI_BUNDLE_PREFIX = com.example.otoni
+TETHER_ICLOUD_SUFFIX =
+TETHER_ICLOUD_ENABLED = NO
+
+#include? "Signing.xcconfig"

@@ -1,4 +1,4 @@
-// Copy to Signing.local.xcconfig and choose your own team and unique bundle prefix.
+// Copy to Signing.xcconfig (gitignored) and choose your own team and unique bundle prefix.
 // The two targets append .ios and .mac. Leave iCloud disabled for QR-only development.
 DEVELOPMENT_TEAM =
 OTONI_BUNDLE_PREFIX = com.example.otoni
