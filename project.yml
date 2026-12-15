@@ -1,6 +1,6 @@
 name: Otoni
 options:
-  bundleIdPrefix: com.glacierlabs.otoni
+  bundleIdPrefix: com.example.otoni
   deploymentTarget:
     macOS: "26.0"
     iOS: "26.0"
@@ -44,6 +44,7 @@ targets:
         CFBundleName: Otoni
         OtoniICloudEnabled: $(OTONI_ICLOUD_ENABLED)
         OtoniRequireAccount: $(OTONI_REQUIRE_ACCOUNT)
+        OtoniRelayHost: $(OTONI_RELAY_HOST)
         LSApplicationCategoryType: public.app-category.utilities
         NSLocalNetworkUsageDescription: Otoni accepts connections from your paired iPhone on your local network.
         NSAudioCaptureUsageDescription: Otoni plays your iPhone's voice into the Otoni Microphone so Skydive can hear you.

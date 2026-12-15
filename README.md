@@ -47,10 +47,10 @@ open Otoni.xcodeproj
 
 Choose `OtoniMac` for your Mac or `OtoniIOS` for iPhone and iPad. Out of the box the apps build unsigned, with QR pairing only.
 
-- **No account in Debug.** Release builds require an invited otoni.app account. Debug builds skip the sign-in and waitlist, controlled by `OTONI_REQUIRE_ACCOUNT` in [Project.xcconfig](Config/Project.xcconfig). To test the real flow locally, set `OTONI_REQUIRE_ACCOUNT[config=Debug] = YES` in your `Config/Signing.xcconfig`.
+- **No account in Debug.** Release builds require an invited otoni.app account. Debug builds skip the sign-in and waitlist, controlled by `OTONI_REQUIRE_ACCOUNT` in [Project.xcconfig](Config/Project.xcconfig). To test the real flow locally, set `OTONI_REQUIRE_ACCOUNT[config=Debug] = YES` in your `Config/Local.xcconfig`.
 - **Preview without a Mac.** Run `OtoniIOS` in Simulator with the launch argument `-OtoniPreview working`. Other states: `empty`, `session`, `listening`, `connecting`, `fullscreen`.
-- **Run on your devices.** Copy [the signing example](Config/Signing.xcconfig.example) to `Config/Signing.xcconfig` (gitignored) and set your own team and a unique bundle prefix. Turn on iCloud there only if your team has the iCloud container set up.
-- **Use your own relay.** The Mac uses the hosted relay by default. Run [server/](server/README.md) locally or deploy your own, then enter its URL in the Mac app's relay setting.
+- **Run on your devices.** Copy [the local config example](Config/Local.xcconfig.example) to `Config/Local.xcconfig` (gitignored) and set your own team and a unique bundle prefix. Turn on iCloud there only if your team has the iCloud container set up.
+- **Use your own relay.** Builds from source have no relay set, so the phone reaches the Mac over the same Wi‑Fi or Tailscale. Run [server/](server/README.md) locally or deploy your own, then set `OTONI_RELAY_HOST` in `Config/Local.xcconfig` or enter its URL in the Mac app's relay setting.
 - **Project file.** `Otoni.xcodeproj` is generated from [project.yml](project.yml). If you add files or change settings there, run `xcodegen generate` and commit both.
 
 | Path | What it is |

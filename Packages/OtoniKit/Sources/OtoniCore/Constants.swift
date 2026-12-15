@@ -14,8 +14,14 @@ public enum OtoniConstants {
     public static let controlChannelLabel = "control"
     /// Pairing invites expire after this long.
     public static let pairingInviteLifetime: TimeInterval = 10 * 60
-    /// Default Otoni relay (Cloudflare Worker + Durable Object, see server/). The Mac can override it.
-    public static let defaultRelayURL: String? = nil
+    /// Default relay (Cloudflare Worker + Durable Object, see server/), from the app's `OtoniRelayHost`
+    /// Info.plist key, which comes from `OTONI_RELAY_HOST` in Config/Local.xcconfig. Nil when unset.
+    /// The Mac can override it in its window.
+    public static var defaultRelayURL: String? {
+        guard let host = (Bundle.main.object(forInfoDictionaryKey: "OtoniRelayHost") as? String)?
+            .trimmingCharacters(in: .whitespaces), !host.isEmpty else { return nil }
+        return "https://\(host)"
+    }
     /// Bundle identifier of the ChatGPT desktop app (Skydive lives inside it).
     public static let chatGPTBundleID = "com.openai.chat"
     /// The ChatGPT Mac app has shipped under both IDs (the Skydive-era build is `com.openai.codex`).

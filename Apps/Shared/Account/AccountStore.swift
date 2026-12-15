@@ -13,7 +13,7 @@ import UIKit
 /// (status `invited` or `active`) before Otoni does anything.
 ///
 /// Sign-in uses the system web-auth sheet (Apple or Google on otoni.app, PKCE). otoni.app redirects to
-/// `com.glacierlabs.otoni.auth://callback?code=…&state=…`, which the sheet hands straight back to the app.
+/// `otoni-auth://callback?code=…&state=…`, which the sheet hands straight back to the app.
 /// The session token lives in the Keychain. If the server can't be reached, a previously approved account
 /// keeps working for 14 days.
 @MainActor
@@ -28,7 +28,9 @@ final class AccountStore: ObservableObject {
 
     static let shared = AccountStore()
     static let origin = URL(string: "https://otoni.app")!
-    static let callbackScheme = "com.glacierlabs.otoni.auth"
+    static let callbackScheme = "otoni-auth"
+    /// Keychain service for the session token, scoped to this app's bundle ID.
+    static let keychainService = (Bundle.main.bundleIdentifier ?? "otoni") + ".account"
     private static let offlineGrace: TimeInterval = 14 * 86_400
 
     /// Whether this build gates the app on an otoni.app account. Set by `OTONI_REQUIRE_ACCOUNT` in
@@ -267,7 +269,7 @@ final class AccountStore: ObservableObject {
     private enum Keychain {
         static var key: [String: Any] {
             [kSecClass as String: kSecClassGenericPassword,
-             kSecAttrService as String: "com.glacierlabs.otoni.account",
+             kSecAttrService as String: AccountStore.keychainService,
              kSecAttrAccount as String: "session"]
         }
 

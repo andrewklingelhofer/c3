@@ -20,7 +20,7 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
 
 if (process.env.APPLE_CLIENT_ID && process.env.APPLE_CLIENT_SECRET) {
   socialProviders.apple = {
-    // Services ID (web), e.g. com.glacierlabs.otoni.web
+    // Services ID (web), e.g. com.example.otoni.web
     clientId: process.env.APPLE_CLIENT_ID,
     // ES256 JWT, regenerate every <=6 months: `pnpm apple:secret`
     clientSecret: process.env.APPLE_CLIENT_SECRET,

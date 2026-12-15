@@ -35,6 +35,7 @@ All variables are listed in [.env.example](.env.example).
 | `APPLE_APP_BUNDLE_IDENTIFIER` | Apple sign-in | The iOS bundle ID, so native Apple tokens are accepted. |
 | `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY_PATH` | `pnpm apple:secret` only | Never needed at runtime. |
 | `OTONI_GITHUB_PUBLIC` | optional | `1` shows the GitHub link in production builds. Read at build time. |
+| `CF_ANALYTICS_TOKEN` | optional | Cloudflare Web Analytics token. Loaded only on Vercel production when set. |
 | `ENV_FILE` | scripts only | Points `db:*:prod`, `invite`, `access-code` and `apple:secret` at another env file, e.g. `.env.prod`. |
 
 ## Waitlist
@@ -59,7 +60,7 @@ pnpm access-code revoke <id>
 
 ## App sign-in
 
-The apps sign in through `/api/native/start` → provider → `/api/native/finish`, which hands a one-time code back to the custom scheme `com.glacierlabs.otoni.auth`. The app exchanges it at `/api/native/exchange` for a bearer token and checks `/api/native/account`. To point your own app builds at your own server, change `origin` and `callbackScheme` in [AccountStore.swift](../Apps/Shared/Account/AccountStore.swift) and the scheme in [finish/route.ts](src/app/api/native/finish/route.ts) together.
+The apps sign in through `/api/native/start` → provider → `/api/native/finish`, which hands a one-time code back to the custom scheme `otoni-auth`. The app exchanges it at `/api/native/exchange` for a bearer token and checks `/api/native/account`. To point your own app builds at your own server, change `origin` and `callbackScheme` in [AccountStore.swift](../Apps/Shared/Account/AccountStore.swift) and the scheme in [finish/route.ts](src/app/api/native/finish/route.ts) together.
 
 ## Shipping
 

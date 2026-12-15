@@ -1,8 +1,10 @@
-// Copy to Signing.xcconfig (gitignored) and choose your own team and unique bundle prefix.
+// Copy to Local.xcconfig (gitignored) and fill in your own values.
 // The two targets append .ios and .mac. Leave iCloud disabled for QR-only development.
 DEVELOPMENT_TEAM =
 OTONI_BUNDLE_PREFIX = com.example.otoni
 OTONI_ICLOUD_SUFFIX =
 OTONI_ICLOUD_ENABLED = NO
+// Your relay's host, without https:// (see server/README.md). Leave empty for LAN and Tailscale only.
+OTONI_RELAY_HOST =
 // Debug builds skip the otoni.app account. Uncomment to require it in Debug too.
 // OTONI_REQUIRE_ACCOUNT[config=Debug] = YES

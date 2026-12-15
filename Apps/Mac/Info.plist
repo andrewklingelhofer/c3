@@ -32,6 +32,8 @@
 	<string>Otoni accepts connections from your paired iPhone on your local network.</string>
 	<key>OtoniICloudEnabled</key>
 	<string>$(OTONI_ICLOUD_ENABLED)</string>
+	<key>OtoniRelayHost</key>
+	<string>$(OTONI_RELAY_HOST)</string>
 	<key>OtoniRequireAccount</key>
 	<string>$(OTONI_REQUIRE_ACCOUNT)</string>
 </dict>

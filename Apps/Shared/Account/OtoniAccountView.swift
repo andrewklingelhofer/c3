@@ -179,7 +179,7 @@ struct OtoniAccountView: View {
     private enum AccountKeychain {
         static var key: [String: Any] {
             [kSecClass as String: kSecClassGenericPassword,
-             kSecAttrService as String: "com.glacierlabs.otoni.account",
+             kSecAttrService as String: AccountStore.keychainService,
              kSecAttrAccount as String: "session"]
         }
         static func load() throws -> String? {

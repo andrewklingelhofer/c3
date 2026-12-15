@@ -23,12 +23,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
         />
         <WaitlistProvider providers={enabledProviders}>{children}</WaitlistProvider>
-        {process.env.VERCEL_ENV === "production" && process.env.NEXT_PUBLIC_SITE_URL === "https://otoni.app" && (
+        {process.env.VERCEL_ENV === "production" && process.env.CF_ANALYTICS_TOKEN && (
           <script
             type="module"
             defer
             src="https://static.cloudflareinsights.com/beacon.min.js"
-            data-cf-beacon={JSON.stringify({ token: process.env.NEXT_PUBLIC_CF_ANALYTICS_TOKEN })}
+            data-cf-beacon={JSON.stringify({ token: process.env.CF_ANALYTICS_TOKEN })}
           />
         )}
       </body>

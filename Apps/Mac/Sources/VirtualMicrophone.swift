@@ -14,7 +14,7 @@ import OtoniCore
 ///    from the default microphone) hears your phone. The previous input is restored afterwards, and
 ///    on next launch if Otoni crashed.
 final class VirtualMicrophone {
-    static let deviceUID = "com.glacierlabs.otoni.microphone"
+    static let deviceUID = (Bundle.main.bundleIdentifier ?? "otoni") + ".microphone"
     static let deviceName = "Otoni Microphone"
     static let sampleRate = 16_000.0
 
