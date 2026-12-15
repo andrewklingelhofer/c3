@@ -2,8 +2,9 @@ import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { authFor, enabledProviders } from "@/lib/auth";
 import { digest, nativeCookie, nativeError, nativeHeaders, randomValue } from "@/lib/native-auth";
+import { scrubbed } from "@/lib/scrubbed";
 
-export async function GET(request: NextRequest) {
+export const GET = scrubbed("native start GET", async (request: NextRequest) => {
   const params = request.nextUrl.searchParams;
   const provider = params.get("provider");
   const state = params.get("state") ?? "";
@@ -27,4 +28,4 @@ export async function GET(request: NextRequest) {
     secure: true, httpOnly: true, sameSite: "lax", path: "/", maxAge: 600,
   });
   return response;
-}
+}, () => nativeError(503));

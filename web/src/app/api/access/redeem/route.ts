@@ -3,12 +3,13 @@ import { db, schema } from "@/db";
 import { auth } from "@/lib/auth";
 import { codeDigest } from "@/lib/access-code";
 import { nativeHeaders } from "@/lib/native-auth";
+import { scrubbed } from "@/lib/scrubbed";
 
 function reply(status: number) {
   return Response.json({ approved: status === 200 }, { status, headers: nativeHeaders });
 }
 
-export async function POST(request: Request) {
+export const POST = scrubbed("access redeem POST", async (request: Request) => {
   const headers = request.headers;
   if (headers.get("content-type")?.split(";")[0].trim() !== "application/json") return reply(415);
   const bearer = headers.get("authorization");
@@ -60,4 +61,4 @@ export async function POST(request: Request) {
     return 200;
   });
   return reply(status);
-}
+}, () => reply(503));

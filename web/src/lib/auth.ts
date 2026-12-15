@@ -39,6 +39,9 @@ const options = {
   // Apple posts its callback from appleid.apple.com.
   trustedOrigins: ["https://appleid.apple.com"],
   account: {
+    // Provider tokens are never used after sign-in; keep them unreadable if the database leaks.
+    // Older plaintext rows still read and are re-encrypted at the next sign-in.
+    encryptOAuthTokens: true,
     accountLinking: { enabled: true, trustedProviders: ["google", "apple"] },
   },
   session: {

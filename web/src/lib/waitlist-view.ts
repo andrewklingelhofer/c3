@@ -2,7 +2,7 @@ import "server-only";
 import type { Attribution } from "./attribution";
 import { auth } from "@/lib/auth";
 import { publicOrigin } from "@/lib/seo";
-import { ensureEntry, getEntry } from "@/lib/waitlist";
+import { ensureEntry } from "@/lib/waitlist";
 
 /**
  * Where a visitor is in the waitlist flow. Serializable: sent to the modal as JSON.
@@ -30,7 +30,8 @@ export async function loadWaitlistView(
   const session = await auth.api.getSession({ headers });
   if (!session) return { kind: "signed-out" };
 
-  const entry = (await getEntry(session.user.id)) ?? (await ensureEntry({ userId: session.user.id, ...join })).entry;
+  // ensureEntry reads first, so a returning visitor costs one query.
+  const { entry } = await ensureEntry({ userId: session.user.id, ...join });
 
   if (!entry.completedAt && entry.status === "waiting") {
     return { kind: "questions", email: session.user.email, defaults: { name: session.user.name ?? "" } };

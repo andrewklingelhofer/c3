@@ -3,10 +3,11 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { digest, grantID, nativeError, nativeHeaders, randomValue } from "@/lib/native-auth";
 import { ensureEntry } from "@/lib/waitlist";
+import { scrubbed } from "@/lib/scrubbed";
 
 const payload = z.object({ code: z.string().regex(randomValue), verifier: z.string().regex(randomValue) });
 
-export async function POST(request: Request) {
+export const POST = scrubbed("native exchange POST", async (request: Request) => {
   if (!request.headers.get("content-type")?.startsWith("application/json")) return nativeError(415);
   const parsed = payload.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return nativeError();
@@ -22,4 +23,4 @@ export async function POST(request: Request) {
   if (!current) return nativeError(401);
   await ensureEntry({ userId: current.userId, source: "native", country: request.headers.get("x-vercel-ip-country") });
   return Response.json({ token: current.token }, { headers: nativeHeaders });
-}
+}, () => nativeError(503));

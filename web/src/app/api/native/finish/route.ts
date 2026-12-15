@@ -3,8 +3,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { db, schema } from "@/db";
 import { auth } from "@/lib/auth";
 import { digest, grantID, nativeCookie, nativeError, nativeHeaders, randomValue } from "@/lib/native-auth";
+import { scrubbed } from "@/lib/scrubbed";
 
-export async function GET(request: NextRequest) {
+export const GET = scrubbed("native finish GET", async (request: NextRequest) => {
   const params = request.nextUrl.searchParams;
   const provider = params.get("provider");
   if (provider !== "google" && provider !== "apple") return nativeError();
@@ -33,4 +34,4 @@ export async function GET(request: NextRequest) {
   const response = new NextResponse(null, { status: 302, headers: { ...nativeHeaders, Location: url.href } });
   response.cookies.set(nativeCookie(provider), "", { secure: true, httpOnly: true, path: "/", maxAge: 0 });
   return response;
-}
+}, () => nativeError(503));

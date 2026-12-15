@@ -33,7 +33,17 @@ const Profile = z.object({
 /** One-time questionnaire. Answers are locked once submitted. */
 export async function submitProfile(_prev: ProfileState, form: FormData): Promise<ProfileState> {
   const user = await requireUser();
-  const entry = await getEntry(user.id);
+  try {
+    return await saveAnswers(user.id, form);
+  } catch {
+    // Database errors carry the answers as SQL parameters; keep them out of the logs.
+    console.error("profile submit failed");
+    return { errors: { form: "Something went wrong. Please try again." } };
+  }
+}
+
+async function saveAnswers(userId: string, form: FormData): Promise<ProfileState> {
+  const entry = await getEntry(userId);
   if (!entry) return { errors: { form: "Please sign in again to join the waitlist." } };
   if (entry.completedAt) return { ok: true }; // already submitted; nothing to change
 
@@ -52,6 +62,6 @@ export async function submitProfile(_prev: ProfileState, form: FormData): Promis
   const handle = xHandle ? normalizeXHandle(xHandle) : null;
   if (xHandle && !handle) return { errors: { xHandle: "That doesn’t look like an X handle." } };
 
-  await saveProfile(user.id, { name, xHandle: handle, useCase: useCase || null });
+  await saveProfile(userId, { name, xHandle: handle, useCase: useCase || null });
   return { ok: true };
 }
