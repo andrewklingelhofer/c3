@@ -29,7 +29,7 @@ Say what you need on your iPhone. Skydive by OpenAI takes over your Mac, clickin
 - **Stop anytime.** One tap on your phone halts everything instantly.
 - **Works from anywhere.** Same Wi‑Fi, Tailscale or an encrypted relay. Everything between your iPhone and your Mac is end‑to‑end encrypted.
 
-**Links:** [Web setup](web/README.md) · [Relay](server/README.md) · [Architecture](docs/PLAN.md)
+**Links:** [Web setup](web/README.md) · [Relay](server/README.md) · [Relay protocol](server/PROTOCOL.md)
 
 ## Try it
 

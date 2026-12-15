@@ -12,4 +12,4 @@ pnpm dev
 
 Tests start an isolated Worker without credentials. For local development, point the Mac relay setting at `http://127.0.0.1:8787`.
 
-For self-hosting, choose your own Worker name in [wrangler.jsonc](wrangler.jsonc). Keep rate limits enabled and signed URLs out of logs. TURN is optional. Store its credentials in Wrangler secrets.
+For self-hosting, choose your own Worker name in [wrangler.jsonc](wrangler.jsonc). Keep rate limits enabled and signed URLs out of logs. TURN is optional. Store its credentials in Wrangler secrets. The wire format and auth are described in [PROTOCOL.md](PROTOCOL.md).

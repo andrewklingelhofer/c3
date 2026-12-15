@@ -1,4 +1,4 @@
-// Identity and auth helpers for the Tether relay (see docs/RELAY.md, "Identity and auth").
+// Identity and auth helpers for the Tether relay (see server/PROTOCOL.md, "Identity and auth").
 //
 // There are no accounts: a Mac is identified by its Ed25519 public key. Its hostId is derived from
 // that key, so the relay can check ownership of a hostId just by checking a signature.

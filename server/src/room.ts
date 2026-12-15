@@ -4,7 +4,7 @@
 // WebSocket Hibernation API so an idle, connected Mac costs ~nothing. Storage holds only the host's
 // public key, the last host timestamp (replay guard) and the device deny list.
 //
-// Relay <-> Mac framing (text JSON, see docs/RELAY.md):
+// Relay <-> Mac framing (text JSON, see server/PROTOCOL.md):
 //   relay -> Mac: {"t":"open","cid","deviceId"} {"t":"msg","cid","d"} {"t":"close","cid"}
 //   Mac -> relay: {"t":"msg","cid","d"} {"t":"close","cid"} {"t":"revoke","deviceId"} {"t":"ping"}
 // Phone <-> relay: raw text frames (WireMessage JSON), exactly as on a direct connection.

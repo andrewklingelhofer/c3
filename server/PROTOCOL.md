@@ -1,9 +1,9 @@
-# Otoni Relay (Cloudflare Worker + Durable Object)
+# Otoni relay protocol
 
-> Design history. The [current relay guide](../server/README.md) and [Worker source](../server/src/index.ts) describe the implemented protocol. Treat early cost estimates as historical.
+How the relay in this folder works. For setup, see the [relay guide](README.md).
 
-Goal: the Mac is reachable from anywhere with a **stable URL**, **no extra install** (replaces the `cloudflared`
-quick tunnel), **no accounts or database**, and **~$0** for personal use. The relay only forwards bytes that
+The relay makes the Mac reachable from anywhere with a **stable URL**, **no extra install** and **no user
+database**. The relay only forwards bytes that
 are already end-to-end encrypted between the phone and the Mac.
 
 ## Connection ladder (automatic, phone races all of them)
@@ -59,38 +59,24 @@ iPhone ──wss──▶  Worker  /v1/connect/:hostId ──▶ Durable Object 
 ## TURN (optional; not used unless you set the secrets)
 
 Otoni works without TURN: voice and commands always go through the relay, and when no direct WebRTC path exists
-the screen falls back to glance mode. TURN only upgrades that last case to live video. T3 Code doesn't use TURN either
-(its relay is a control plane only, and data goes over per-machine Cloudflare Tunnels).
-
+the screen falls back to glance mode. TURN only upgrades that last case to live video.
 
 `POST /v1/turn` with `Authorization: Ticket <ticket>` (phone) or a host signature. The Worker calls
 `POST https://rtc.live.cloudflare.com/v1/turn/keys/$TURN_KEY_ID/credentials/generate-ice-servers` with
 `Bearer $TURN_KEY_API_TOKEN` and `{"ttl": 3600}`, then returns `iceServers`. Secrets live in `wrangler secret`.
 
-## Cost (personal use)
+## Security properties
 
-- Workers Free: 100k requests/day. WebSocket messages to a DO bill at 20:1, so an hour of voice (~90k frames)
-  is ~4.5k requests.
-- Durable Objects (SQLite-backed, available on Free): 13k GB-s/day free. An active session is ~0.13 GB × 3600 s
-  ≈ 460 GB-s/hour, so ~28 h/day free. Hibernated idle connections are not billed for duration.
-- TURN: first 1,000 GB/month free (shared with Realtime SFU), then $0.05/GB.
-- Domain: `*.workers.dev` is free. A custom domain is optional.
-- **Expected bill for one person: $0.** At scale, Workers Paid is $5/month base.
+- E2E encryption independent of the relay (the relay is untrusted).
+- Self-certifying host IDs, so hostIds can't be hijacked.
+- Host-signed, expiring, revocable device tickets. The relay keeps no user database.
+- TURN credentials are short-lived and only issued to ticket holders. The API token never leaves the Worker.
+- Size, connection-count and rate limits in the DO. Idle phone sockets are closed after 10 min.
+- Certificate pinning is unnecessary because auth doesn't depend on TLS.
 
-## Security checklist
+## Implementation details
 
-- [x] E2E encryption independent of the relay (the relay is untrusted).
-- [x] Self-certifying host IDs, so hostIds can't be hijacked.
-- [x] Host-signed, expiring, revocable device tickets. The relay keeps no user database.
-- [x] TURN credentials are short-lived and only issued to ticket holders. The API token never leaves the Worker.
-- [x] Size, connection-count and rate limits in the DO. Idle phone sockets are closed after 10 min.
-- [ ] Optional: Cloudflare WAF rate-limiting rule on `/v1/*` (1 free rule).
-- [ ] Optional: certificate pinning is unnecessary because auth doesn't depend on TLS.
-
-## Server (implementation notes)
-
-The implementation is in `server/` (see `server/README.md`). Where this spec was silent, it fixes these details.
-The few small additions are marked *(added)*.
+Details the Worker fixes beyond the design above. Small additions are marked *(added)*.
 
 - **Encodings.** `hostId` is lowercase RFC 4648 base32 (no padding) of `sha256(raw 32-byte Ed25519 public key)`,
   first 26 chars. `pk` and `sig` are base64url; padding is optional. `ts` is unix **milliseconds** as a decimal

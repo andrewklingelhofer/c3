@@ -22,7 +22,7 @@ extension WebSocketChannel: SignalingChannel {
     }
 }
 
-/// The Mac's persistent connection to the Otoni relay (Cloudflare Worker + Durable Object, see docs/RELAY.md).
+/// The Mac's persistent connection to the Otoni relay (Cloudflare Worker + Durable Object, see server/PROTOCOL.md).
 /// Each phone that connects through the relay shows up as a `RelayChannel`.
 @MainActor
 final class RelayClient: ObservableObject {

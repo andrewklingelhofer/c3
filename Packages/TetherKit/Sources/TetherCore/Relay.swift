@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// Client-side helpers for the Otoni relay (Cloudflare Worker + Durable Object). See docs/RELAY.md.
+/// Client-side helpers for the Otoni relay (Cloudflare Worker + Durable Object). See server/PROTOCOL.md.
 ///
 /// The relay never sees plaintext: phones and the Mac still run Otoni's own handshake through it.
 /// These helpers only cover the relay's *admission* control.
