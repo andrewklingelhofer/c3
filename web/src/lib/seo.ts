@@ -43,7 +43,7 @@ export const structuredData = {
           "@type": "ContactPoint",
           contactType: "customer support",
           email: "help@glacierlabs.xyz",
-          url: `${home}#faq`,
+          url: home,
         },
       },
     },

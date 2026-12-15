@@ -33,7 +33,7 @@ export default async function OpengraphImage() {
             <span>Talk to your Mac.</span>
             <span style={{ color: "#7b8f68" }}>It does the rest.</span>
           </div>
-          <div style={{ marginTop: 36, fontSize: 26, color: "#8a9088" }}>Private beta for iPhone and Mac · otoni.app</div>
+          <div style={{ marginTop: 36, fontSize: 26, color: "#8a9088" }}>otoni.app</div>
         </div>
         <img src={src} width={380} height={380} alt="" style={{ borderRadius: 80 }} />
       </div>

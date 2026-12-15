@@ -115,7 +115,7 @@
   --radius-3xl: calc(var(--radius) * 2.2);
 
   --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-mono: var(--font-geist-sans); /* one typeface everywhere */
   --font-heading: var(--font-geist-sans);
 }
 

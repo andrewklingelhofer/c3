@@ -126,15 +126,15 @@ export function Demo() {
       ref={wrap}
       role="img"
       aria-label="Demo: you speak to your iPhone, and Skydive takes over your Mac, opening apps, clicking and typing until the task is done."
-      className="relative w-full select-none aspect-[400/760] sm:aspect-[1000/540]"
+      className="relative w-full select-none text-[#ededed] aspect-[400/760] sm:aspect-[1000/540]"
     >
       <div
         className="absolute left-0 top-0 origin-top-left transition-opacity duration-700"
         style={{ width: L.w, height: L.h, transform: `scale(${scale})`, opacity: ready ? 1 : 0 }}
       >
         <div
-          className="absolute overflow-hidden rounded-[14px] border border-[#2a2a2a] shadow-[0_40px_90px_-30px_rgb(0_0_0/.95)]"
-          style={{ left: L.mac.x, top: L.mac.y, width: L.mac.w, height: L.mac.h }}
+          className="absolute isolate overflow-hidden rounded-[14px] border border-[#2a2a2a] shadow-[0_30px_70px_-30px_rgb(29_37_32/.55)]"
+          style={{ left: L.mac.x, top: L.mac.y, width: L.mac.w, height: L.mac.h, WebkitMaskImage: "-webkit-radial-gradient(white, black)" }}
         >
           <Fit width={L.mac.w}>
             <MacScreen f={f} />
@@ -191,21 +191,21 @@ function Phone({ box, f }: { box: Box; f: Frame }) {
 
   return (
     <div
-      className="absolute rounded-[40px] border border-[#333] bg-[#111] p-[7px] shadow-[0_40px_80px_-30px_rgb(0_0_0/.95)]"
+      className="absolute rounded-[40px] border border-[#333] bg-[#111] p-[7px] shadow-[0_30px_70px_-30px_rgb(29_37_32/.55)]"
       style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
     >
       <div className="relative h-full w-full overflow-hidden rounded-[33px] border border-[#222] bg-black">
         <div className="absolute left-1/2 top-[9px] h-[22px] w-[70px] -translate-x-1/2 rounded-full bg-[#111]" />
         <div className="flex items-center justify-between px-4 pt-11">
           <span className="text-[13px] font-semibold tracking-tight">Otoni</span>
-          <span className="flex items-center gap-1.5 text-[9.5px] text-fg-3">
+          <span className="flex items-center gap-1.5 text-[9.5px] text-[#8d8d8d]">
             <span className="h-1.5 w-1.5 rounded-full bg-ok" />
             MacBook Pro
           </span>
         </div>
 
         {/* live view of the Mac */}
-        <div className="mx-3 mt-3 overflow-hidden rounded-[10px] border border-[#222]" style={{ height: 180 * (400 / 640) }}>
+        <div className="mx-3 mt-3 isolate overflow-hidden rounded-[10px] border border-[#222]" style={{ height: 180 * (400 / 640), WebkitMaskImage: "-webkit-radial-gradient(white, black)" }}>
           <Fit width={180}>
             <MacScreen f={f} />
           </Fit>
@@ -214,7 +214,7 @@ function Phone({ box, f }: { box: Box; f: Frame }) {
         {/* voice orb */}
         <div className="absolute inset-x-0 top-[200px] flex flex-col items-center">
           <Orb active={listening} t={f.local} />
-          <div className="mt-4 flex h-4 items-center gap-1.5 text-[11.5px] text-fg-2">
+          <div className="mt-4 flex h-4 items-center gap-1.5 text-[11.5px] text-[#c2c2c2]">
             {f.phase === "work" && <span className="h-3 w-3 animate-spin rounded-full border-[1.5px] border-[#333] border-t-[#bbb]" />}
             {f.phase === "done" && (
               <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-ok" fill="none" aria-hidden>
@@ -365,7 +365,7 @@ function DockIcon({ id }: { id: "finder" | AppId | "safari" }) {
     finder: <span className="text-[15px]">☺</span>,
     design: <span className="h-3.5 w-3.5 rotate-45 rounded-[3px] border-2 border-current" />,
     messages: <span className="h-3.5 w-4 rounded-[8px] rounded-bl-[2px] bg-current" />,
-    terminal: <span className="font-mono text-[11px] font-bold">&gt;_</span>,
+    terminal: <span className="text-[11px] font-bold">&gt;_</span>,
     safari: <span className="h-4 w-4 rounded-full border-2 border-current" />,
   };
   return (
@@ -385,7 +385,7 @@ function DesignApp({ w }: { w: number }) {
   return (
     <div className="flex h-full">
       <div className="w-[96px] space-y-1.5 border-r border-white/[.06] p-2.5 text-[10px] text-[#888]">
-        <div className="text-[9px] uppercase tracking-wider text-[#555]">Layers</div>
+        <div className="text-[9px] font-medium uppercase tracking-wide text-[#666]">Layers</div>
         {["Hero", "Features", "Footer", "Nav"].map((l, k) => (
           <div key={l} className="rounded px-1.5 py-[3px]" style={{ background: k === 0 && selected ? "rgb(255 255 255 / .1)" : undefined, color: k === 0 && selected ? "#eee" : undefined }}>
             {l}
@@ -408,7 +408,7 @@ function DesignApp({ w }: { w: number }) {
         )}
       </div>
       <div className="w-[110px] border-l border-white/[.06] p-2.5 text-[10px] text-[#888]">
-        <div className="text-[9px] uppercase tracking-wider text-[#555]">Export</div>
+        <div className="text-[9px] font-medium uppercase tracking-wide text-[#666]">Export</div>
         <div className="mt-2 flex gap-1">
           <span className="rounded bg-white/[.06] px-1.5 py-[2px]">2x</span>
           <span className="rounded bg-white/[.06] px-1.5 py-[2px]">PNG</span>
@@ -489,7 +489,7 @@ function TerminalApp({ w }: { w: number }) {
     [3500, <span key="e" className="text-[#ddd]"> Tests  <span className="text-ok">212 passed</span> | <span className="text-[#ff7b7b]">2 failed</span></span>],
   ];
   return (
-    <div className="h-full bg-[#0c0c0c] p-3 font-mono text-[10.5px] leading-[1.7] text-[#ccc]">
+    <div className="h-full bg-[#0c0c0c] p-3 text-[10.5px] leading-[1.7] tabular-nums text-[#ccc]">
       <div>
         <span className="text-[#888]">~/otoni</span> <span className="text-white">❯</span> {typed}
         {w >= 1300 && w < 2100 && <span className="caret !h-[10px] !w-[6px] !bg-[#ccc]" />}

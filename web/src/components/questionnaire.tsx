@@ -64,7 +64,7 @@ export function Questionnaire({ email, defaults, submitLabel, onSaved }: Props) 
           aria-invalid={Boolean(e.useCase)}
           className="resize-none"
         />
-        <span className="mt-1 block text-right font-mono text-[11px] tabular-nums text-ink-3">
+        <span className="mt-1 block text-right text-[11.5px] tabular-nums text-ink-3">
           {count}/{MAX_USE}
         </span>
       </Field>

@@ -187,7 +187,7 @@ function StepView({
           <div className="mt-7">
             <SignInButtons providers={providers} />
           </div>
-          <p className="mt-5 text-center text-[12.5px] text-ink-3">Free during the beta. No spam, ever.</p>
+          <p className="mt-5 text-center text-[12.5px] text-ink-3">We’ll only email you about your invite.</p>
         </>
       );
 
@@ -276,7 +276,7 @@ function Joined({
           </span>
         </div>
         <div className="mt-3 flex gap-2">
-          <code className="flex h-10 min-w-0 flex-1 items-center truncate rounded-lg bg-surface px-3 font-mono text-[12.5px] text-ink-2 shadow-[inset_0_0_0_1px_var(--line)]">
+          <code className="flex h-10 min-w-0 flex-1 items-center truncate rounded-lg bg-surface px-3 text-[13px] text-ink-2 shadow-[inset_0_0_0_1px_var(--line)]">
             {view.referralUrl.replace(/^https?:\/\//, "")}
           </code>
           <Button onClick={copy} className="w-[76px] rounded-lg">

@@ -17,7 +17,7 @@ export function GoogleLogo(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-/** The Otoni app icon (pebble stack) as a small tile. */
+/** The full Otoni mark: the 3D pebble stack, blended into the page (its paper background disappears). */
 export function Logo({ className }: { className?: string }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
@@ -25,9 +25,9 @@ export function Logo({ className }: { className?: string }) {
       src="/logo.png"
       alt=""
       aria-hidden
-      width={64}
-      height={64}
-      className={`rounded-[24%] shadow-[0_0_0_1px_rgb(29_37_32/.08)] ${className ?? ""}`}
+      width={256}
+      height={256}
+      className={`object-contain ${className ?? ""}`}
     />
   );
 }
