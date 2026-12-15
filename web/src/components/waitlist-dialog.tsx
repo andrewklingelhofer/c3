@@ -175,7 +175,7 @@ function StepView({
         <>
           <Header
             title="Join the Otoni waitlist"
-            sub="Sign in with your provider, then return to Otoni for early access."
+            sub="You’ll sign in on Google or Apple’s website. Otoni uses your email to save your place."
           />
           {authFailed && (
             <p role="alert" className="mt-4 text-center text-[13px] text-destructive">
@@ -209,7 +209,7 @@ function StepView({
 function Joined({ view, onRefresh }: { onRefresh: () => void | Promise<void>; view: Extract<WaitlistView, { kind: "joined" }> }) {
   const [copied, setCopied] = useState(false);
 
-  const shareText = "I’m on the list for Otoni: run your Mac from your iPhone, powered by Skydive by OpenAI. Join me:";
+  const shareText = "I joined the Otoni waitlist. Control your Mac by voice from your iPhone.";
   const xIntent = `https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(view.shareUrl)}`;
 
   async function copy() {

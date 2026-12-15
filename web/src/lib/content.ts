@@ -5,7 +5,7 @@
 
 export const STEPS = [
   { title: "Say it", body: "Tap and talk on your iPhone, from the couch, the car or across town." },
-  { title: "Your Mac moves", body: "Skydive by OpenAI takes over: it opens apps, clicks and types for you." },
+  { title: "Your Mac moves", body: "Otoni sends your request to Skydive on your Mac to open apps, click and type." },
   { title: "Stop anytime", body: "One tap on your phone halts everything instantly." },
 ];
 
@@ -18,11 +18,11 @@ export const POINTS = [
 export const FAQ = [
   {
     q: "What is Otoni?",
-    a: "An iPhone app and a Mac app that work as a pair. You say what you want on your phone, and Skydive by OpenAI does the clicking and typing on your Mac.",
+    a: "Otoni is an independent app for controlling your own Mac from an iPhone or iPad. Voice commands use Skydive on your Mac. Otoni is not affiliated with or endorsed by OpenAI.",
   },
   {
     q: "What does it work on?",
-    a: "Mac and iPhone only, on macOS 26 and iOS 26 or later.",
+    a: "You need a Mac running macOS 26 or later and an iPhone or iPad running iOS or iPadOS 26 or later.",
   },
   {
     q: "Does it work when I’m away from home?",

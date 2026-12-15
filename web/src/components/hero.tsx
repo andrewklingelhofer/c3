@@ -16,8 +16,7 @@ export function Hero() {
           <br className="hidden sm:block" /> from your pocket.
         </h1>
         <p className="enter mt-5 max-w-[27rem] text-[17px] leading-relaxed text-ink-2" style={{ animationDelay: "80ms" }}>
-          Say what you need on your iPhone. Skydive by OpenAI takes over your Mac, clicking, typing and switching apps
-          until it’s done, at home or across town.
+          Tell Otoni what you need on your iPhone. Watch your paired Mac open apps, click and type for you, at home or across town.
         </p>
         <div className="enter mt-8" style={{ animationDelay: "140ms" }}>
           <JoinButton size="lg" />
@@ -28,7 +27,7 @@ export function Hero() {
         className="enter relative mx-auto w-full max-w-[34rem] pb-4 md:max-w-none"
         style={{ animationDelay: "220ms" }}
         role="img"
-        aria-label="Otoni on an iPhone showing a live view of a Mac, where Skydive is booking a train ticket."
+        aria-label="Otoni demo showing an iPhone and a paired Mac saving a train itinerary."
       >
         <Fill className="w-[86%] md:w-[92%]" ratio={720 / 470}>{(w) => <MacBook width={w} hud={false} />}</Fill>
         <div className="absolute -bottom-2 right-0 w-[34%] md:w-[30%]">

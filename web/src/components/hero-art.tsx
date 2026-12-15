@@ -66,7 +66,7 @@ export function MacDesktop({ hud = true, cursor = true }: { hud?: boolean; curso
           <span className="size-[7px] rounded-full bg-[#f4bf4f]" />
           <span className="size-[7px] rounded-full bg-[#61c554]" />
           <div className="mx-auto flex h-[15px] w-[220px] items-center justify-center rounded-[4px] bg-black/[0.05] text-[7px] text-black/55">
-            northline.rail/trips
+            Otoni demo · Train times
           </div>
         </div>
         <div className="px-[22px] pt-[16px]">
@@ -101,12 +101,12 @@ export function MacDesktop({ hud = true, cursor = true }: { hud?: boolean; curso
           </div>
           <div className="mt-[14px] flex items-center justify-between rounded-[7px] bg-[#faf9f7] px-[12px] py-[9px] text-[8px] shadow-[0_0_0_0.5px_rgba(0,0,0,0.08)]">
             <span className="text-black/55">1 adult · Window seat · Coach</span>
-            <span className="rounded-[5px] bg-black px-[10px] py-[4px] font-medium text-white">Pay</span>
+            <span className="rounded-[5px] bg-black px-[10px] py-[4px] font-medium text-white">Save trip</span>
           </div>
         </div>
       </div>
 
-      {/* cursor, resting on Apple Pay */}
+      {/* cursor over the sample itinerary */}
       {cursor && (
         <svg className="absolute" style={{ left: 548, top: 330 }} width="13" height="18" viewBox="0 0 13 18">
           <path d="M1 1 L1 15 L4.6 11.6 L7 17 L9.4 16 L7.1 10.7 L12 10.7 Z" fill="black" stroke="white" strokeWidth="1.1" strokeLinejoin="round" />
@@ -127,12 +127,12 @@ export function MacDesktop({ hud = true, cursor = true }: { hud?: boolean; curso
             </span>
           </div>
           <div className="leading-[1.35]" style={{ color: APP.ink }}>
-            “Book the 11:40 to Boston on Friday.”
+            “Save the 11:40 to Boston on Friday.”
           </div>
           <div className="flex flex-col gap-[3px]" style={{ color: APP.secondary }}>
             <Step done>Opened Safari</Step>
-            <Step done>Picked the 11:40, window seat</Step>
-            <Step>Paying with Apple Pay</Step>
+            <Step done>Found the 11:40 train</Step>
+            <Step>Saving the trip to Calendar</Step>
           </div>
         </div>
       )}
@@ -157,7 +157,7 @@ function Step({ done, children }: { done?: boolean; children: ReactNode }) {
 
 const BARS = [3, 5, 4, 8, 12, 9, 15, 20, 17, 24, 28, 22, 30, 26, 32, 27, 22, 29, 24, 18, 26, 21, 15, 19, 23, 17, 12, 16, 20, 14, 10, 13, 9, 6, 8, 5];
 
-export function PhoneScreen({ prompt = "Book the 11:40 to Boston on Friday.", state = "working" }: { prompt?: string; state?: "listening" | "working" }) {
+export function PhoneScreen({ prompt = "Save the 11:40 to Boston on Friday.", state = "working" }: { prompt?: string; state?: "listening" | "working" }) {
   return (
     <div
       className="relative h-[874px] w-[402px] overflow-hidden font-sans"
