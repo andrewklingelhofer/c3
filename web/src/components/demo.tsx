@@ -1,5 +1,6 @@
 "use client";
 
+import { getSvgPath } from "figma-squircle";
 import { useRef, type ReactNode } from "react";
 import { useMediaQuery, useStageScale, useTimeline } from "./use-timeline";
 
@@ -95,22 +96,68 @@ function cursorAt(keys: Key[], w: number) {
 // ── Stage ───────────────────────────────────────────────────────────────────
 
 type Box = { x: number; y: number; w: number; h: number };
-type Layout = { w: number; h: number; mac: Box; phone: Box; path: string };
+/** `mac` is the MacBook lid (the base is drawn wider, underneath). */
+type Layout = { w: number; h: number; mac: { x: number; y: number; w: number }; phone: { x: number; y: number }; path: string };
+
+const PHONE_W = 212;
+const PHONE_H = 444; // iPhone 16 Pro proportions (71.5 × 149.6 mm)
 
 const WIDE: Layout = {
   w: 1000,
   h: 540,
-  phone: { x: 70, y: 50, w: 220, h: 440 },
-  mac: { x: 340, y: 70, w: 600, h: 375 },
-  path: "M 290 270 C 315 270, 315 258, 340 258",
+  phone: { x: 64, y: 44 },
+  mac: { x: 334, y: 64, w: 600 },
+  path: "M 276 266 C 305 266, 305 256, 334 256",
 };
 const TALL: Layout = {
   w: 400,
-  h: 760,
-  mac: { x: 10, y: 14, w: 380, h: 238 },
-  phone: { x: 90, y: 300, w: 220, h: 440 },
-  path: "M 200 300 C 200 285, 200 267, 200 252",
+  h: 780,
+  mac: { x: 30, y: 18, w: 340 },
+  phone: { x: 94, y: 312 },
+  path: "M 200 312 C 200 292, 200 276, 200 262",
 };
+
+// ── Smooth (squircle) corners, like Apple hardware ──────────────────────────
+
+type Corners = number | { tl: number; tr: number; br: number; bl: number };
+
+function squirclePath(w: number, h: number, r: Corners, smoothing = 0.6) {
+  const c = typeof r === "number" ? { tl: r, tr: r, br: r, bl: r } : r;
+  return getSvgPath({
+    width: w,
+    height: h,
+    cornerSmoothing: smoothing,
+    topLeftCornerRadius: c.tl,
+    topRightCornerRadius: c.tr,
+    bottomRightCornerRadius: c.br,
+    bottomLeftCornerRadius: c.bl,
+  });
+}
+
+/** A box clipped to a squircle. Clip paths cut shadows, so put drop-shadows on a parent. */
+function Squircle({
+  w,
+  h,
+  r,
+  smoothing,
+  className,
+  style,
+  children,
+}: {
+  w: number;
+  h: number;
+  r: Corners;
+  smoothing?: number;
+  className?: string;
+  style?: React.CSSProperties;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={className} style={{ width: w, height: h, clipPath: `path('${squirclePath(w, h, r, smoothing)}')`, ...style }}>
+      {children}
+    </div>
+  );
+}
 
 export function Demo() {
   const wrap = useRef<HTMLDivElement>(null);
@@ -126,22 +173,15 @@ export function Demo() {
       ref={wrap}
       role="img"
       aria-label="Demo: you speak to your iPhone, and Skydive takes over your Mac, opening apps, clicking and typing until the task is done."
-      className="relative w-full select-none text-[#ededed] aspect-[400/760] sm:aspect-[1000/540]"
+      className="relative w-full select-none text-[#ededed] aspect-[400/780] sm:aspect-[1000/540]"
     >
       <div
         className="absolute left-0 top-0 origin-top-left transition-opacity duration-700"
         style={{ width: L.w, height: L.h, transform: `scale(${scale})`, opacity: ready ? 1 : 0 }}
       >
-        <div
-          className="absolute isolate overflow-hidden rounded-[14px] border border-[#2a2a2a] shadow-[0_30px_70px_-30px_rgb(29_37_32/.55)]"
-          style={{ left: L.mac.x, top: L.mac.y, width: L.mac.w, height: L.mac.h, WebkitMaskImage: "-webkit-radial-gradient(white, black)" }}
-        >
-          <Fit width={L.mac.w}>
-            <MacScreen f={f} />
-          </Fit>
-        </div>
+        <MacBook x={L.mac.x} y={L.mac.y} w={L.mac.w} f={f} />
         <Line L={L} f={f} />
-        <Phone box={L.phone} f={f} />
+        <Phone x={L.phone.x} y={L.phone.y} f={f} />
       </div>
     </div>
   );
@@ -182,63 +222,150 @@ function Line({ L, f }: { L: Layout; f: Frame }) {
   );
 }
 
+// ── MacBook Pro ─────────────────────────────────────────────────────────────
+
+function MacBook({ x, y, w, f }: { x: number; y: number; w: number; f: Frame }) {
+  const bezel = Math.round(w * 0.017); // side/top bezel
+  const chin = Math.round(w * 0.02);
+  const screenW = w - bezel * 2;
+  const screenH = Math.round(screenW / 1.6); // the 640×400 canvas
+  const lidH = bezel + screenH + chin;
+  const lidR = { tl: w * 0.036, tr: w * 0.036, br: w * 0.012, bl: w * 0.012 };
+  const notchW = Math.round(screenW * 0.085);
+  const notchH = Math.round(screenH * 0.034);
+  const baseW = Math.round(w * 1.13);
+  const baseH = Math.max(8, Math.round(w * 0.024));
+
+  return (
+    <div className="absolute" style={{ left: x, top: y, width: w }}>
+      <div style={{ filter: "drop-shadow(0 26px 28px rgb(29 37 32 / .28)) drop-shadow(0 2px 3px rgb(29 37 32 / .2))" }}>
+        {/* lid: aluminium edge, then black glass */}
+        <Squircle w={w} h={lidH} r={lidR} style={{ background: "linear-gradient(180deg, #8c8c90, #5c5c60)" }}>
+          <Squircle
+            w={w - 2}
+            h={lidH - 1}
+            r={{ tl: lidR.tl - 1, tr: lidR.tr - 1, br: lidR.br, bl: lidR.bl }}
+            className="relative left-px top-px"
+            style={{ background: "#050505" }}
+          >
+            <Squircle
+              w={screenW}
+              h={screenH}
+              r={{ tl: w * 0.016, tr: w * 0.016, br: 3, bl: 3 }}
+              className="absolute"
+              style={{ left: bezel - 1, top: bezel - 1 }}
+            >
+              <Fit width={screenW}>
+                <MacScreen f={f} />
+              </Fit>
+              {/* notch */}
+              <div
+                className="absolute left-1/2 top-0 -translate-x-1/2 bg-[#050505]"
+                style={{ width: notchW, height: notchH, borderBottomLeftRadius: notchH * 0.55, borderBottomRightRadius: notchH * 0.55 }}
+              />
+            </Squircle>
+          </Squircle>
+        </Squircle>
+        {/* hinge */}
+        <div className="mx-auto h-[3px] rounded-b-sm bg-gradient-to-b from-[#2a2a2c] to-[#4a4a4e]" style={{ width: w * 0.86 }} />
+        {/* base */}
+        <div className="relative" style={{ width: baseW, marginLeft: (w - baseW) / 2 }}>
+          <Squircle
+            w={baseW}
+            h={baseH}
+            r={{ tl: 2, tr: 2, br: baseH * 0.9, bl: baseH * 0.9 }}
+            style={{ background: "linear-gradient(180deg, #e6e6e8 0%, #c9c9cd 35%, #a2a2a7 85%, #8a8a8f 100%)" }}
+          />
+          {/* thumb cutout */}
+          <div
+            className="absolute left-1/2 top-0 -translate-x-1/2 rounded-b-[6px] bg-gradient-to-b from-[#a9a9ae] to-[#cfcfd3]"
+            style={{ width: baseW * 0.14, height: baseH * 0.45 }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── iPhone ──────────────────────────────────────────────────────────────────
 
-function Phone({ box, f }: { box: Box; f: Frame }) {
+function Phone({ x, y, f }: { x: number; y: number; f: Frame }) {
   const listening = f.phase === "listen";
   const label =
     f.phase === "listen" ? "Listening" : f.phase === "send" ? "Sending to your Mac" : f.phase === "work" ? "Skydive is working" : "Done";
+  const W = PHONE_W;
+  const H = PHONE_H;
+  const R = 37; // outer corner radius (≈ 0.175 × width)
+  const rim = 3; // titanium band
+  const bezel = 6;
+  const sW = W - (rim + bezel) * 2;
+  const sH = H - (rim + bezel) * 2;
+  const btn = "absolute rounded-[2px] bg-gradient-to-r from-[#3a3a3c] via-[#6b6b70] to-[#3a3a3c]";
 
   return (
-    <div
-      className="absolute rounded-[40px] border border-[#333] bg-[#111] p-[7px] shadow-[0_30px_70px_-30px_rgb(29_37_32/.55)]"
-      style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
-    >
-      <div className="relative h-full w-full overflow-hidden rounded-[33px] border border-[#222] bg-black">
-        <div className="absolute left-1/2 top-[9px] h-[22px] w-[70px] -translate-x-1/2 rounded-full bg-[#111]" />
-        <div className="flex items-center justify-between px-4 pt-11">
-          <span className="text-[13px] font-semibold tracking-tight">Otoni</span>
-          <span className="flex items-center gap-1.5 text-[9.5px] text-[#8d8d8d]">
-            <span className="h-1.5 w-1.5 rounded-full bg-ok" />
-            MacBook Pro
-          </span>
-        </div>
+    <div className="absolute" style={{ left: x, top: y, width: W, height: H }}>
+      {/* side buttons sit just outside the band */}
+      <span className={btn} style={{ left: -2, top: 92, width: 3, height: 22 }} />
+      <span className={btn} style={{ left: -2, top: 128, width: 3, height: 40 }} />
+      <span className={btn} style={{ left: -2, top: 176, width: 3, height: 40 }} />
+      <span className={btn} style={{ right: -2, top: 148, width: 3, height: 62 }} />
 
-        {/* live view of the Mac */}
-        <div className="mx-3 mt-3 isolate overflow-hidden rounded-[10px] border border-[#222]" style={{ height: 180 * (400 / 640), WebkitMaskImage: "-webkit-radial-gradient(white, black)" }}>
-          <Fit width={180}>
-            <MacScreen f={f} />
-          </Fit>
-        </div>
+      <div style={{ filter: "drop-shadow(0 26px 26px rgb(29 37 32 / .3)) drop-shadow(0 2px 3px rgb(29 37 32 / .25))" }}>
+        <Squircle w={W} h={H} r={R} style={{ background: "linear-gradient(135deg, #6e6e73 0%, #2c2c2e 22%, #48484c 55%, #1c1c1e 80%, #5a5a5e 100%)" }}>
+          <Squircle w={W - rim * 2} h={H - rim * 2} r={R - rim} className="relative" style={{ left: rim, top: rim, background: "#000" }}>
+            <Squircle w={sW} h={sH} r={R - rim - bezel + 1} className="relative bg-black" style={{ left: bezel, top: bezel }}>
+              {/* Dynamic Island */}
+              <div className="absolute left-1/2 top-[9px] h-[19px] w-[64px] -translate-x-1/2 rounded-full bg-[#0b0b0c] shadow-[inset_0_0_0_1px_rgb(255_255_255/.04)]" />
 
-        {/* voice orb */}
-        <div className="absolute inset-x-0 top-[200px] flex flex-col items-center">
-          <Orb active={listening} t={f.local} />
-          <div className="mt-4 flex h-4 items-center gap-1.5 text-[11.5px] text-[#c2c2c2]">
-            {f.phase === "work" && <span className="h-3 w-3 animate-spin rounded-full border-[1.5px] border-[#333] border-t-[#bbb]" />}
-            {f.phase === "done" && (
-              <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-ok" fill="none" aria-hidden>
-                <path d="m3.5 8.5 3 3 6-6.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            )}
-            {label}
-          </div>
-        </div>
+              <div className="flex items-center justify-between px-4 pt-[42px]">
+                <span className="text-[13px] font-semibold tracking-tight">Otoni</span>
+                <span className="flex items-center gap-1.5 text-[9.5px] text-[#8d8d8d]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-ok" />
+                  MacBook Pro
+                </span>
+              </div>
 
-        {/* stop */}
-        <div className="absolute inset-x-0 bottom-6 flex justify-center">
-          <span
-            className="flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[11px] transition-colors duration-300"
-            style={{
-              background: f.phase === "work" ? "rgb(255 80 80 / .12)" : "#121212",
-              color: f.phase === "work" ? "#ff7b7b" : "#555",
-              boxShadow: "inset 0 0 0 1px #222",
-            }}
-          >
-            <span className="h-2 w-2 rounded-[2px] bg-current" />
-            Stop
-          </span>
-        </div>
+              {/* live view of the Mac */}
+              <Squircle w={sW - 20} h={Math.round((sW - 20) / 1.6)} r={10} className="mx-[10px] mt-3 bg-[#111]">
+                <Fit width={sW - 20}>
+                  <MacScreen f={f} />
+                </Fit>
+              </Squircle>
+
+              {/* voice orb */}
+              <div className="absolute inset-x-0 top-[196px] flex flex-col items-center">
+                <Orb active={listening} t={f.local} />
+                <div className="mt-4 flex h-4 items-center gap-1.5 text-[11.5px] text-[#c2c2c2]">
+                  {f.phase === "work" && <span className="h-3 w-3 animate-spin rounded-full border-[1.5px] border-[#333] border-t-[#bbb]" />}
+                  {f.phase === "done" && (
+                    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-ok" fill="none" aria-hidden>
+                      <path d="m3.5 8.5 3 3 6-6.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  )}
+                  {label}
+                </div>
+              </div>
+
+              {/* stop */}
+              <div className="absolute inset-x-0 bottom-7 flex justify-center">
+                <span
+                  className="flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[11px] transition-colors duration-300"
+                  style={{
+                    background: f.phase === "work" ? "rgb(255 80 80 / .12)" : "#121212",
+                    color: f.phase === "work" ? "#ff7b7b" : "#555",
+                    boxShadow: "inset 0 0 0 1px #222",
+                  }}
+                >
+                  <span className="h-2 w-2 rounded-[2px] bg-current" />
+                  Stop
+                </span>
+              </div>
+
+              {/* home indicator */}
+              <div className="absolute bottom-[7px] left-1/2 h-[4px] w-[30%] -translate-x-1/2 rounded-full bg-white/70" />
+            </Squircle>
+          </Squircle>
+        </Squircle>
       </div>
     </div>
   );
