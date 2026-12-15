@@ -106,27 +106,16 @@ export default function Home() {
           <Cells items={POINTS} />
 
           {/* FAQ */}
-          <section id="faq" className="grid scroll-mt-14 border-t border-line md:grid-cols-[1fr_2fr]">
-            <div className="px-6 py-8 sm:py-10">
-              <h2 className="text-[15px] font-medium tracking-tight">Questions</h2>
-              <p className="mt-1.5 text-[14px] leading-relaxed text-ink-2">
-                Anything else?{" "}
-                <a href="mailto:help@glacierlabs.xyz" className="text-ink underline decoration-line-2 underline-offset-4 hover:decoration-ink">
-                  help@glacierlabs.xyz
-                </a>
-              </p>
-            </div>
-            <div className="divide-y divide-line border-t border-line md:border-l md:border-t-0">
-              {FAQ.map((f) => (
-                <details key={f.q} className="group">
-                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-6 px-6 py-4 text-[15px] font-medium tracking-tight [&::-webkit-details-marker]:hidden">
-                    {f.q}
-                    <Plus className="size-4 shrink-0 text-ink-3 transition-transform duration-300 group-open:rotate-45" />
-                  </summary>
-                  <p className="-mt-1 px-6 pb-5 text-[14px] leading-relaxed text-ink-2">{f.a}</p>
-                </details>
-              ))}
-            </div>
+          <section id="faq" className="scroll-mt-14 divide-y divide-line border-t border-line">
+            {FAQ.map((f) => (
+              <details key={f.q} className="group">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-6 px-6 py-4 text-[15px] font-medium tracking-tight [&::-webkit-details-marker]:hidden">
+                  {f.q}
+                  <Plus className="size-4 shrink-0 text-ink-3 transition-transform duration-300 group-open:rotate-45" />
+                </summary>
+                <p className="-mt-1 max-w-3xl px-6 pb-5 text-[14px] leading-relaxed text-ink-2">{f.a}</p>
+              </details>
+            ))}
           </section>
 
           {/* Closing */}
