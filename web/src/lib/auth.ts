@@ -53,6 +53,18 @@ const options = {
     // Match the OAuth verification record lifetime, including time spent on 2FA.
     cookies: { state: { attributes: { maxAge: 10 * 60 } } },
   },
+  // Over HTTP only social sign-in, its callbacks and the error page are used. Everything else
+  // stays closed: no reading provider tokens, listing sessions, or editing the user (which would
+  // bypass the write-once questionnaire). Server code calls auth.api directly, unaffected by this.
+  disabledPaths: [
+    "/get-session", "/list-sessions", "/update-session",
+    "/revoke-session", "/revoke-sessions", "/revoke-other-sessions",
+    "/update-user", "/change-email", "/delete-user", "/delete-user/callback",
+    "/list-accounts", "/account-info", "/get-access-token", "/refresh-token",
+    "/link-social", "/unlink-account",
+    "/sign-in/email", "/sign-up/email", "/change-password", "/verify-password",
+    "/request-password-reset", "/reset-password", "/send-verification-email", "/verify-email",
+  ],
   plugins: [bearer(), nextCookies()], // must stay last
 } satisfies BetterAuthOptions;
 

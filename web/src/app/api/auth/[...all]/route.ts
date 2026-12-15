@@ -5,7 +5,7 @@ import { authFor } from "@/lib/auth";
 // Better Auth still checks the cookie, database record, origin and expiry.
 async function handle(request: Request) {
   const path = new URL(request.url).pathname.replace(/\/$/, "");
-  if (request.method === "POST" && (path === "/api/auth/sign-in/social" || path === "/api/auth/link-social")) {
+  if (request.method === "POST" && path === "/api/auth/sign-in/social") {
     const body = await request.clone().json().catch(() => null);
     return authFor(body?.provider).handler(request);
   }
