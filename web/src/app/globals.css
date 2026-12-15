@@ -1,0 +1,292 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Otoni: calm, tactile, warm. Colors are sampled from the pebble app icon.
+ */
+:root {
+  color-scheme: light;
+
+  /* paper */
+  --paper: #f3eee6;
+  --paper-2: #ebe5db;
+  --paper-3: #e3dcd0;
+  --surface: #f9f6f1;
+
+  /* ink: deep green-black */
+  --ink: #1d2520;
+  --ink-2: #545d55;
+  --ink-3: #8a9088;
+  --line: rgb(29 37 32 / 0.09);
+  --line-2: rgb(29 37 32 / 0.15);
+
+  /* pebbles */
+  --mint: #d6dfc9;
+  --mint-hi: #eef2e4;
+  --mint-lo: #a9b59a;
+  --blue: #99abc0;
+  --blue-hi: #c9d7e6;
+  --blue-lo: #6d8199;
+  --sage: #b7c7a6;
+  --sage-hi: #d3dfc6;
+  --sage-lo: #7b8f68;
+  --leaf: #5f7d50; /* readable green for accents and dots */
+
+  --ease: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --shadow-soft: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 1px 2px rgb(29 37 32 / 0.05), 0 12px 32px -12px rgb(29 37 32 / 0.14);
+  --shadow-lift: 0 1px 0 rgb(255 255 255 / 0.8) inset, 0 2px 4px rgb(29 37 32 / 0.04), 0 30px 60px -24px rgb(29 37 32 / 0.25);
+
+  /* shadcn tokens mapped onto the palette */
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: var(--paper);
+  --secondary: var(--paper-2);
+  --secondary-foreground: var(--ink);
+  --muted: var(--paper-2);
+  --muted-foreground: var(--ink-2);
+  --accent: var(--paper-3);
+  --accent-foreground: var(--ink);
+  --destructive: #b4493d;
+  --border: var(--line);
+  --input: var(--line-2);
+  --ring: var(--sage-lo);
+  --radius: 0.875rem;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-paper-3: var(--paper-3);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-mint: var(--mint);
+  --color-mint-lo: var(--mint-lo);
+  --color-blue: var(--blue);
+  --color-blue-lo: var(--blue-lo);
+  --color-sage: var(--sage);
+  --color-sage-lo: var(--sage-lo);
+  --color-leaf: var(--leaf);
+
+  /* legacy aliases used by older pages */
+  --color-fg: var(--ink);
+  --color-fg-2: var(--ink-2);
+  --color-fg-3: var(--ink-3);
+  --color-bg: var(--paper);
+  --color-bg-2: var(--surface);
+  --color-bg-3: var(--paper-2);
+  --color-ok: var(--leaf);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-geist-sans);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply bg-background font-sans;
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+  body {
+    @apply bg-background text-foreground;
+    -webkit-font-smoothing: antialiased;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  ::selection {
+    background: var(--sage);
+    color: var(--ink);
+  }
+}
+
+@layer components {
+  .dot-grid {
+    background-image: radial-gradient(circle, rgb(29 37 32 / 0.09) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+
+  /* Crosshair marks on a bordered frame's corners */
+  .crosshairs {
+    position: relative;
+  }
+  .crosshairs::before,
+  .crosshairs::after {
+    content: "";
+    position: absolute;
+    width: 19px;
+    height: 19px;
+    pointer-events: none;
+    background:
+      linear-gradient(var(--ink-3), var(--ink-3)) center / 1px 100% no-repeat,
+      linear-gradient(var(--ink-3), var(--ink-3)) center / 100% 1px no-repeat;
+  }
+  .crosshairs::before {
+    top: -10px;
+    left: -10px;
+  }
+  .crosshairs::after {
+    bottom: -10px;
+    right: -10px;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 1.75rem;
+    box-shadow: var(--shadow-soft);
+  }
+
+  /* legacy button classes (legal pages) */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 2.5rem;
+    padding: 0 1rem;
+    border-radius: 999px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background 0.15s, box-shadow 0.15s;
+  }
+  .btn-primary {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .btn-secondary {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--line-2);
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    padding: 0.3rem 0.75rem 0.3rem 0.55rem;
+    font-size: 12.5px;
+    color: var(--ink-2);
+    background: rgb(255 255 255 / 0.6);
+    box-shadow: inset 0 0 0 1px var(--line), 0 1px 2px rgb(29 37 32 / 0.04);
+    backdrop-filter: blur(8px);
+  }
+}
+
+/* ── Motion ─────────────────────────────────────────────────────────────── */
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+.enter {
+  animation: enter 0.9s var(--ease) both;
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(var(--r, 0deg));
+  }
+  50% {
+    transform: translate3d(0, var(--dy, -10px), 0) rotate(calc(var(--r, 0deg) + 3deg));
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation: reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 20%;
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.12em;
+  background: currentColor;
+  animation: blink 1s steps(1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal {
+    animation: none !important;
+  }
+}

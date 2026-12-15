@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797313250349,
+      "tag": "0000_wooden_overlord",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797315890143,
+      "tag": "0001_normal_ultimates",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797316364168,
+      "tag": "0002_cold_titanium_man",
+      "breakpoints": true
+    }
+  ]
+}
