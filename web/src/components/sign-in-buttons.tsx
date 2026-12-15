@@ -44,12 +44,12 @@ export function SignInButtons({ providers }: { providers: Provider[] }) {
   return (
     <div className="flex flex-col items-center gap-3">
       <div className="flex w-full flex-col gap-2">
-        {(["apple", "google"] as const).filter((p) => providers.includes(p)).map((p) => (
+        {(["google", "apple"] as const).filter((p) => providers.includes(p)).map((p) => (
           <Button
             key={p}
             type="button"
             size="lg"
-            variant={p === "apple" ? "default" : "outline"}
+            variant={p === "google" ? "default" : "outline"}
             onClick={() => go(p)}
             disabled={busy !== null}
             className="w-full"

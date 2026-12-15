@@ -218,7 +218,7 @@ function StepView({
         <>
           <Header
             title={inviter ? `${inviter} saved you a spot` : "Join the waitlist"}
-            sub="Early access to Otoni for iPhone and Mac. Sign in to save your spot."
+            sub="Early access to Otoni for iPhone and Mac."
           />
           {authFailed && (
             <p role="alert" className="mt-4 text-center text-[13px] text-destructive">
@@ -228,7 +228,6 @@ function StepView({
           <div className="mt-7">
             <SignInButtons providers={providers} />
           </div>
-          <p className="mt-5 text-center text-[12.5px] text-ink-3">We’ll only email you about your invite.</p>
         </>
       );
 
