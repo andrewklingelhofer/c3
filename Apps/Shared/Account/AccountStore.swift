@@ -31,6 +31,13 @@ final class AccountStore: ObservableObject {
     static let callbackScheme = "com.glacierlabs.otoni.auth"
     private static let offlineGrace: TimeInterval = 14 * 86_400
 
+    /// Whether this build gates the app on an otoni.app account. Set by `OTONI_REQUIRE_ACCOUNT` in
+    /// Config/Project.xcconfig: off in Debug, so local builds run with no sign-in or waitlist, on in Release.
+    nonisolated static let isRequired: Bool = {
+        let value = (Bundle.main.object(forInfoDictionaryKey: "OtoniRequireAccount") as? String ?? "YES").uppercased()
+        return !["NO", "0", "FALSE"].contains(value)
+    }()
+
     @Published private(set) var state: State = .checking
     @Published private(set) var busy = false
 
@@ -55,6 +62,11 @@ final class AccountStore: ObservableObject {
             return
         }
         #endif
+        guard Self.isRequired else {
+            state = .approved(email: "Local build")
+            debugForced = true
+            return
+        }
         // Start from what we knew last time so an approved user isn't blocked while we re-check.
         if let email = UserDefaults.standard.string(forKey: "accountEmail"), cachedApprovalIsFresh {
             state = .approved(email: email)
@@ -181,6 +193,7 @@ final class AccountStore: ObservableObject {
     }
 
     func signOut() async {
+        if debugForced { return }
         busy = true
         defer { busy = false }
         if let token = try? Keychain.load() {

@@ -17,6 +17,7 @@ enum LaunchPlan {
     private static let permitted = Permissions.screenRecording && Permissions.accessibility
     /// Same cache AccountStore uses: an approved account within the 14-day offline grace.
     private static let approved: Bool = {
+        guard AccountStore.isRequired else { return true }
         guard let at = UserDefaults.standard.object(forKey: "accountApprovedAt") as? Date else { return false }
         return Date().timeIntervalSince(at) < 14 * 86_400
     }()

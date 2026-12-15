@@ -2,7 +2,7 @@
 
 The website and account server: the landing page, the waitlist, and sign-in for the apps. Next.js, Better Auth and Postgres. Use Node.js 24, pnpm 12.18.0 and a local Postgres.
 
-You don't need this to build or hack on the apps. Debug builds can skip the account (see the [main README](../README.md#run-from-source)).
+You don't need this to build or hack on the apps. Debug builds of the apps don't use an account at all (see the [main README](../README.md#run-from-source)).
 
 ```sh
 pnpm install --frozen-lockfile

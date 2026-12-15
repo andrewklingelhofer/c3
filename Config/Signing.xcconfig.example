@@ -4,3 +4,5 @@ DEVELOPMENT_TEAM =
 OTONI_BUNDLE_PREFIX = com.example.otoni
 OTONI_ICLOUD_SUFFIX =
 OTONI_ICLOUD_ENABLED = NO
+// Debug builds skip the otoni.app account. Uncomment to require it in Debug too.
+// OTONI_REQUIRE_ACCOUNT[config=Debug] = YES

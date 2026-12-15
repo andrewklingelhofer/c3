@@ -278,11 +278,15 @@ private struct AccountPane: View {
 
     var body: some View {
         Form {
-            Section {
+            if !AccountStore.isRequired {
+                Section {
+                    LabeledContent("Account") { Text("Not required in this build").foregroundStyle(Theme.secondaryText) }
+                }
+            } else { Section {
                 LabeledContent("Signed in as") { Text(account.email ?? "—").foregroundStyle(Theme.secondaryText).textSelection(.enabled) }
                 LabeledContent("Access") { Text(account.isApproved ? "Approved" : "On the waitlist").foregroundStyle(Theme.secondaryText) }
                 LabeledContent("") { Button("Sign Out") { Task { await account.signOut() } }.disabled(account.busy) }
-            }
+            } }
             Section {
                 LabeledContent("Version") {
                     Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–").foregroundStyle(Theme.secondaryText)

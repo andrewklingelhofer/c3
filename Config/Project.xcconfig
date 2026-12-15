@@ -5,4 +5,9 @@ OTONI_BUNDLE_PREFIX = com.example.otoni
 OTONI_ICLOUD_SUFFIX =
 OTONI_ICLOUD_ENABLED = NO
 
+// The otoni.app sign-in and waitlist gate. Off in Debug so local builds just run, on in Release.
+// To test the real gate in Debug, set OTONI_REQUIRE_ACCOUNT[config=Debug] = YES in Signing.xcconfig.
+OTONI_REQUIRE_ACCOUNT = YES
+OTONI_REQUIRE_ACCOUNT[config=Debug] = NO
+
 #include? "Signing.xcconfig"

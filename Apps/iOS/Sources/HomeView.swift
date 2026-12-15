@@ -313,12 +313,14 @@ struct StatusPill: View {
             } header: {
                 Text([connection.statusText, connection.route].compactMap { $0 }.joined(separator: " · "))
             }
-            Section {
-                Button { Task { await AccountStore.shared.signOut() } } label: {
-                    Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
+            if AccountStore.isRequired {
+                Section {
+                    Button { Task { await AccountStore.shared.signOut() } } label: {
+                        Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
+                    }
+                } header: {
+                    if let email = AccountStore.shared.email { Text(email) }
                 }
-            } header: {
-                if let email = AccountStore.shared.email { Text(email) }
             }
         } label: {
             HStack(spacing: 8) {
@@ -445,13 +447,15 @@ struct EmptyHome: View {
         VStack(spacing: 0) {
             ConnectStep(showsBrand: true)
                 .frame(maxHeight: .infinity)
-            Button { Task { await AccountStore.shared.signOut() } } label: {
-                Text("Sign out")
-                    .font(.subheadline)
-                    .foregroundStyle(Palette.secondary)
-                    .frame(minHeight: 44)
+            if AccountStore.isRequired {
+                Button { Task { await AccountStore.shared.signOut() } } label: {
+                    Text("Sign out")
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.secondary)
+                        .frame(minHeight: 44)
+                }
+                .padding(.top, 6)
             }
-            .padding(.top, 6)
         }
         .padding(.horizontal, 28)
         .padding(.bottom, 4)

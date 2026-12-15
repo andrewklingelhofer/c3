@@ -45,6 +45,8 @@
 	<string>Otoni sends your voice to your Mac so Skydive can hear you.</string>
 	<key>OtoniICloudEnabled</key>
 	<string>$(OTONI_ICLOUD_ENABLED)</string>
+	<key>OtoniRequireAccount</key>
+	<string>$(OTONI_REQUIRE_ACCOUNT)</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

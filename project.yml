@@ -43,6 +43,7 @@ targets:
         CFBundleDisplayName: Otoni
         CFBundleName: Otoni
         OtoniICloudEnabled: $(OTONI_ICLOUD_ENABLED)
+        OtoniRequireAccount: $(OTONI_REQUIRE_ACCOUNT)
         LSApplicationCategoryType: public.app-category.utilities
         NSLocalNetworkUsageDescription: Otoni accepts connections from your paired iPhone on your local network.
         NSAudioCaptureUsageDescription: Otoni plays your iPhone's voice into the Otoni Microphone so Skydive can hear you.
@@ -80,6 +81,7 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         OtoniICloudEnabled: $(OTONI_ICLOUD_ENABLED)
+        OtoniRequireAccount: $(OTONI_REQUIRE_ACCOUNT)
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
