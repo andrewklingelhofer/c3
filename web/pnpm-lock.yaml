@@ -169,9 +169,6 @@ importers:
 
   .:
     dependencies:
-      '@fontsource/geist':
-        specifier: 5.3.1
-        version: 5.3.1
       '@vercel/functions':
         specifier: ^4.0.0
         version: 4.0.0
@@ -187,9 +184,6 @@ importers:
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@neondatabase/serverless@1.2.2)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
-      figma-squircle:
-        specifier: ^1.1.0
-        version: 1.1.0
       lucide-react:
         specifier: ^1.91.0
         version: 1.91.0(@types/react@19.3.3)(react@19.3.1)
@@ -867,9 +861,6 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
-
-  '@fontsource/geist@5.3.1':
-    resolution: {integrity: sha512-6qMzazwZ7/0dEGlaMOdLrTa79YpWIEs/OLQ7OOD2K2dSnAguZj08gcVa6/6rviX7Gp+OLMaUYRpA8xnW37A0+w==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -3058,9 +3049,6 @@ packages:
       picomatch:
         optional: true
 
-  figma-squircle@1.1.0:
-    resolution: {integrity: sha512-3aa6bOurrsybsuYo1TMRuasBpXgVjgnmOUtZ40il6e1dJF2lhTRq89z7oy1uzKDspbH3630rLZD2UvJqXDiktA==}
-
   figures@6.1.0:
     resolution: {integrity: sha512-d+l3qxjSesT4V7v2fh+QnmFnUWv9lSpjarhShNTgBOfA0ttejbQUAlHLitbjkoRiDulW0OPoQPYIGhIC8ohejg==}
     engines: {node: '>=18'}
@@ -5142,8 +5130,6 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@floating-ui/utils@0.2.12': {}
-
-  '@fontsource/geist@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -7337,8 +7323,6 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
-
-  figma-squircle@1.1.0: {}
 
   figures@6.1.0:
     dependencies:

@@ -19,13 +19,11 @@
     "invite": "tsx scripts/invite.mts"
   },
   "dependencies": {
-    "@fontsource/geist": "5.3.1",
     "@vercel/functions": "^4.0.0",
     "better-auth": "1.7.30",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "drizzle-orm": "0.45.4",
-    "figma-squircle": "^1.1.0",
     "lucide-react": "^1.91.0",
     "motion": "15.0.2",
     "next": "16.5.1",

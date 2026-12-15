@@ -28,3 +28,7 @@ pnpm stats               # signups and sources
 ```
 
 Run `pnpm typecheck && pnpm lint && pnpm test && pnpm build` before shipping. Set `OTONI_GITHUB_PUBLIC=1` at build time to show the repository link in production.
+
+## Search and AI
+
+Homepage copy lives in `src/lib/content.ts`. The page, its structured data (`src/lib/seo.ts`) and `/llms.txt` all read from it, so edit copy there. `robots.txt` names the main AI crawlers explicitly. `pnpm test` checks that `/llms.txt` and the FAQ schema match the page.
