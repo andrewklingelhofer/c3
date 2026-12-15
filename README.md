@@ -1,51 +1,53 @@
+<div align="center">
+
+<a href="https://otoni.app"><img src="docs/brand/otoni-icon-1024.png" alt="Otoni" width="112" height="112"></a>
+
 # Otoni
 
-Talk to your Mac from your iPhone, mainly to drive OpenAI's Skydive by voice. Seeing and touching the screen is
-secondary. Personal use, $0 to run: no backend, no accounts beyond your Apple ID.
+**Run your Mac from your pocket.**
 
-The Mac app is the server. Your phone finds it through iCloud (same Apple ID) or a QR code, and reaches it over:
+Say what you need on your iPhone. Skydive by OpenAI takes over your Mac, clicking, typing and switching apps until it’s done.
 
-1. **Same Wi-Fi or Tailscale:** direct WebRTC.
-2. **Anywhere:** a free Cloudflare *quick tunnel* (`cloudflared`, no account) carries signaling, voice-as-text and keys.
-   Video still goes peer to peer when a direct path exists.
-3. **No direct path:** "glance mode", low-rate JPEG snapshots over the same encrypted tunnel.
+[![Website](https://img.shields.io/badge/otoni.app-1d2520?style=flat-square&logo=safari&logoColor=white)](https://otoni.app)
+[![Join the beta](https://img.shields.io/badge/join_the_beta-536a48?style=flat-square)](https://otoni.app/?waitlist=1)
+[![macOS 26+](https://img.shields.io/badge/macOS-26%2B-545d55?style=flat-square&logo=apple&logoColor=white)](#try-it)
+[![iOS 26+](https://img.shields.io/badge/iOS-26%2B-545d55?style=flat-square&logo=apple&logoColor=white)](#try-it)
+[![Tests](https://github.com/ayush-goyal/otoni/actions/workflows/checks.yml/badge.svg)](https://github.com/ayush-goyal/otoni/actions/workflows/checks.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-545d55?style=flat-square)](LICENSE)
 
-All automatic. See [docs/PLAN.md](docs/PLAN.md) for architecture, security model, roadmap and edge cases.
+<br>
+
+<img src="docs/brand/hero.png" alt="Otoni on an iPhone, showing a live view of a Mac where Skydive is booking a train ticket." width="720">
+
+</div>
+
+## What it does
+
+- **Say it.** Tap and talk on your iPhone, from the couch, the car or across town.
+- **Your Mac moves.** Skydive by OpenAI opens apps, clicks and types for you.
+- **Watch it work.** A live view of your Mac on your phone, so you always know what it’s doing.
+- **Stop anytime.** One tap on your phone halts everything instantly.
+- **Works from anywhere.** Same Wi‑Fi, Tailscale or an encrypted relay. Everything between your iPhone and your Mac is end‑to‑end encrypted.
+
+**Links:** [Web setup](web/README.md) · [Relay](server/README.md) · [Architecture](docs/PLAN.md)
+
+## Try it
+
+Sign in with Apple or Google on both devices. Pair through iCloud or scan the QR code on your Mac. You’ll need macOS 26 and iOS or iPadOS 26 or later. The hosted beta requires an invitation.
 
 ## Build
 
+Open the project in Xcode 26 or later. Choose `OtoniMac` for your Mac or `OtoniIOS` for iPhone and iPad.
+
 ```sh
-brew install xcodegen
-xcodegen                      # generates Otoni.xcodeproj from project.yml
-open Otoni.xcodeproj         # schemes: OtoniMac, OtoniIOS
+open Otoni.xcodeproj
+swift test --package-path Packages/TetherKit
 ```
 
-Signing is in `Config/Signing.xcconfig` (bundle ids `com.glacierlabs.tether.mac` / `.ios`).
-iCloud needs your Apple ID in Xcode > Settings > Accounts; to build without it, set `TETHER_ICLOUD_SUFFIX` to empty
-and `TETHER_ICLOUD_ENABLED = NO` (QR pairing still works). iOS 26+, macOS 15+.
-Shared code is in `Packages/TetherKit`; run `swift test` there.
+To preview the app without an account or a paired Mac, run `OtoniIOS` in Simulator with the launch arguments `-OtoniPreview working`.
 
-## Use
+For device builds, copy [the signing example](Config/Signing.local.xcconfig.example) to `Config/Signing.local.xcconfig` and enter your own team and bundle prefix.
 
-1. Run **OtoniMac**. Its window walks you through three steps: screen access, click/type access, connect iPhone.
-2. Run **OtoniIOS** on an iPhone signed in to the same iCloud account. It connects automatically.
-   No iCloud? Click **Show QR Code** on the Mac and scan it with the iPhone Camera (or **Copy Link**).
-3. For access away from home, leave **Anywhere (free Cloudflare tunnel)** on. If `cloudflared` is missing, click
-   **Install cloudflared** (or `brew install cloudflared`). Tailscale on both devices also works.
+## Contributing
 
-Closing the Mac window keeps Otoni running in the menu bar.
-
-### On the phone
-- **Mic** (big button): tap to talk, tap again to send the dictated text to the Mac.
-- **Keyboard:** type text or special keys. **Stop:** Esc ×2, which stops Skydive. **✦** starts Skydive via the
-  shortcut set on the Mac.
-- The middle of the screen is a feed of what you've sent.
-- Tap the screen preview to go full screen. Pointer input only works in full screen, so stray touches can't
-  interrupt Skydive. Tap = click, two-finger tap = right click, long-press then drag = drag,
-  two-finger drag = scroll, pinch = zoom.
-
-### Debugging (Debug builds, Mac env vars)
-- `TETHER_DEBUG_INVITE_PATH=/tmp/invite.txt`: write a pairing link (with `127.0.0.1` first) to that file, so the
-  Simulator can pair without the QR code.
-- `TETHER_DEBUG_TUNNEL_ONLY=1`: the invite contains only the tunnel URL, to test the remote path.
-- `TETHER_FORCE_GLANCE=1`: the host ignores WebRTC start requests, so the phone falls back to glance mode.
+Small pull requests are welcome. Include a test or a screenshot with sample data. [Report security issues privately](mailto:help@glacierlabs.xyz) and keep pairing links, credentials and invite codes out of Git.
