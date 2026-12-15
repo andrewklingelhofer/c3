@@ -236,7 +236,6 @@ function StepView({
         <>
           <div className="pr-8">
             <DialogTitle>One last step</DialogTitle>
-            <DialogDescription className="mt-1.5">A few quick details so we can send the right invites first.</DialogDescription>
           </div>
           <div className="mt-6">
             <Questionnaire email={step.email} defaults={step.defaults} onSaved={onRefresh} />
@@ -251,14 +250,9 @@ function StepView({
 
 function Joined({ view }: { view: Extract<WaitlistView, { kind: "joined" }> }) {
   const [copied, setCopied] = useState(false);
-  // Only rendered after a client fetch, so reading navigator here can't cause a hydration mismatch.
-  const [canShare] = useState(() => typeof navigator !== "undefined" && "share" in navigator);
 
   const shareText = "I’m on the list for Otoni: talk to your Mac from your iPhone and it does the rest. Join me:";
   const xIntent = `https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(view.referralUrl)}`;
-  const mailto = `mailto:?subject=${encodeURIComponent("Join me on Otoni")}&body=${encodeURIComponent(
-    `I just joined the waitlist for Otoni: you talk to your Mac from your iPhone and it does the rest.\n\nJoin with my link and we’ll both get in sooner:\n${view.referralUrl}`,
-  )}`;
 
   async function copy() {
     try {
@@ -270,8 +264,13 @@ function Joined({ view }: { view: Extract<WaitlistView, { kind: "joined" }> }) {
     }
   }
 
+  /** Native share sheet where available (phones, Safari); otherwise copy the link. */
   async function share() {
-    await navigator.share({ title: "Otoni", text: shareText, url: view.referralUrl }).catch(() => {});
+    if (typeof navigator.share === "function") {
+      await navigator.share({ title: "Otoni", text: shareText, url: view.referralUrl }).catch(() => {});
+    } else {
+      await copy();
+    }
   }
 
   const invited = view.status !== "waiting";
@@ -283,13 +282,13 @@ function Joined({ view }: { view: Extract<WaitlistView, { kind: "joined" }> }) {
         sub={
           invited
             ? `Check ${view.email} for your TestFlight invite.`
-            : `${view.firstName ? `Thanks, ${view.firstName}. ` : ""}We’ll email ${view.email} when your invite is ready.`
+            : "We’ll email you when your invite is ready."
         }
       />
 
       <div className="mt-7 rounded-xl border border-line bg-paper/60 p-4">
         <div className="text-[14px] font-medium">Invite friends</div>
-        <p className="mt-0.5 text-[13px] leading-relaxed text-ink-2">Friends who join with your link get in sooner, and so do you.</p>
+        <p className="mt-0.5 text-[13px] leading-relaxed text-ink-2">Share your link. When friends join, you both get in sooner.</p>
         <div className="mt-3 flex gap-2">
           <div className="flex h-10 min-w-0 flex-1 items-center truncate rounded-lg bg-surface px-3 text-[13px] text-ink-2 shadow-[inset_0_0_0_1px_var(--line)]">
             {view.referralUrl.replace(/^https?:\/\//, "")}
@@ -298,20 +297,15 @@ function Joined({ view }: { view: Extract<WaitlistView, { kind: "joined" }> }) {
             {copied ? "Copied" : "Copy"}
           </Button>
         </div>
-        <div className={`mt-2 grid gap-2 ${canShare ? "grid-cols-3" : "grid-cols-2"}`}>
+        <div className="mt-2 grid grid-cols-2 gap-2">
           <Button asChild variant="outline" className="rounded-lg">
             <a href={xIntent} target="_blank" rel="noopener noreferrer">
-              Post on X
+              Share on X
             </a>
           </Button>
-          <Button asChild variant="outline" className="rounded-lg">
-            <a href={mailto}>Email</a>
+          <Button variant="outline" className="rounded-lg" onClick={share}>
+            Share
           </Button>
-          {canShare && (
-            <Button variant="outline" className="rounded-lg" onClick={share}>
-              More…
-            </Button>
-          )}
         </div>
         {view.friendJoined && (
           <p className="mt-3 flex items-center gap-1.5 text-[12.5px] text-leaf">
