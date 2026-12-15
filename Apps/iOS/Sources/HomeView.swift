@@ -88,6 +88,7 @@ struct SessionHome: View {
     /// Full screen was entered by rotating to landscape, so rotating back exits it.
     @State private var byRotation = false
     @State private var pasteLink = false
+    @State private var scanning = false
     @State private var link = ""
 
     private var isPreview: Bool { connection.host.id == "preview" }
@@ -95,7 +96,7 @@ struct SessionHome: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            StatusPill(connection: connection, pasteLink: $pasteLink, preview: isPreview)
+            StatusPill(connection: connection, pasteLink: $pasteLink, scanning: $scanning, preview: isPreview)
                 .padding(.horizontal, 20)
                 .padding(.top, 6)
             ZStack {
@@ -115,6 +116,7 @@ struct SessionHome: View {
                 .environmentObject(model)
         }
         .pairingLinkAlert(isPresented: $pasteLink, link: $link)
+        .pairingScanner(isPresented: $scanning, model: model)
         .onAppear {
             sync()
             if verticalSizeClass == .compact { enterByRotation() }
@@ -286,6 +288,7 @@ struct StatusPill: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject var connection: HostConnection
     @Binding var pasteLink: Bool
+    @Binding var scanning: Bool
     var preview = false
 
     private var state: String { preview ? "Live" : connection.shortState }
@@ -305,6 +308,7 @@ struct StatusPill: View {
                         Label(h.name, systemImage: h.id == connection.host.id ? "checkmark" : "desktopcomputer")
                     }
                 }
+                Button { scanning = true } label: { Label("Scan QR Code", systemImage: "qrcode.viewfinder") }
                 Button { pasteLink = true } label: { Label("Pair with Link", systemImage: "link") }
             }
             Section {

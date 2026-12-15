@@ -131,7 +131,7 @@ private struct HomePane: View {
                         .scaleEffect(0.62)
                         .frame(width: 150, height: 150)
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Scan with your iPhone's Camera").font(.system(size: 14, weight: .semibold))
+                        Text("Scan with Otoni on your iPhone").font(.system(size: 14, weight: .semibold))
                         if CloudDirectory.isEnabled {
                             Text("iPhones on your iCloud account connect automatically.").font(.system(size: 12)).foregroundStyle(Theme.secondaryText)
                         }

@@ -131,7 +131,7 @@ struct OnboardingView: View {
                 GlassChip(icon: "checkmark", text: "iCloud")
                     .help("iPhones on your Apple ID connect automatically.")
             } else {
-                Text("Use the Camera app.").font(Fonts.subtitle).foregroundStyle(Theme.secondaryText)
+                Text("Use Otoni on your iPhone, or the Camera app.").font(Fonts.subtitle).foregroundStyle(Theme.secondaryText)
             }
         }
     }

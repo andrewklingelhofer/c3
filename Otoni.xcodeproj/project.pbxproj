@@ -62,6 +62,7 @@
 		E66F5F41CF2B282C698C46DA /* SystemSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3D910CE9320A52256CC883B /* SystemSupport.swift */; };
 		E6E9C99A101FEBD8EDABA91B /* InviteCodeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87CEAA2A5DDC91C8B8CBD188 /* InviteCodeView.swift */; };
 		EBE9149F2B51008C9B90E179 /* ControlBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1843FC512F3B37771B1C792 /* ControlBar.swift */; };
+		EC9DF9AF60668FD4C3043BC6 /* QRScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14D102F9440AFD069F964E8E /* QRScanner.swift */; };
 		EEC8B7629A05F2407110B15C /* OtoniAccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBC3BC8FAD4B31FA7ABDD272 /* OtoniAccountView.swift */; };
 		F82FCA9FE18DBDBCE042E2CB /* SkydiveBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA24442EA0792F462FD36F93 /* SkydiveBridge.swift */; };
 		F8EBE0C328F3E15098A73DFC /* OtoniRTC in Frameworks */ = {isa = PBXBuildFile; productRef = FDF9DCC98BB19EF8496E1D12 /* OtoniRTC */; };
@@ -73,6 +74,7 @@
 		0F4F886F6C270D166C047EB8 /* AccountGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountGate.swift; sourceTree = "<group>"; };
 		0FDBDD65A924A524321EF155 /* Perf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Perf.swift; sourceTree = "<group>"; };
 		0FE7543C5147CD208DF4A1CE /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		14D102F9440AFD069F964E8E /* QRScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScanner.swift; sourceTree = "<group>"; };
 		1A68F7F24ADB6174BE64D5E8 /* TunnelManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelManager.swift; sourceTree = "<group>"; };
 		26ABB456FA04B6481022D193 /* FullscreenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullscreenView.swift; sourceTree = "<group>"; };
 		3A406706EE2C3671D597ED44 /* Art.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Art.swift; sourceTree = "<group>"; };
@@ -255,6 +257,7 @@
 				AF3010A72B3BA8BA6504DCFF /* Onboarding.swift */,
 				4C5BFE62602055FDBB66CCD0 /* OtoniApp.swift */,
 				F363EAB9B9DE55BC0818EC76 /* PreviewState.swift */,
+				14D102F9440AFD069F964E8E /* QRScanner.swift */,
 				F1831E60CE786F280D26743D /* RemoteScreenView.swift */,
 				8FFBB4413214E620EA6707E0 /* Theme.swift */,
 				9E4F975B80789644877C305B /* VideoSink.swift */,
@@ -431,6 +434,7 @@
 				D0722CD288CDC5C5E4C74C88 /* OtoniAccountView.swift in Sources */,
 				8D6025C0F484E42DEC3EF184 /* OtoniApp.swift in Sources */,
 				B3EBE7DA385FEB68C9E7933B /* PreviewState.swift in Sources */,
+				EC9DF9AF60668FD4C3043BC6 /* QRScanner.swift in Sources */,
 				51B16FE1E13F208DC20EA154 /* RemoteScreenView.swift in Sources */,
 				9DF07944B28EC6679E1D8742 /* Theme.swift in Sources */,
 				6C1ED3B1D268C740AD652408 /* VideoSink.swift in Sources */,

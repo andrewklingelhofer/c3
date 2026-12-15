@@ -146,6 +146,7 @@ private struct MicStep: View {
 struct ConnectStep: View {
     @EnvironmentObject var model: AppModel
     @State private var pasteLink = false
+    @State private var scanning = false
     @State private var link = ""
     var showsBrand = false
     var onConnected: () -> Void = {}
@@ -165,13 +166,22 @@ struct ConnectStep: View {
     var body: some View {
         let name = connectedName
         StepLayout(title: name ?? "Open Otoni on your Mac",
-                   line: name == nil ? "Scan its QR code with your Camera." : "Connected",
+                   line: name == nil ? "Then scan the QR code it shows." : "Connected",
                    art: art(connected: name != nil)) {
             if name == nil {
                 VStack(spacing: 18) {
-                    ProgressView()
-                        .tint(Palette.sage)
-                        .accessibilityLabel("Looking for your Mac")
+                    Button {
+                        Haptics.tap(.light)
+                        scanning = true
+                    } label: {
+                        Label("Scan QR Code", systemImage: "qrcode.viewfinder")
+                            .font(.rounded(.headline))
+                            .foregroundStyle(Palette.sageDeep)
+                            .padding(.horizontal, 22)
+                            .frame(height: 46)
+                            .creamGlass(in: Capsule(), interactive: true)
+                    }
+                    .buttonStyle(.plain)
                     Button("Pair with link") { pasteLink = true }
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(Palette.sageDeep)
@@ -179,6 +189,7 @@ struct ConnectStep: View {
             }
         }
         .pairingLinkAlert(isPresented: $pasteLink, link: $link)
+        .pairingScanner(isPresented: $scanning, model: model)
         .animation(.calm, value: name)
         .onReceive(Timer.publish(every: 3, on: .main, in: .common).autoconnect()) { _ in
             if PreviewState.onboardingStep == nil { model.autoConnect() }
