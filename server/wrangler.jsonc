@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tether-relay",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [{ "name": "HOST_ROOM", "class_name": "HostRoom" }]
+  },
+  // SQLite-backed Durable Objects are available on the Workers Free plan.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HostRoom"] }],
+  // Per-IP limit on /v1/* requests (connects, status, TURN). Approximate and per Cloudflare location.
+  "ratelimits": [
+    { "name": "CONNECT_LIMITER", "namespace_id": "7420", "simple": { "limit": 60, "period": 60 } }
+  ],
+  "observability": { "enabled": true }
+  // Secrets (not in this file): TURN_KEY_ID, TURN_KEY_API_TOKEN. See README.md.
+}
