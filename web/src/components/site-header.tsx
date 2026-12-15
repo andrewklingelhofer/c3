@@ -1,6 +1,5 @@
-import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
-import { Logo } from "./brand-icons";
+import { GitHubLogo, Logo } from "./brand-icons";
 import { JoinButton } from "./waitlist-dialog";
 
 /** The one header used on every page. */
@@ -15,11 +14,12 @@ export function SiteHeader() {
         <div className="flex items-center gap-3 sm:gap-5">
           <a
             href="https://github.com/ayush-goyal/otoni"
-            className="inline-flex min-h-11 items-center gap-0.5 rounded-sm text-[13px] font-medium text-ink-2 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2"
-            rel="noreferrer"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-sm text-[13px] font-medium text-ink-2 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2"
           >
+            <GitHubLogo className="size-4" />
             GitHub
-            <ArrowUpRight aria-hidden="true" className="hidden size-3.5 sm:block" />
           </a>
           <JoinButton variant="outline" className="h-11 px-3.5 text-[13px] sm:h-9">
             Join waitlist
