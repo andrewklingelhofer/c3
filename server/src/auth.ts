@@ -15,6 +15,10 @@ export function isHostId(s: string): boolean {
   return HOST_ID_RE.test(s);
 }
 
+export function isDeviceId(s: unknown): s is string {
+  return typeof s === "string" && DEVICE_ID_RE.test(s);
+}
+
 // ---------------------------------------------------------------------------------------------
 // Encodings
 
@@ -72,10 +76,21 @@ async function ed25519Verify(pk: Uint8Array, sig: Uint8Array, data: Uint8Array):
 export type HostAuth = { ok: true; pk: Uint8Array; ts: number } | { ok: false; error: string };
 
 /**
- * Verifies `?pk=<b64url>&ts=<unix ms>&sig=<b64url>` for `hostId`:
- * hash(pk) must equal hostId, ts must be within ±60 s, and sig must sign "otoni-relay-host|<hostId>|<ts>".
+ * What a host signature is for. Each purpose signs a different string, so a signature made for one
+ * endpoint can't be replayed against another (e.g. a TURN request's signature against /v1/host).
  */
-export async function verifyHostSignature(hostId: string, params: URLSearchParams, now = Date.now()): Promise<HostAuth> {
+export type HostSigPurpose = "host" | "turn";
+
+/**
+ * Verifies `?pk=<b64url>&ts=<unix ms>&sig=<b64url>` for `hostId`:
+ * hash(pk) must equal hostId, ts must be within ±60 s, and sig must sign "otoni-relay-<purpose>|<hostId>|<ts>".
+ */
+export async function verifyHostSignature(
+  hostId: string,
+  params: URLSearchParams,
+  purpose: HostSigPurpose = "host",
+  now = Date.now(),
+): Promise<HostAuth> {
   const pk = b64urlDecode(params.get("pk") ?? "");
   const sig = b64urlDecode(params.get("sig") ?? "");
   const tsStr = params.get("ts") ?? "";
@@ -84,7 +99,7 @@ export async function verifyHostSignature(hostId: string, params: URLSearchParam
   if (Math.abs(ts - now) > HOST_TS_SKEW_MS) return { ok: false, error: "timestamp outside ±60 s" };
   if ((await hostIdFromPublicKey(pk)) !== hostId) return { ok: false, error: "public key does not match hostId" };
   // The signed string uses the ts exactly as sent, so the Mac's formatting is what counts.
-  const signed = utf8.encode(`otoni-relay-host|${hostId}|${tsStr}`);
+  const signed = utf8.encode(`otoni-relay-${purpose}|${hostId}|${tsStr}`);
   if (!(await ed25519Verify(pk, sig, signed))) return { ok: false, error: "bad signature" };
   return { ok: true, pk, ts };
 }

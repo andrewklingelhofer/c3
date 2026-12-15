@@ -25,12 +25,14 @@ It runs on the Workers Free plan. Keep the rate limit enabled and keep invocatio
 
 None are required. `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` (a [Cloudflare Realtime TURN](https://developers.cloudflare.com/realtime/turn/) key) enable `POST /v1/turn`. The current apps don't call it; they fall back to streaming over the relay socket instead. Set them with `pnpm wrangler secret put TURN_KEY_ID`, or in `.dev.vars` (gitignored) for `pnpm dev`.
 
+The optional variable `ROOM_TTL_MS` changes how long a Mac's relay storage is kept after it was last connected (default 30 days). The tests set it to 3 seconds.
+
 ## What it costs
 
 The relay is built to stay at or near zero:
 
 - Junk requests are rejected in the Worker before they can wake a Durable Object.
 - Idle Macs hibernate. The Mac's 30-second keepalive is answered by an auto-response, so it doesn't wake the object.
-- Durable Object storage holds only the host key, a replay timestamp and revoked device IDs.
-- When there's no direct path, the screen streams through the relay at about 2.5 Mbps. Workers don't bill for bandwidth, but the object stays awake while frames flow. Phones that go quiet for 10 minutes are disconnected.
+- Durable Object storage holds only the host key, replay timestamps, when the Mac was last seen and revoked device IDs (at most 64). It's all deleted once the Mac has been gone for 30 days.
+- When there's no direct path, the screen streams through the relay at about 2.5 Mbps. Workers don't bill for bandwidth, but the object stays awake while frames flow. Phones that go quiet for 10 minutes are disconnected, and throughput is capped per phone and per Mac (see PROTOCOL.md) so nobody can use the relay as a free bulk tunnel.
 - TURN, if enabled, is billed by Cloudflare per GB beyond the free allowance.

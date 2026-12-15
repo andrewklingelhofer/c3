@@ -3,7 +3,7 @@
 //   GET  /v1/host/:hostId?pk=&ts=&sig=      Mac WebSocket (host signature)
 //   GET  /v1/connect/:hostId                phone WebSocket (host-signed device ticket)
 //   GET  /v1/status/:hostId                 {online}, ticket auth (Authorization: Ticket <t>)
-//   POST /v1/turn                           {iceServers}, ticket auth or host signature (?pk=&ts=&sig=)
+//   POST /v1/turn                           {iceServers}, ticket auth or TURN host signature (?pk=&ts=&sig=)
 //
 // Cheap checks (format, timestamps, ticket expiry/hostId) happen here so junk never wakes a Durable
 // Object. Checks that need the stored host key (ticket signatures, deny list) happen in the DO.
@@ -19,6 +19,11 @@ export interface Env {
   /** Cloudflare Realtime TURN key (set with `wrangler secret put`). */
   TURN_KEY_ID?: string;
   TURN_KEY_API_TOKEN?: string;
+  /**
+   * Optional override (milliseconds) for how long a room's storage is kept after its Mac was last
+   * seen. Default 30 days; the tests set a few seconds. See DEFAULT_ROOM_TTL_MS in room.ts.
+   */
+  ROOM_TTL_MS?: string;
 }
 
 const TURN_TTL_S = 3600;
@@ -48,7 +53,7 @@ export default {
     switch (route) {
       case "host": {
         if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return json({ error: "expected WebSocket" }, 426);
-        const auth = await verifyHostSignature(hostId, url.searchParams);
+        const auth = await verifyHostSignature(hostId, url.searchParams, "host");
         if (!auth.ok) return json({ error: auth.error }, 401);
         return room.fetch(internal("/host", request, hostId, { "X-Otoni-Pk": url.searchParams.get("pk")!, "X-Otoni-Ts": String(auth.ts) }));
       }
@@ -98,8 +103,17 @@ async function turn(request: Request, url: URL, env: Env): Promise<Response> {
   } else {
     const pk = b64urlDecode(url.searchParams.get("pk") ?? "");
     if (!pk || pk.length !== 32) return json({ error: "missing ticket or host signature" }, 401);
-    const auth = await verifyHostSignature(await hostIdFromPublicKey(pk), url.searchParams);
+    // Signs "otoni-relay-turn|…", never the /v1/host string, so neither signature works for the other.
+    const hostId = await hostIdFromPublicKey(pk);
+    const auth = await verifyHostSignature(hostId, url.searchParams, "turn");
     if (!auth.ok) return json({ error: auth.error }, 401);
+    // The room checks that this key is the Mac that's connected right now, and that ts is newer than
+    // its last host connection and last TURN request (replay guard).
+    const room = env.HOST_ROOM.get(env.HOST_ROOM.idFromName(hostId));
+    const verdict = await room.fetch(
+      internal("/turn", request, hostId, { "X-Otoni-Pk": url.searchParams.get("pk")!, "X-Otoni-Ts": String(auth.ts) }),
+    );
+    if (!verdict.ok) return verdict;
   }
 
   if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) {

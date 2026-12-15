@@ -16,6 +16,7 @@ const PORT = 8700 + Math.floor(Math.random() * 200);
 const HTTP = `http://127.0.0.1:${PORT}`;
 const WS = `ws://127.0.0.1:${PORT}`;
 const MiB = 1024 * 1024;
+const ROOM_TTL_MS = 3000;
 
 // ---------------------------------------------------------------------------------------------
 // Crypto helpers: what the Swift side has to do, in Node.
@@ -38,11 +39,13 @@ function makeHostKey() {
   return { pk, privateKey, hostId };
 }
 
-/** /v1/host query: pk, ts, sig over "otoni-relay-host|<hostId>|<ts>". */
-function hostQuery(key, { hostId = key.hostId, ts = Date.now(), signer = key } = {}) {
-  const sig = sign(null, Buffer.from(`otoni-relay-host|${hostId}|${ts}`), signer.privateKey);
+/** /v1/host query: pk, ts, sig over "otoni-relay-host|<hostId>|<ts>" ("otoni-relay-turn|…" for TURN). */
+function hostQuery(key, { hostId = key.hostId, ts = Date.now(), signer = key, purpose = "host" } = {}) {
+  const sig = sign(null, Buffer.from(`otoni-relay-${purpose}|${hostId}|${ts}`), signer.privateKey);
   return `pk=${b64url(key.pk)}&ts=${ts}&sig=${b64url(sig)}`;
 }
+const turnQuery = (key, opts) => hostQuery(key, { ...opts, purpose: "turn" });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** ticket = b64url(JSON{hostId,deviceId,exp}) + "." + b64url(sig over the b64url string). */
 function mintTicket(key, { hostId = key.hostId, deviceId = "phone-1", exp = Date.now() + 30 * 86400_000 } = {}) {
@@ -127,7 +130,11 @@ before(async () => {
   persistDir = mkdtempSync(join(tmpdir(), "otoni-relay-test-"));
   wrangler = spawn(
     join(SERVER_DIR, "node_modules/.bin/wrangler"),
-    ["dev", "--local", "--ip", "127.0.0.1", "--port", String(PORT), "--persist-to", persistDir, "--show-interactive-dev-session=false"],
+    [
+      "dev", "--local", "--ip", "127.0.0.1", "--port", String(PORT), "--persist-to", persistDir, "--show-interactive-dev-session=false",
+      // Rooms are deleted 3 s (not 30 days) after their Mac was last seen, so cleanup can be tested.
+      "--var", `ROOM_TTL_MS:${ROOM_TTL_MS}`,
+    ],
     { cwd: SERVER_DIR, detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, WRANGLER_SEND_METRICS: "false" } },
   );
   let log = "";
@@ -309,6 +316,130 @@ test("host: disconnect closes phones; status and connect then report offline", a
   await expectRejected(phoneRequest(A.hostId, mintTicket(A)), 503, "host offline");
 });
 
+test("limits: realistic relayed screen + voice traffic is not throttled", async () => {
+  const K = makeHostKey();
+  const h = await openOk(hostUrl(K));
+  const p = await connectPhone(h, K, "streamer");
+  const video = "v".repeat(24 * 1024); // ~0.7 MiB/s at 30 fps: above the real ~0.55 MiB/s
+  const voice = "a".repeat(3 * 1024); // 40 ms of 16 kHz PCM, base64'd twice
+  let gotOnPhone = 0;
+  let gotOnHost = 0;
+  const countPhone = () => gotOnPhone++;
+  p.phone.on("message", countPhone);
+  const countHost = (d) => { if (d.toString().includes('"cid"') && d.toString().includes(p.cid)) gotOnHost++; };
+  h.on("message", countHost);
+  // A keyframe-ish burst first, then 3 s of steady 30 fps video one way and 25 Hz voice + acks the other.
+  for (let i = 0; i < 4; i++) h.send(JSON.stringify({ t: "msg", cid: p.cid, d: "k".repeat(MiB - 64) }));
+  let sent = 0;
+  for (let tick = 0; tick < 30; tick++) {
+    for (let i = 0; i < 3; i++) h.send(JSON.stringify({ t: "msg", cid: p.cid, d: video }));
+    for (let i = 0; i < 3; i++) p.phone.send('{"ack":1}');
+    for (let i = 0; i < 3; i++) p.phone.send(voice);
+    sent += 3;
+    await sleep(100);
+  }
+  await sleep(500);
+  assert.equal(gotOnPhone, 4 + sent);
+  assert.equal(gotOnHost, 2 * sent);
+  assert.equal(p.phone.readyState, WebSocket.OPEN);
+  assert.equal(h.readyState, WebSocket.OPEN);
+  h.close();
+  await p.phone.closed;
+});
+
+test("limits: a phone over its message rate is closed with 4029", async () => {
+  const K = makeHostKey();
+  const h = await openOk(hostUrl(K));
+  const p = await connectPhone(h, K, "chatty");
+  for (let i = 0; i < 8000 && p.phone.readyState === WebSocket.OPEN; i++) p.phone.send("x");
+  const closed = await p.phone.closed;
+  assert.equal(closed.code, 4029);
+  assert.match(closed.reason, /rate limit/);
+  await h.nextJson("close", (m) => m.cid === p.cid);
+  // The Mac and other phones are unaffected.
+  const q = await connectPhone(h, K, "calm");
+  q.phone.send("hi");
+  assert.equal((await h.nextJson("msg", (m) => m.cid === q.cid)).d, "hi");
+  h.close();
+  await q.phone.closed;
+});
+
+test("limits: a phone over its byte rate is closed with 4029", async () => {
+  const K = makeHostKey();
+  const h = await openOk(hostUrl(K));
+  const p = await connectPhone(h, K, "bulk");
+  const frame = "x".repeat(MiB);
+  for (let i = 0; i < 80 && p.phone.readyState === WebSocket.OPEN; i++) p.phone.send(frame);
+  const closed = await p.phone.closed;
+  assert.equal(closed.code, 4029);
+  assert.match(closed.reason, /rate limit/);
+  await h.nextJson("close", (m) => m.cid === p.cid, 15_000);
+  h.close();
+});
+
+test("limits: a Mac flooding the relay is closed with 4029, and its phones with it", async () => {
+  const K = makeHostKey();
+  const h = await openOk(hostUrl(K));
+  const p = await connectPhone(h, K, "bystander");
+  const junk = JSON.stringify({ t: "msg", cid: "nope", d: "" });
+  for (let i = 0; i < 30_000 && h.readyState === WebSocket.OPEN; i++) h.send(junk);
+  const closed = await h.closed;
+  assert.equal(closed.code, 4029);
+  assert.match(closed.reason, /rate limit/);
+  assert.equal((await p.phone.closed).code, 4001);
+});
+
+test("revoke: the deny list is capped; the oldest entry is evicted first", async () => {
+  const K = makeHostKey();
+  const h = await openOk(hostUrl(K));
+  for (let i = 0; i <= 64; i++) h.send(JSON.stringify({ t: "revoke", deviceId: `rev-${i}` }));
+  h.send(JSON.stringify({ t: "revoke", deviceId: "not a device id!" })); // ignored
+  h.send('{"t":"ping"}');
+  await h.nextJson("pong");
+  await sleep(200);
+  const status = async (deviceId) =>
+    (await fetch(`${HTTP}/v1/status/${K.hostId}`, { headers: { Authorization: `Ticket ${mintTicket(K, { deviceId })}` } })).status;
+  assert.equal(await status("rev-0"), 200); // evicted by the 65th revocation
+  assert.equal(await status("rev-1"), 403);
+  assert.equal(await status("rev-64"), 403);
+  h.close();
+  await h.closed;
+});
+
+test("cleanup: storage of a room whose Mac is gone is deleted after the TTL, never while connected", async () => {
+  const C = makeHostKey(); // plain room
+  const D = makeHostKey(); // room with a revocation that must outlive the TTL
+  const status = async (key, deviceId = "phone-1") => {
+    const r = await fetch(`${HTTP}/v1/status/${key.hostId}`, { headers: { Authorization: `Ticket ${mintTicket(key, { deviceId })}` } });
+    return { status: r.status, body: await r.json() };
+  };
+  const c = await openOk(hostUrl(C));
+  const d = await openOk(hostUrl(D));
+  d.send(JSON.stringify({ t: "revoke", deviceId: "lost-phone" }));
+
+  // Connected for longer than the TTL, with a cleanup alarm firing meanwhile (a ticket check
+  // schedules one TTL out): nothing is deleted.
+  assert.deepEqual(await status(C), { status: 200, body: { online: true } });
+  await sleep(ROOM_TTL_MS + 2000);
+  assert.deepEqual(await status(C), { status: 200, body: { online: true } });
+
+  c.close();
+  d.close();
+  await sleep(ROOM_TTL_MS + 3000);
+
+  // C's key is gone, so its tickets fail like those of a Mac that never connected.
+  assert.deepEqual(await status(C), { status: 401, body: { error: "bad ticket signature" } });
+  // D still has a live revocation (31 days), so it's kept: key and deny list intact.
+  assert.deepEqual(await status(D), { status: 200, body: { online: false } });
+  assert.equal((await status(D, "lost-phone")).status, 403);
+
+  // C's Mac comes back and simply registers again.
+  const c2 = await openOk(hostUrl(C));
+  assert.deepEqual(await status(C), { status: 200, body: { online: true } });
+  c2.close();
+  await c2.closed;
+});
+
 test("turn: auth required; clear error when TURN secrets are missing", async () => {
   assert.equal((await fetch(`${HTTP}/v1/turn`, { method: "POST" })).status, 401);
   assert.equal((await fetch(`${HTTP}/v1/turn`)).status, 405);
@@ -318,14 +449,52 @@ test("turn: auth required; clear error when TURN secrets are missing", async () 
   });
   assert.equal(forged.status, 401);
 
+  const T = makeHostKey();
+  const tHost = await openOk(hostUrl(T));
   for (const r of [
-    await fetch(`${HTTP}/v1/turn`, { method: "POST", headers: { Authorization: `Ticket ${mintTicket(A)}` } }),
-    await fetch(`${HTTP}/v1/turn?${hostQuery(A)}`, { method: "POST" }),
+    await fetch(`${HTTP}/v1/turn`, { method: "POST", headers: { Authorization: `Ticket ${mintTicket(T)}` } }),
+    await fetch(`${HTTP}/v1/turn?${turnQuery(T, { ts: Date.now() + 1 })}`, { method: "POST" }),
   ]) {
     assert.equal(r.status, 503);
     assert.equal(r.headers.get("cache-control"), "private, no-store");
     assert.match((await r.json()).error, /TURN not configured/);
   }
+  tHost.close();
+});
+
+test("turn: host signatures are domain-separated from /v1/host and can't be replayed", async () => {
+  const T = makeHostKey();
+  const base = Date.now();
+  const tHost = await openOk(hostUrl(T, { ts: base }));
+  const post = async (q) => {
+    const r = await fetch(`${HTTP}/v1/turn?${q}`, { method: "POST" });
+    return { status: r.status, error: (await r.json()).error };
+  };
+
+  // A /v1/host signature doesn't authorize TURN, and a TURN signature doesn't open a host socket.
+  let r = await post(hostQuery(T, { ts: base + 5 }));
+  assert.equal(r.status, 401);
+  assert.match(r.error, /bad signature/);
+  await expectRejected(`${WS}/v1/host/${T.hostId}?${turnQuery(T, { ts: base + 10 })}`, 401, "bad signature");
+
+  // Valid TURN signature passes auth once; the same URL again is a replay.
+  const q = turnQuery(T, { ts: base + 20 });
+  assert.match((await post(q)).error, /TURN not configured/);
+  r = await post(q);
+  assert.equal(r.status, 401);
+  assert.match(r.error, /stale timestamp/);
+
+  // Not newer than the current host connection: rejected.
+  const tHost2 = await openOk(hostUrl(T, { ts: base + 1000 }));
+  r = await post(turnQuery(T, { ts: base + 500 }));
+  assert.equal(r.status, 401);
+  assert.match(r.error, /stale timestamp/);
+
+  // A key whose Mac isn't connected gets nothing (identities are free to mint).
+  r = await post(turnQuery(makeHostKey()));
+  assert.equal(r.status, 401);
+  assert.match(r.error, /host not connected/);
+  tHost2.close();
 });
 
 test("rate limit: one IP making too many /v1 requests gets 429 (runs last)", async () => {
