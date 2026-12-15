@@ -10,7 +10,7 @@ test("issued codes are unambiguous and can be pasted with spaces or hyphens", ()
   assert.equal(codeDigest(sample), codeDigest(sample.replaceAll("-", "")));
 });
 
-test("public referral links and malformed invites cannot be redeemed", () => {
+test("short or malformed codes cannot be redeemed", () => {
   const sample = createAccessCode();
   for (const input of ["", "abc234", "0".repeat(16), sample + "-extra", sample.replaceAll("-", "*")]) {
     assert.equal(codeDigest(input), null);

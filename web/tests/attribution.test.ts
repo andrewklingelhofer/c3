@@ -3,8 +3,8 @@ import test from "node:test";
 import { firstTouch, readAttribution } from "../src/lib/attribution";
 
 const landing = new URL("https://otoni.app/");
-test("source tags coexist with a referral, without storing URLs or personal details", () => {
-  const url = new URL("?utm_source=X&utm_campaign=Launch&utm_medium=social&r=abc234", landing);
+test("keeps source tags without storing URLs or personal details", () => {
+  const url = new URL("?utm_source=X&utm_campaign=Launch&utm_medium=social", landing);
   const touch = firstTouch(url, "https://old.reddit.com/r/Mac/?id=private");
   assert.deepEqual(touch, { source: "x", medium: "social", campaign: "launch", referrerDomain: "reddit.com" });
   assert.deepEqual(readAttribution(JSON.stringify(touch)), touch);
