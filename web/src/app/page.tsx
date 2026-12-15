@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { Demo } from "@/components/demo";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -13,6 +14,33 @@ const POINTS = [
   { title: "Works from anywhere", body: "Same Wi‑Fi, Tailscale or an encrypted relay. It finds the fastest way to your Mac on its own." },
   { title: "Watch it work", body: "A live view of your Mac on your phone, so you always know what it’s doing." },
   { title: "Set up in a minute", body: "Open Otoni on your Mac and your iPhone finds it through iCloud. No port forwarding, no VPN." },
+];
+
+const FAQ = [
+  {
+    q: "What is Otoni?",
+    a: "An iPhone app and a Mac app that work as a pair. You say what you want on your phone, and Skydive by OpenAI does the clicking and typing on your Mac. There’s no chat window to babysit.",
+  },
+  {
+    q: "What do I need?",
+    a: "An iPhone on iOS 26 or later and a Mac on macOS 26 or later. Otoni is free during the beta.",
+  },
+  {
+    q: "Does it work when I’m away from home?",
+    a: "Yes. Otoni tries every route at once (same Wi‑Fi, Tailscale or an encrypted relay) and uses the fastest one that works.",
+  },
+  {
+    q: "Can you see my screen or hear what I say?",
+    a: "No. Everything between your iPhone and your Mac is end‑to‑end encrypted. When we relay traffic, we only pass along data we can’t read.",
+  },
+  {
+    q: "When do I get in?",
+    a: "We send TestFlight invites in waves. Friends who join with your link help you both get in sooner. To check your status, open the waitlist and sign in with the same Apple or Google account (choose Apple again if you used Hide My Email).",
+  },
+  {
+    q: "How do I get help or delete my data?",
+    a: "Email help@glacierlabs.xyz with your device, OS version and what happened, or to ask us to delete your account. Never send passwords, codes or pairing links.",
+  },
 ];
 
 function Cells({ items }: { items: { title: string; body: string }[] }) {
@@ -76,6 +104,30 @@ export default function Home() {
           </section>
 
           <Cells items={POINTS} />
+
+          {/* FAQ */}
+          <section id="faq" className="grid scroll-mt-14 border-t border-line md:grid-cols-[1fr_2fr]">
+            <div className="px-6 py-8 sm:py-10">
+              <h2 className="text-[15px] font-medium tracking-tight">Questions</h2>
+              <p className="mt-1.5 text-[14px] leading-relaxed text-ink-2">
+                Anything else?{" "}
+                <a href="mailto:help@glacierlabs.xyz" className="text-ink underline decoration-line-2 underline-offset-4 hover:decoration-ink">
+                  help@glacierlabs.xyz
+                </a>
+              </p>
+            </div>
+            <div className="divide-y divide-line border-t border-line md:border-l md:border-t-0">
+              {FAQ.map((f) => (
+                <details key={f.q} className="group">
+                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-6 px-6 py-4 text-[15px] font-medium tracking-tight [&::-webkit-details-marker]:hidden">
+                    {f.q}
+                    <Plus className="size-4 shrink-0 text-ink-3 transition-transform duration-300 group-open:rotate-45" />
+                  </summary>
+                  <p className="-mt-1 px-6 pb-5 text-[14px] leading-relaxed text-ink-2">{f.a}</p>
+                </details>
+              ))}
+            </div>
+          </section>
 
           {/* Closing */}
           <section className="dot-grid border-t border-line px-6 py-20 text-center sm:py-24">

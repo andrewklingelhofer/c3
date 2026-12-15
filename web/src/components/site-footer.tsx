@@ -10,6 +10,7 @@ export function SiteFooter() {
         className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-5 px-4 py-3 text-[13px] text-ink-2 sm:px-6"
       >
         <span className="mr-auto flex min-h-11 items-center">© 2026 Otoni</span>
+        <Link className={link} href="/#faq">FAQ</Link>
         <a className={link} href="mailto:help@glacierlabs.xyz">
           Contact
         </a>

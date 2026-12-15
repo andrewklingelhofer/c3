@@ -22,4 +22,4 @@ export function proxy(request: NextRequest) {
   return res;
 }
 
-export const config = { matcher: ["/", "/support", "/privacy-policy", "/terms-and-conditions"] };
+export const config = { matcher: ["/", "/privacy-policy", "/terms-and-conditions"] };
