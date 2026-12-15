@@ -7,7 +7,6 @@ export function proxy(request: NextRequest) {
   if (request.method !== "GET" || request.headers.get("purpose") === "prefetch" || request.headers.has("next-router-prefetch")) {
     return NextResponse.next();
   }
-  const url = request.nextUrl;
   const res = NextResponse.next();
   const opts = { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: THIRTY_DAYS } as const;
   if (!request.cookies.has(CAMPAIGN_COOKIE) && !request.cookies.has(LEGACY_SOURCE_COOKIE)) {

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-// Keep preview, referral and campaign URLs out of the search index.
+// Keep preview and campaign URLs out of the search index.
 export const publicOrigin = "https://otoni.app";
 const home = `${publicOrigin}/`;
 const title = "Otoni · Control your Mac by voice from your iPhone";

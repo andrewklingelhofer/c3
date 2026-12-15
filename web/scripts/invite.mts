@@ -19,15 +19,12 @@ if (!Number.isInteger(n) || n <= 0) {
 const client = new Client({ connectionString: process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL });
 await client.connect();
 
-// Priority: earliest completed signup first; each completed referral (max 5) counts as 3 days
-// earlier, and joining through a friend's link counts as 1 day earlier. See src/lib/waitlist.ts.
+// Priority: earliest completed signup first.
 const { rows } = await client.query<{ id: string; email: string; name: string }>(
   `select w.id, u.email, u.name
      from waitlist_entry w join "user" u on u.id = w.user_id
     where w.status = 'waiting' and w.completed_at is not null
     order by w.created_at
-             - make_interval(days => least(w.referral_count, 5) * 3)
-             - make_interval(days => case when w.referred_by is not null then 1 else 0 end)
     limit $1`,
   [n],
 );

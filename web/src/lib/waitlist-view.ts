@@ -1,7 +1,7 @@
 import "server-only";
 import type { Attribution } from "./attribution";
 import { auth } from "@/lib/auth";
-import { siteUrl } from "@/lib/site";
+import { publicOrigin } from "@/lib/seo";
 import { ensureEntry, getEntry } from "@/lib/waitlist";
 
 /**
@@ -41,6 +41,6 @@ export async function loadWaitlistView(
     firstName: session.user.name?.split(" ")[0] || null,
     email: session.user.email,
     status: entry.status,
-    shareUrl: siteUrl,
+    shareUrl: publicOrigin,
   };
 }

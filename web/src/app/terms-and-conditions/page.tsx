@@ -8,7 +8,7 @@ These terms cover the Otoni website, waitlist and apps provided by Glacier Labs,
 
 ## Beta access
 
-Signing in lets you join the waitlist or access your account. Invitations go out in waves. A waitlist position or referral does not guarantee access or a release date. Beta features can change, fail or become unavailable.
+Signing in lets you join the waitlist or access your account. Invitations go out in waves. A waitlist position does not guarantee access or a release date. Beta features can change, fail or become unavailable.
 
 ## Use only devices you control
 

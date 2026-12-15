@@ -11,11 +11,6 @@ export function Hero() {
     <section className="grid items-center gap-12 overflow-hidden px-6 pb-14 pt-16 sm:px-10 sm:pt-24 md:grid-cols-[0.9fr_1.1fr] md:gap-10 md:pb-24">
       <style>{BAR_KEYFRAMES}</style>
       <div>
-        <div className="relative">
-          <div className="absolute inset-x-0 -top-11 flex">
-            <InvitedBy />
-          </div>
-        </div>
         <h1 className="enter text-[clamp(2.5rem,1rem+4.4vw,3.75rem)] font-semibold leading-[1.02] tracking-[-0.055em]">
           Run your Mac
           <br className="hidden sm:block" /> from your pocket.
