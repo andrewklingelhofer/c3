@@ -19,27 +19,19 @@ const POINTS = [
 const FAQ = [
   {
     q: "What is Otoni?",
-    a: "An iPhone app and a Mac app that work as a pair. You say what you want on your phone, and Skydive by OpenAI does the clicking and typing on your Mac. There’s no chat window to babysit.",
+    a: "An iPhone app and a Mac app that work as a pair. You say what you want on your phone, and Skydive by OpenAI does the clicking and typing on your Mac.",
   },
   {
-    q: "What do I need?",
-    a: "An iPhone on iOS 26 or later and a Mac on macOS 26 or later. Otoni is free during the beta.",
+    q: "What does it work on?",
+    a: "Mac and iPhone only, on macOS 26 and iOS 26 or later.",
   },
   {
     q: "Does it work when I’m away from home?",
-    a: "Yes. Otoni tries every route at once (same Wi‑Fi, Tailscale or an encrypted relay) and uses the fastest one that works.",
+    a: "Yes. Otoni finds the fastest way to your Mac on its own, whether you’re on the same Wi‑Fi or across the country.",
   },
   {
     q: "Can you see my screen or hear what I say?",
-    a: "No. Everything between your iPhone and your Mac is end‑to‑end encrypted. When we relay traffic, we only pass along data we can’t read.",
-  },
-  {
-    q: "When do I get in?",
-    a: "We send TestFlight invites in waves. Friends who join with your link help you both get in sooner. To check your status, open the waitlist and sign in with the same Apple or Google account (choose Apple again if you used Hide My Email).",
-  },
-  {
-    q: "How do I get help or delete my data?",
-    a: "Email help@glacierlabs.xyz with your device, OS version and what happened, or to ask us to delete your account. Never send passwords, codes or pairing links.",
+    a: "No. Everything between your iPhone and your Mac is end‑to‑end encrypted.",
   },
 ];
 
