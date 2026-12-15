@@ -34,7 +34,6 @@ All variables are listed in [.env.example](.env.example).
 | `APPLE_CLIENT_ID`, `APPLE_CLIENT_SECRET` | Apple sign-in | Services ID and the JWT from `pnpm apple:secret`. |
 | `APPLE_APP_BUNDLE_IDENTIFIER` | Apple sign-in | The iOS bundle ID, so native Apple tokens are accepted. |
 | `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY_PATH` | `pnpm apple:secret` only | Never needed at runtime. |
-| `OTONI_GITHUB_PUBLIC` | optional | `1` shows the GitHub link in production builds. Read at build time. |
 | `CF_ANALYTICS_TOKEN` | optional | Cloudflare Web Analytics token. Loaded only on Vercel production when set. |
 | `ENV_FILE` | scripts only | Points `db:*:prod`, `invite`, `access-code` and `apple:secret` at another env file, e.g. `.env.prod`. |
 
@@ -64,7 +63,7 @@ The apps sign in through `/api/native/start` → provider → `/api/native/finis
 
 ## Shipping
 
-Run `pnpm typecheck && pnpm lint && pnpm test && pnpm build` before shipping. Set `OTONI_GITHUB_PUBLIC=1` at build time to show the repository link in production.
+Run `pnpm typecheck && pnpm lint && pnpm test && pnpm build` before shipping.
 
 ## Search and AI
 
