@@ -39,6 +39,18 @@ try {
     FROM waitlist_entry`);
   console.log(production ? "Otoni production" : "Otoni configured database");
   console.table(result.rows);
+  const byChannel = await db.query(`
+    SELECT coalesce(source, referrer_domain, CASE WHEN referred_by IS NOT NULL THEN 'invitation' ELSE 'direct / unknown' END) AS channel,
+           medium, campaign, referrer_domain,
+           count(*)::int AS signups,
+           count(completed_at)::int AS profiles,
+           count(referred_by)::int AS referred
+    FROM waitlist_entry
+    GROUP BY 1, 2, 3, 4
+    ORDER BY signups DESC, channel, campaign
+    LIMIT 30`);
+  console.log("Top 30 signup sources, all time");
+  console.table(byChannel.rows);
   await db.query("COMMIT");
 } finally {
   await db.end();

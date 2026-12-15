@@ -88,7 +88,7 @@ export const waitlistEntry = pgTable(
       .unique()
       .references(() => user.id, { onDelete: "cascade" }),
     status: waitlistStatus("status").notNull().default("waiting"),
-    /** Short public code used in share links: tether.app/?r=<code> */
+    /** Short public code used in share links: otoni.app/?r=<code> */
     referralCode: text("referral_code").notNull().unique(),
     referredBy: uuid("referred_by").references((): AnyPgColumn => waitlistEntry.id, {
       onDelete: "set null",
@@ -104,6 +104,9 @@ export const waitlistEntry = pgTable(
     /** Set when the signup questionnaire is submitted. */
     completedAt: timestamp("completed_at", { withTimezone: true }),
     source: text("source"),
+    medium: text("medium"),
+    campaign: text("campaign"),
+    referrerDomain: text("referrer_domain"),
     country: text("country"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     invitedAt: timestamp("invited_at", { withTimezone: true }),
