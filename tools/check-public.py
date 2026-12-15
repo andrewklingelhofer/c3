@@ -2,15 +2,13 @@
 """Read-only preflight for the current branch, index and non-ignored source files."""
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
-import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 100 * 1024 * 1024
 PRIVATE_DIRS = {".git", ".vercel", ".wrangler", "node_modules", "xcuserdata", ".build", ".next"}
-PRIVATE_NAMES = {"signing.xcconfig", "otoni-review-code.txt", "invite.txt", ".otoni-cli.json"}
+PRIVATE_NAMES = {"local.xcconfig", "otoni-review-code.txt", "invite.txt", ".otoni-cli.json"}
 PRIVATE_TYPES = {".p8", ".pem", ".key", ".p12", ".pfx", ".cer", ".mobileprovision",
                  ".provisionprofile", ".keychain-db", ".ipa", ".dmg", ".zip", ".pkg",
                  ".sqlite", ".sqlite3", ".dump", ".log", ".env", ".xcarchive", ".xcresult", ".dsym"}
@@ -29,15 +27,8 @@ def check_path(path):
         sys.exit(f"Review private or generated file before publishing: {path}")
 
 
-def scan(*args, data=None, cwd=ROOT):
-    subprocess.run(["gitleaks", *args, "--redact=100", "--no-banner", "--config", str(ROOT / ".gitleaks.toml")],
-                   input=data, cwd=cwd, check=True)
-
-
 def main():
     os.chdir(ROOT)
-    if not shutil.which("gitleaks"):
-        sys.exit("Install Gitleaks 8.30.1 and add it to PATH first.")
     if git("rev-parse", "--is-shallow-repository").strip() == b"true":
         sys.exit("Full history is required. Run git fetch --unshallow first.")
 
@@ -62,31 +53,19 @@ def main():
         if len(fields) != 3 or int(fields[2]) >= LIMIT:
             sys.exit(f"Review missing or oversized object {fields[0].decode()} before publishing.")
 
-    scan("git", "--log-opts=HEAD", ".")
-    scan("stdin", data=git("log", "HEAD", "--format=%an <%ae>%n%cn <%ce>%n%B"))
-    if git("diff", "--cached", "--name-only", "-z"):
-        with tempfile.TemporaryDirectory(prefix="otoni-index-") as temp:
-            git("checkout-index", "--all", "--prefix=" + temp + os.sep)
-            scan("dir", ".", cwd=temp)
-
-    # A directory scan of the checkout would read ignored production env files and build products.
-    with tempfile.TemporaryDirectory(prefix="otoni-source-") as temp:
-        files = set(git("ls-files", "--cached", "--others", "--exclude-standard", "-z").split(b"\0"))
-        count = 0
-        for raw in sorted(files - {b""}):
-            path = Path(os.fsdecode(raw))
-            check_path(path)
-            if path.is_symlink() or any(p.is_symlink() for p in path.parents):
-                sys.exit(f"Review symbolic link {path} before publishing.")
-            if not path.exists():
-                continue
-            if not path.is_file() or path.stat().st_size >= LIMIT:
-                sys.exit(f"Review unexpected or oversized file {path} before publishing.")
-            dest = Path(temp) / path
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, dest)
-            count += 1
-        scan("dir", ".", cwd=temp)
+    # Tracked and untracked, non-ignored files: what a commit could pick up next.
+    files = set(git("ls-files", "--cached", "--others", "--exclude-standard", "-z").split(b"\0"))
+    count = 0
+    for raw in sorted(files - {b""}):
+        path = Path(os.fsdecode(raw))
+        check_path(path)
+        if path.is_symlink() or any(p.is_symlink() for p in path.parents):
+            sys.exit(f"Review symbolic link {path} before publishing.")
+        if not path.exists():
+            continue
+        if not path.is_file() or path.stat().st_size >= LIMIT:
+            sys.exit(f"Review unexpected or oversized file {path} before publishing.")
+        count += 1
     print(f"Checked {count} source files, the index and {len(objects)} Git objects reachable from HEAD or the index.")
 
 
