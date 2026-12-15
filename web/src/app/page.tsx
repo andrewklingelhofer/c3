@@ -1,8 +1,8 @@
 import { Plus } from "lucide-react";
-import { Demo } from "@/components/demo";
+import { Hero } from "@/components/hero";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { InvitedBy, JoinButton } from "@/components/waitlist-dialog";
+import { JoinButton } from "@/components/waitlist-dialog";
 
 const STEPS = [
   { title: "Say it", body: "Tap and talk on your iPhone, from the couch, the car or across town." },
@@ -55,35 +55,7 @@ export default function Home() {
 
       <main className="flex flex-1 flex-col">
         <div className="mx-auto w-full max-w-5xl flex-1 border-x border-line">
-          {/* Hero */}
-          <section className="px-4 pb-14 pt-16 text-center sm:px-6 sm:pb-16 sm:pt-28">
-            <div className="relative">
-              <div className="absolute inset-x-0 -top-11 flex justify-center">
-                <InvitedBy />
-              </div>
-            </div>
-            <h1 className="enter mx-auto max-w-3xl text-[clamp(2.25rem,10.6vw,2.75rem)] font-semibold leading-[1.02] tracking-[-0.055em] sm:text-[clamp(2.5rem,1.2rem+5vw,4.5rem)]">
-              Talk to your Mac.
-              <br />
-              <span className="text-sage-lo">It does the rest.</span>
-            </h1>
-            <p className="enter mx-auto mt-5 max-w-[30rem] text-[17px] leading-relaxed text-ink-2" style={{ animationDelay: "80ms" }}>
-              Say what you need from your iPhone. Your Mac takes it from there, clicking, typing and switching apps on
-              its own until it’s done.
-            </p>
-            <div className="enter mt-8 flex justify-center" style={{ animationDelay: "140ms" }}>
-              <JoinButton size="lg" />
-            </div>
-          </section>
-
-          {/* Demo */}
-          <section className="border-t border-line px-4 py-10 sm:px-10 sm:py-14">
-            <div className="crosshairs enter rounded-xl border border-line bg-surface" style={{ animationDelay: "220ms" }}>
-              <div className="dot-grid isolate overflow-hidden rounded-xl [-webkit-mask-image:-webkit-radial-gradient(white,black)]">
-                <Demo />
-              </div>
-            </div>
-          </section>
+          <Hero />
 
           <Cells items={STEPS} />
 
