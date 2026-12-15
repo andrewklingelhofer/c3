@@ -83,8 +83,8 @@ final class HostConnection: ObservableObject {
             routes.append(("Cloudflare", WebSocketChannel(url: url, queue: .main)))
         }
         if let base = host.relayURL.flatMap(URL.init(string:)), let id = host.relayHostId, let ticket = host.relayTicket,
-           let url = Relay.connectURL(base: base, hostId: id, ticket: ticket) {
-            routes.append(("Relay", WebSocketChannel(url: url, queue: .main)))
+           let url = Relay.connectURL(base: base, hostId: id) {
+            routes.append(("Relay", WebSocketChannel(url: url, queue: .main, relayTicket: ticket)))
         }
 
         #if DEBUG

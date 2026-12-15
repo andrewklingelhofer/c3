@@ -11,7 +11,7 @@ export function SiteFooter() {
       >
         <span className="mr-auto flex min-h-11 items-center">© 2026 Otoni</span>
         <Link className={link} href="/#faq">FAQ</Link>
-        <a className={link} href="mailto:help@glacierlabs.xyz">
+        <a className={link} href="mailto:help@otoni.app">
           Contact
         </a>
         <Link className={link} href="/privacy-policy">

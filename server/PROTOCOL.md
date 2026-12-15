@@ -38,7 +38,7 @@ iPhone ──wss──▶  Worker  /v1/connect/:hostId ──▶ Durable Object 
 - **Mac → relay:** `GET /v1/host/:hostId?pk=<b64url pubkey>&ts=<unix ms>&sig=<b64url sig>`. The signature
   covers `"otoni-relay-host|<hostId>|<ts>"`. The relay checks hash(pk) == hostId and that ts is within ±60 s,
   then verifies the signature.
-- **Phone → relay:** `GET /v1/connect/:hostId?ticket=<ticket>`, where
+- **Phone → relay:** `GET /v1/connect/:hostId` with `Authorization: Ticket <ticket>`, where
   `ticket = b64url(JSON{hostId, deviceId, exp}) + "." + b64url(Ed25519 sig by the host key)`. The Mac issues
   tickets to paired phones over the encrypted channel (on pairing and on every connection) with a 30-day expiry.
   The relay verifies the ticket with the stored host key. The Mac can revoke a device by sending

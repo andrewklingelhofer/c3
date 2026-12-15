@@ -14,16 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # macOS minutes cost about 10x Linux minutes, so only the Swift package runs there.
-  swift:
-    runs-on: macos-26
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - run: swift test --package-path Packages/OtoniKit
-
+  # Linux only: macOS minutes cost about 10x. Run the Swift tests locally with
+  # `swift test --package-path Packages/OtoniKit`.
   node:
     runs-on: ubuntu-latest
     timeout-minutes: 10

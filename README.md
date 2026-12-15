@@ -62,7 +62,7 @@ Choose `OtoniMac` for your Mac or `OtoniIOS` for iPhone and iPad. Out of the box
 
 ## Contributing
 
-Small pull requests are welcome. Include a test or a screenshot with sample data. [Report security issues privately](mailto:help@glacierlabs.xyz) and keep pairing links, credentials and invite codes out of Git.
+Small pull requests are welcome. Include a test or a screenshot with sample data. [Report security issues privately](mailto:help@otoni.app) and keep pairing links, credentials and invite codes out of Git.
 
 ## License
 

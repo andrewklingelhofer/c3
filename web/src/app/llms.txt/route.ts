@@ -8,7 +8,7 @@ export function GET() {
 
 > ${description}
 
-Otoni is an iPhone app and a Mac app that work as a pair. It is in private beta: join the waitlist at ${publicOrigin}/?waitlist=1. Made by Glacier Labs, LLC.
+Otoni is an iPhone app and a Mac app that work as a pair. It is in private beta: join the waitlist at ${publicOrigin}/?waitlist=1.
 
 ## How it works
 
@@ -28,7 +28,7 @@ ${FAQ.map(({ q, a }) => `### ${q}\n\n${a}`).join("\n\n")}
 - [FAQ](${publicOrigin}/#faq): answers to common questions
 - [Privacy policy](${publicOrigin}/privacy-policy)
 - [Terms and conditions](${publicOrigin}/terms-and-conditions)
-- Support: help@glacierlabs.xyz
+- Support: help@otoni.app
 `;
   return new Response(body, {
     headers: {

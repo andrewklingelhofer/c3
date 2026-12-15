@@ -33,15 +33,15 @@ public final class WebSocketChannel: @unchecked Sendable {
     }
 
     /// Open a client connection to a full `ws://` or `wss://` URL (e.g. a Cloudflare quick tunnel).
-    public convenience init(url: URL, queue: DispatchQueue, timeout: Int = 10) {
+    public convenience init(url: URL, queue: DispatchQueue, timeout: Int = 10, relayTicket: String? = nil) {
         let tls = url.scheme == "wss" || url.scheme == "https"
         var c = URLComponents(url: url, resolvingAgainstBaseURL: false)!
         c.scheme = tls ? "wss" : "ws"
         if c.path.isEmpty { c.path = "/" }
-        self.init(accepted: NWConnection(to: .url(c.url!), using: Self.parameters(connectTimeout: timeout, tls: tls)), queue: queue)
+        self.init(accepted: NWConnection(to: .url(c.url!), using: Self.parameters(connectTimeout: timeout, tls: tls, relayTicket: relayTicket)), queue: queue)
     }
 
-    public static func parameters(connectTimeout: Int = 6, tls: Bool = false) -> NWParameters {
+    public static func parameters(connectTimeout: Int = 6, tls: Bool = false, relayTicket: String? = nil) -> NWParameters {
         let tcp = NWProtocolTCP.Options()
         tcp.connectionTimeout = connectTimeout
         tcp.noDelay = true
@@ -49,6 +49,10 @@ public final class WebSocketChannel: @unchecked Sendable {
         tcp.keepaliveIdle = 10
         let params = NWParameters(tls: tls ? NWProtocolTLS.Options() : nil, tcp: tcp)
         let ws = NWProtocolWebSocket.Options()
+        // Keep the 30-day admission ticket out of URLs and access logs.
+        if let relayTicket {
+            ws.setAdditionalHeaders([(name: "Authorization", value: "Ticket \(relayTicket)")])
+        }
         ws.autoReplyPing = true
         ws.maximumMessageSize = 8 << 20 // glance frames
         params.defaultProtocolStack.applicationProtocols.insert(ws, at: 0)

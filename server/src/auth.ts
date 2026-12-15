@@ -138,9 +138,9 @@ export function verifyTicketSignature(t: ParsedTicket, hostPk: Uint8Array): Prom
   return ed25519Verify(hostPk, t.sig, t.signed);
 }
 
-/** Reads a ticket from `Authorization: Ticket <t>` or `?ticket=<t>`. */
-export function ticketFrom(request: Request, url: URL): string | null {
+/** Read admission credentials only from the Authorization header. */
+export function ticketFrom(request: Request): string | null {
   const auth = request.headers.get("Authorization");
   if (auth?.startsWith("Ticket ")) return auth.slice(7).trim();
-  return url.searchParams.get("ticket");
+  return null;
 }

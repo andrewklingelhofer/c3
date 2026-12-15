@@ -13,7 +13,7 @@
   "ratelimits": [
     { "name": "CONNECT_LIMITER", "namespace_id": "7420", "simple": { "limit": 60, "period": 60 } }
   ],
-  // Signed connection URLs can contain relay tickets. Keep invocation URLs out of logs.
+  // Host upgrade URLs contain short-lived signatures. Keep invocation URLs out of logs.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
   // Secrets (not in this file): TURN_KEY_ID, TURN_KEY_API_TOKEN. See README.md.
 }

@@ -39,11 +39,12 @@ export const structuredData = {
       operatingSystem: ["iOS 26 or later", "macOS 26 or later"],
       publisher: {
         "@type": "Organization",
-        name: "Glacier Labs, LLC",
+        name: "Otoni",
+        url: home,
         contactPoint: {
           "@type": "ContactPoint",
           contactType: "customer support",
-          email: "help@glacierlabs.xyz",
+          email: "help@otoni.app",
           url: `${home}#faq`,
         },
       },

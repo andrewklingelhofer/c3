@@ -54,9 +54,10 @@ function mintTicket(key, { hostId = key.hostId, deviceId = "phone-1", exp = Date
 // WebSocket helpers.
 
 /** Opens a socket; resolves {ws} on success or {status, body} if the upgrade is refused. */
-function open(url) {
+function open(target) {
+  const { url, headers } = typeof target === "string" ? { url: target } : target;
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(url);
+    const ws = new WebSocket(url, { headers });
     const inbox = [];
     const waiters = [];
     ws.on("message", (data, isBinary) => {
@@ -105,11 +106,13 @@ async function expectRejected(url, status, errorPart) {
 }
 
 const hostUrl = (key, opts) => `${WS}/v1/host/${opts?.path ?? key.hostId}?${hostQuery(key, opts)}`;
-const phoneUrl = (hostId, ticket) => `${WS}/v1/connect/${hostId}?ticket=${encodeURIComponent(ticket)}`;
+const phoneRequest = (hostId, ticket) => ({
+  url: `${WS}/v1/connect/${hostId}`, headers: { Authorization: `Ticket ${ticket}` },
+});
 
 /** Connects a phone and returns it plus the cid the Mac saw in "open". */
 async function connectPhone(host, key, deviceId) {
-  const phone = await openOk(phoneUrl(key.hostId, mintTicket(key, { deviceId })));
+  const phone = await openOk(phoneRequest(key.hostId, mintTicket(key, { deviceId })));
   const opened = await host.nextJson("open", (m) => m.deviceId === deviceId);
   return { phone, cid: opened.cid };
 }
@@ -180,25 +183,31 @@ test("status: requires a valid ticket and reports online", async () => {
   assert.equal(r1.status, 200);
   assert.equal(r1.headers.get("cache-control"), "private, no-store");
   assert.deepEqual(await r1.json(), { online: true });
-  const r2 = await fetch(`${HTTP}/v1/status/${A.hostId}?ticket=${mintTicket(B, { hostId: A.hostId })}`);
+  const r2 = await fetch(`${HTTP}/v1/status/${A.hostId}`, { headers: { Authorization: `Ticket ${mintTicket(B, { hostId: A.hostId })}` } });
   assert.equal(r2.status, 401);
+});
+
+test("valid tickets in query strings cannot authorize a phone", async () => {
+  const ticket = mintTicket(A);
+  await expectRejected(`${WS}/v1/connect/${A.hostId}?ticket=${ticket}`, 401);
+  assert.equal((await fetch(`${HTTP}/v1/status/${A.hostId}?ticket=${ticket}`)).status, 401);
 });
 
 test("phone: bad tickets are rejected", async () => {
   await expectRejected(`${WS}/v1/connect/${A.hostId}`, 401, "malformed");
-  await expectRejected(phoneUrl(A.hostId, "garbage.garbage"), 401);
+  await expectRejected(phoneRequest(A.hostId, "garbage.garbage"), 401);
   // Signed by the wrong key but claiming host A.
-  await expectRejected(phoneUrl(A.hostId, mintTicket(B, { hostId: A.hostId })), 401, "bad ticket signature");
+  await expectRejected(phoneRequest(A.hostId, mintTicket(B, { hostId: A.hostId })), 401, "bad ticket signature");
   // Valid ticket for host B, used on host A.
-  await expectRejected(phoneUrl(A.hostId, mintTicket(B)), 401, "another host");
-  await expectRejected(phoneUrl(A.hostId, mintTicket(A, { exp: Date.now() - 1000 })), 401, "expired");
-  await expectRejected(phoneUrl(A.hostId, mintTicket(A, { exp: Date.now() + 90 * 86400_000 })), 401, "lifetime");
+  await expectRejected(phoneRequest(A.hostId, mintTicket(B)), 401, "another host");
+  await expectRejected(phoneRequest(A.hostId, mintTicket(A, { exp: Date.now() - 1000 })), 401, "expired");
+  await expectRejected(phoneRequest(A.hostId, mintTicket(A, { exp: Date.now() + 90 * 86400_000 })), 401, "lifetime");
   // Tampered payload with the original signature.
   const [, sig] = mintTicket(A, { deviceId: "phone-1" }).split(".");
   const forged = `${b64url(JSON.stringify({ hostId: A.hostId, deviceId: "evil", exp: Date.now() + 86400_000 }))}.${sig}`;
-  await expectRejected(phoneUrl(A.hostId, forged), 401, "bad ticket signature");
+  await expectRejected(phoneRequest(A.hostId, forged), 401, "bad ticket signature");
   // Valid ticket for a host that has never connected.
-  await expectRejected(phoneUrl(B.hostId, mintTicket(B)), 404, "unknown host");
+  await expectRejected(phoneRequest(B.hostId, mintTicket(B)), 404, "unknown host");
 });
 
 test("framing: open/msg/close in both directions, phones are isolated", async () => {
@@ -251,7 +260,7 @@ test("limits: binary frames from a phone are refused", async () => {
 test("limits: a 5th phone is rejected", async () => {
   const phones = [];
   for (let i = 0; i < 4; i++) phones.push(await connectPhone(host, A, `multi-${i}`));
-  await expectRejected(phoneUrl(A.hostId, mintTicket(A, { deviceId: "multi-4" })), 429, "too many phones");
+  await expectRejected(phoneRequest(A.hostId, mintTicket(A, { deviceId: "multi-4" })), 429, "too many phones");
   for (const p of phones) {
     p.phone.close();
     await host.nextJson("close", (m) => m.cid === p.cid);
@@ -265,8 +274,10 @@ test("revoke: closes the device's sockets and blocks its tickets", async () => {
   assert.equal((await bad.phone.closed).code, 4003);
   await host.nextJson("close", (m) => m.cid === bad.cid);
 
-  await expectRejected(phoneUrl(A.hostId, mintTicket(A, { deviceId: "stolen-phone" })), 403, "revoked");
-  const st = await fetch(`${HTTP}/v1/status/${A.hostId}?ticket=${mintTicket(A, { deviceId: "stolen-phone" })}`);
+  await expectRejected(phoneRequest(A.hostId, mintTicket(A, { deviceId: "stolen-phone" })), 403, "revoked");
+  const st = await fetch(`${HTTP}/v1/status/${A.hostId}`, {
+    headers: { Authorization: `Ticket ${mintTicket(A, { deviceId: "stolen-phone" })}` },
+  });
   assert.equal(st.status, 403);
 
   // Other devices are unaffected.
@@ -295,7 +306,7 @@ test("host: disconnect closes phones; status and connect then report offline", a
 
   const st = await fetch(`${HTTP}/v1/status/${A.hostId}`, { headers: { Authorization: `Ticket ${mintTicket(A)}` } });
   assert.deepEqual(await st.json(), { online: false });
-  await expectRejected(phoneUrl(A.hostId, mintTicket(A)), 503, "host offline");
+  await expectRejected(phoneRequest(A.hostId, mintTicket(A)), 503, "host offline");
 });
 
 test("turn: auth required; clear error when TURN secrets are missing", async () => {

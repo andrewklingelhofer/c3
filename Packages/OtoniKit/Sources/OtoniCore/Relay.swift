@@ -35,10 +35,10 @@ public enum Relay {
     }
 
     /// The phone's WebSocket URL for a host behind the relay.
-    public static func connectURL(base: URL, hostId: String, ticket: String) -> URL? {
+    public static func connectURL(base: URL, hostId: String) -> URL? {
         var c = URLComponents(url: base.appendingPathComponent("v1/connect/\(hostId)"), resolvingAgainstBaseURL: false)
         c?.scheme = base.scheme == "http" ? "ws" : "wss"
-        c?.queryItems = [.init(name: "ticket", value: ticket)]
+        c?.query = nil
         return c?.url
     }
 

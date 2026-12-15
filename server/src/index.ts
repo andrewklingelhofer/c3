@@ -1,8 +1,8 @@
 // Otoni relay Worker: stateless router in front of one HostRoom Durable Object per Mac.
 //
 //   GET  /v1/host/:hostId?pk=&ts=&sig=      Mac WebSocket (host signature)
-//   GET  /v1/connect/:hostId?ticket=        phone WebSocket (host-signed device ticket)
-//   GET  /v1/status/:hostId                 {online}, ticket auth (Authorization: Ticket <t> or ?ticket=)
+//   GET  /v1/connect/:hostId                phone WebSocket (host-signed device ticket)
+//   GET  /v1/status/:hostId                 {online}, ticket auth (Authorization: Ticket <t>)
 //   POST /v1/turn                           {iceServers}, ticket auth or host signature (?pk=&ts=&sig=)
 //
 // Cheap checks (format, timestamps, ticket expiry/hostId) happen here so junk never wakes a Durable
@@ -54,14 +54,14 @@ export default {
       }
       case "connect": {
         if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return json({ error: "expected WebSocket" }, 426);
-        const ticket = ticketFrom(request, url) ?? "";
+        const ticket = ticketFrom(request) ?? "";
         const parsed = parseTicket(ticket, hostId);
         if ("error" in parsed) return json({ error: parsed.error }, 401);
         return room.fetch(internal("/connect", request, hostId, { "X-Otoni-Ticket": ticket }));
       }
       case "status": {
         if (request.method !== "GET") return json({ error: "method not allowed" }, 405);
-        const ticket = ticketFrom(request, url) ?? "";
+        const ticket = ticketFrom(request) ?? "";
         const parsed = parseTicket(ticket, hostId);
         if ("error" in parsed) return json({ error: parsed.error }, 401);
         return room.fetch(internal("/verify", request, hostId, { "X-Otoni-Ticket": ticket }));
@@ -74,6 +74,7 @@ export default {
 /** Builds the request forwarded to the Durable Object (keeps the WebSocket upgrade headers). */
 function internal(path: string, request: Request, hostId: string, extra: Record<string, string>): Request {
   const headers = new Headers(request.headers);
+  headers.delete("Authorization");
   headers.set("X-Otoni-HostId", hostId);
   for (const [k, v] of Object.entries(extra)) headers.set(k, v);
   return new Request(`https://room${path}`, { method: "GET", headers });
@@ -82,7 +83,7 @@ function internal(path: string, request: Request, hostId: string, extra: Record<
 /** POST /v1/turn: short-lived Cloudflare Realtime TURN credentials for ticket holders or the Mac. */
 async function turn(request: Request, url: URL, env: Env): Promise<Response> {
   // Authenticate: a phone ticket (verified by the host's DO, which knows the key) or a host signature.
-  const ticket = ticketFrom(request, url);
+  const ticket = ticketFrom(request);
   if (ticket) {
     const claims = b64urlDecode(ticket.split(".")[0] ?? "");
     let hostId = "";
@@ -102,7 +103,7 @@ async function turn(request: Request, url: URL, env: Env): Promise<Response> {
   }
 
   if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) {
-    return json({ error: "TURN not configured: set TURN_KEY_ID and TURN_KEY_API_TOKEN with `wrangler secret put`" }, 503);
+    return json({ error: "TURN not configured" }, 503);
   }
   const res = await fetch(
     `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(env.TURN_KEY_ID)}/credentials/generate-ice-servers`,

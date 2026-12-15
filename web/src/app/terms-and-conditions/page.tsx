@@ -1,7 +1,7 @@
 import { LegalPage, legalMetadata } from "@/components/legal";
 
 export const metadata = legalMetadata("Terms of Use", "/terms-and-conditions",
-  "Terms for joining the Otoni beta and using the website, iPhone and Mac apps from Glacier Labs.");
+  "Terms for joining the Otoni beta and using the website, iPhone and Mac apps.");
 
 const terms = `
 These terms cover the Otoni website, waitlist and apps provided by Glacier Labs, LLC. By using Otoni, you agree to these terms. Our [Privacy Policy](/privacy-policy) explains how we handle information.
@@ -24,7 +24,7 @@ You retain your rights in your content. Use only material you have permission to
 
 We may limit access to prevent misuse or protect the service. You can stop using Otoni at any time. We provide the beta as available, without promising uninterrupted or error-free operation. These terms do not limit rights that applicable law protects.
 
-We’ll update the date above when these terms change. Contact [help@glacierlabs.xyz](mailto:help@glacierlabs.xyz) with questions or account requests.
+We’ll update the date above when these terms change. Contact [help@otoni.app](mailto:help@otoni.app) with questions or account requests.
 `;
 
 export default function Terms() {

@@ -1,7 +1,7 @@
 import { LegalPage, legalMetadata } from "@/components/legal";
 
 export const metadata = legalMetadata("Privacy Policy", "/privacy-policy",
-  "How Glacier Labs handles Otoni sign-in, waitlist information, device pairing, voice and screen data, and how to request deletion.");
+  "How Otoni handles sign-in, waitlist information, device pairing, voice and screen data, and how to request deletion.");
 
 const policy = `
 Glacier Labs, LLC operates Otoni. This policy covers otoni.app, the beta waitlist, and our iPhone and Mac apps.
@@ -30,7 +30,7 @@ We use services including Vercel for hosting, Neon for database storage, Cloudfl
 
 We keep account and waitlist records while needed to provide the service, manage invitations and meet security or legal obligations. Backups and logs may remain for a limited period after deletion.
 
-To request access, correction, removal from the waitlist or deletion of your account, email [help@glacierlabs.xyz](mailto:help@glacierlabs.xyz) with the subject “Otoni privacy”. We may ask you to verify your identity. Please never send a password or pairing link.
+To request access, correction, removal from the waitlist or deletion of your account, email [help@otoni.app](mailto:help@otoni.app) with the subject “Otoni privacy”. We may ask you to verify your identity. Please never send a password or pairing link.
 
 We’ll update the date above when this policy changes. Read our [Terms of Use](/terms-and-conditions).
 `;
