@@ -30,7 +30,7 @@ final class AccountStore: ObservableObject {
     static let origin = URL(string: "https://otoni.app")!
     static let callbackScheme = "otoni-auth"
     /// Keychain service for the session token, scoped to this app's bundle ID.
-    static let keychainService = (Bundle.main.bundleIdentifier ?? "otoni") + ".account"
+    nonisolated static let keychainService = (Bundle.main.bundleIdentifier ?? "otoni") + ".account"
     private static let offlineGrace: TimeInterval = 14 * 86_400
 
     /// Whether this build gates the app on an otoni.app account. Set by `OTONI_REQUIRE_ACCOUNT` in

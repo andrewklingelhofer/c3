@@ -5,5 +5,9 @@
 	<!-- iCloud key-value store shared by the Mac and iOS apps: your Apple ID is the sign-in. -->
 	<key>com.apple.developer.ubiquity-kvstore-identifier</key>
 	<string>$(TeamIdentifierPrefix)$(OTONI_BUNDLE_PREFIX).shared</string>
+	<key>com.apple.developer.applesignin</key>
+	<array>
+		<string>Default</string>
+	</array>
 </dict>
 </plist>
