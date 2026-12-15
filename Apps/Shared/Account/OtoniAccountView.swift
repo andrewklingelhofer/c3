@@ -100,6 +100,8 @@ struct OtoniAccountView: View {
             let grant = try JSONDecoder().decode(Grant.self, from: data)
             try AccountKeychain.save(grant.token)
             await refresh()
+            // Same Keychain item as AccountStore: let the app pick up the new session now, not at its next check.
+            await AccountStore.shared.refresh()
         } catch ASWebAuthenticationSessionError.canceledLogin {
             return
         } catch AuthError.storage {
