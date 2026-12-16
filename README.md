@@ -37,14 +37,29 @@ Connect to your Mac and choose **Trackpad** or **Keys** below the screen. The Ma
 - **Keys** lets you review text before tapping **Type**. It types into the focused Mac app without pressing Return. Swipe the key row for arrows, editing shortcuts, app switching and Spotlight. Paste (⌘V) uses the Mac clipboard.
 - **Voice** returns to the microphone. End a live voice session before switching modes. Tap the screen for direct touch in fullscreen.
 
+Tap the **scope** on the trackpad for precision movement. In **Keys**, open the sliders menu to choose General, Terminal, Browser or Editor. Hold a key to pin it to the front. **Forward physical keyboard** sends supported keystrokes immediately while that control has focus. Tap the live banner to stop forwarding. System shortcuts can stay on the iPad. In fullscreen, a connected pointer can hover, right-click and scroll.
+
+While Skydive is working, tap **Stop** before taking manual control. On the updated Mac, Stop, Escape and Control-C cancel any remaining text insertion and its pending Return. Already typed characters stay in the app.
+
 The layout takes inspiration from [Nimvo](https://nimvo.cwb.sh/).
+
+### Tune a session
+
+Tap the Mac name, then **Connection & Controls**. See authentication and first-frame timing, network round trip and permissions. Adjust pointer speed or move the precision button to the left. With both apps updated, changing displays reconnects to the selected screen.
+
+- **Direct Only** skips the relay and Cloudflare tunnel on the next connection. Wi-Fi and Tailscale still work.
+- **Low Data** starts directly in JPEG snapshot mode. **Adaptive relay video** adjusts the H.264 bitrate and number of frames in flight on an updated Mac. Switch it off for fixed limits.
+- **20 ms voice packets** is opt-in. Smaller packets reduce buffering before send and increase message frequency. Default packets are 40 ms.
+- After an unexpected connection loss, the phone retries up to five times. Talk must be restarted explicitly. Choose **Disconnect** for a deliberate stop.
+
+[Performance checks and limitations](docs/PERFORMANCE.md) · [Roadmap](docs/ROADMAP.md)
 
 ## What it does
 
 - **Say it.** Tap and talk on your iPhone, from the couch, the car or across town.
 - **Your Mac moves.** Skydive by OpenAI opens apps, clicks and types for you.
 - **Watch it work.** A live view of your Mac on your phone, so you always know what it’s doing.
-- **Stop anytime.** One tap on your phone halts everything instantly.
+- **Stop anytime.** Tap Stop to interrupt Skydive from the phone.
 - **Works from anywhere.** Same Wi‑Fi, Tailscale or an encrypted relay. Everything between your iPhone and your Mac is end‑to‑end encrypted.
 
 **Links:** [Web setup](web/README.md) · [Relay](server/README.md) · [Relay protocol](server/PROTOCOL.md)
