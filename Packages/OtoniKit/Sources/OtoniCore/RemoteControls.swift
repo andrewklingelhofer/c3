@@ -1,0 +1,64 @@
+import Foundation
+
+/// Local pointer for the phone's indirect trackpad. Reuse the same normalized
+/// coordinates as direct touch, so existing Mac hosts understand every event.
+public struct RemotePointer: Equatable {
+    public private(set) var x = 0.5
+    public private(set) var y = 0.5
+    public private(set) var dragging = false
+
+    public init() {}
+
+    public var position: InputEvent { .pointerMove(x: x, y: y) }
+
+    /// Use the same sensitivity on both axes in display points.
+    public mutating func move(dx: Double, dy: Double, width: Double, aspect: Double) -> InputEvent {
+        guard width > 0, aspect > 0, dx.isFinite, dy.isFinite else { return position }
+        x = min(0.9999, max(0, x + dx / width))
+        y = min(0.9999, max(0, y + dy * aspect / width))
+        return position
+    }
+
+    public func click(_ button: MouseButton) -> [InputEvent] {
+        guard !dragging else { return [] }
+        return [position, .pointerButton(button: button, down: true, x: x, y: y),
+                .pointerButton(button: button, down: false, x: x, y: y)]
+    }
+
+    public mutating func setDragging(_ down: Bool) -> [InputEvent] {
+        guard dragging != down else { return [] }
+        dragging = down
+        let event = InputEvent.pointerButton(button: .left, down: down, x: x, y: y)
+        return down ? [position, event] : [event]
+    }
+}
+
+/// Keys that are awkward to reach on an iPhone keyboard. Each shortcut is
+/// atomic, so there are no held modifiers to release after a disconnect.
+public enum RemoteKey: String, CaseIterable, Sendable {
+    case escape, tab, space, delete, enter, left, up, down, right
+    case undo, redo, selectAll, cut, copy, paste, find, switchApp, spotlight
+
+    public var event: InputEvent {
+        switch self {
+        case .escape: .key(key: .named(.escape), modifiers: [])
+        case .tab: .key(key: .named(.tab), modifiers: [])
+        case .space: .key(key: .named(.space), modifiers: [])
+        case .delete: .key(key: .named(.delete), modifiers: [])
+        case .enter: .key(key: .named(.return), modifiers: [])
+        case .left: .key(key: .named(.left), modifiers: [])
+        case .up: .key(key: .named(.up), modifiers: [])
+        case .down: .key(key: .named(.down), modifiers: [])
+        case .right: .key(key: .named(.right), modifiers: [])
+        case .undo: .key(key: .character("z"), modifiers: [.command])
+        case .redo: .key(key: .character("z"), modifiers: [.command, .shift])
+        case .selectAll: .key(key: .character("a"), modifiers: [.command])
+        case .cut: .key(key: .character("x"), modifiers: [.command])
+        case .copy: .key(key: .character("c"), modifiers: [.command])
+        case .paste: .key(key: .character("v"), modifiers: [.command])
+        case .find: .key(key: .character("f"), modifiers: [.command])
+        case .switchApp: .key(key: .named(.tab), modifiers: [.command])
+        case .spotlight: .key(key: .named(.space), modifiers: [.command])
+        }
+    }
+}

@@ -23,11 +23,21 @@ Say what you need on your iPhone. Skydive by OpenAI takes over your Mac, clickin
 
 ## What changed in this fork
 
-This fork of [Otoni](https://github.com/ayush-goyal/otoni) improves microphone control on iPhone and iPad. The website and beta links above still point to the original project. [Build from source](#run-from-source) to try these changes.
+This fork of [Otoni](https://github.com/ayush-goyal/otoni) adds one-handed Mac controls and improves microphone handling on iPhone and iPad. The website and beta links above still point to the original project. [Build from source](#run-from-source) to try these changes.
 
 - The Mac starts its voice session only after the phone has permission and the microphone starts. Stopping or switching Macs cancels a pending request.
 - A call or Siri interruption ends the voice session. Tap the mic to start again. If access is denied, the mic control opens Settings.
 - In fullscreen, the mic stays visible while you talk and Stop stays within reach while Skydive works.
+
+### Control your Mac without speaking
+
+Connect to your Mac and choose **Trackpad** or **Keys** below the screen. The Mac needs Accessibility permission. These controls work with the existing Mac host and relay.
+
+- **Trackpad** starts with a ring in the center of the display. Slide one finger to move it, tap to click, or hold and move to drag. Slide two fingers to scroll or tap with two fingers to right-click.
+- **Keys** lets you review text before tapping **Type**. It types into the focused Mac app without pressing Return. Swipe the key row for arrows, editing shortcuts, app switching and Spotlight. Paste (⌘V) uses the Mac clipboard.
+- **Voice** returns to the microphone. End a live voice session before switching modes. Tap the screen for direct touch in fullscreen.
+
+The layout takes inspiration from [Nimvo](https://nimvo.cwb.sh/).
 
 ## What it does
 

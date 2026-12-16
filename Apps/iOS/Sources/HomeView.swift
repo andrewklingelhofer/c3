@@ -84,6 +84,9 @@ struct SessionHome: View {
     @ObservedObject var audio: SessionAudio
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    private enum Mode { case voice, trackpad, keys }
+    @State private var mode = Mode.voice
+    @State private var pointer = RemotePointer()
     @State private var fullscreen = false
     /// Full screen was entered by rotating to landscape, so rotating back exits it.
     @State private var byRotation = false
@@ -109,7 +112,7 @@ struct SessionHome: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            ControlBar(connection: connection, audio: audio, preview: isPreview)
+            dock
         }
         .fullScreenCover(isPresented: $fullscreen, onDismiss: { byRotation = false }) {
             FullscreenView(connection: connection, audio: audio, exitOnPortrait: byRotation)
@@ -122,13 +125,23 @@ struct SessionHome: View {
             if verticalSizeClass == .compact { enterByRotation() }
             if PreviewState.current == .fullscreen { fullscreen = true }
         }
-        .onChange(of: connection.phase) { _, _ in sync() }
+        .onChange(of: connection.phase) { _, phase in
+            if phase != .streaming {
+                releaseDrag()
+                mode = .voice
+                pointer = RemotePointer()
+            }
+            sync()
+        }
         .onChange(of: connection.voice) { _, v in
             guard !isPreview else { return }
             audio.voiceStatusChanged(v)
             sync()
         }
-        .onChange(of: scenePhase) { _, _ in sync() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { releaseDrag() }
+            sync()
+        }
         .onChange(of: verticalSizeClass) { _, c in
             // iPhone landscape = compact height: go full screen like a video player.
             if c == .compact { enterByRotation() } else if fullscreen, byRotation { fullscreen = false }
@@ -145,6 +158,92 @@ struct SessionHome: View {
         guard !isPreview else { return }
         // Background or inactive: stop at once so no Skydive usage is wasted; resume when active.
         audio.sync(connection, active: scenePhase == .active)
+    }
+
+    // MARK: Remote controls
+
+    private var dock: some View {
+        VStack(spacing: 10) {
+            if canGoFullscreen && !audio.expanded && !PreviewState.current.expandedVoice {
+                HStack(spacing: 10) {
+                    Picker("Control mode", selection: $mode) {
+                        Text("Voice").tag(Mode.voice)
+                        Text("Trackpad").tag(Mode.trackpad)
+                        Text("Keys").tag(Mode.keys)
+                    }
+                    .pickerStyle(.segmented)
+                    if mode != .voice && connection.skydive?.isWorking == true {
+                        StopButton(connection: connection)
+                    }
+                }
+                .padding(.horizontal, 18)
+            }
+            if mode == .voice || audio.expanded || !canGoFullscreen {
+                ControlBar(connection: connection, audio: audio, preview: isPreview)
+            } else if mode == .trackpad {
+                trackpad
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 8)
+            } else {
+                RemoteKeyboard(send: sendInput)
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 8)
+            }
+        }
+        .frame(maxWidth: 560)
+        .onChange(of: mode) { _, _ in
+            releaseDrag()
+            Haptics.tap(.light)
+        }
+        .onChange(of: fullscreen) { _, open in if open { releaseDrag() } }
+        .onChange(of: audio.expanded) { _, live in if live { mode = .voice } }
+        .onDisappear { releaseDrag() }
+    }
+
+    private var trackpad: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(pointer.dragging ? Palette.mint : Palette.surface)
+            VStack(spacing: 8) {
+                Image(systemName: pointer.dragging ? "hand.draw.fill" : "cursorarrow.motionlines")
+                    .font(.title2)
+                Text(pointer.dragging ? "Lift to drop" : "Tap to click · Hold to drag")
+                    .font(.rounded(.subheadline))
+                Text("Two fingers to scroll or right-click")
+                    .font(.footnote)
+            }
+            .foregroundStyle(Palette.ink)
+            .allowsHitTesting(false)
+            TrackpadSurface(move: { delta, width in
+                sendInput(pointer.move(dx: Double(delta.x), dy: Double(delta.y),
+                                       width: Double(width), aspect: Double(aspect)))
+            }, scroll: { delta in
+                sendInput(pointer.position)
+                sendInput(.scroll(dx: Double(delta.x) * 2, dy: Double(delta.y) * 2))
+            }, click: { button in
+                pointer.click(button).forEach(sendInput)
+                Haptics.tap(.light)
+            }, drag: { down in
+                pointer.setDragging(down).forEach(sendInput)
+                Haptics.tap(.medium)
+            })
+        }
+        .frame(height: 148)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Mac trackpad")
+        .accessibilityAction(named: "Click") { pointer.click(.left).forEach(sendInput) }
+        .accessibilityAction(named: "Right click") { pointer.click(.right).forEach(sendInput) }
+    }
+
+    private func sendInput(_ event: InputEvent) {
+        guard !isPreview, connection.phase == .streaming, scenePhase == .active, !fullscreen else { return }
+        connection.send(event)
+    }
+
+    private func releaseDrag() {
+        let events = pointer.setDragging(false)
+        // A release must still reach the Mac when the scene becomes inactive.
+        if !isPreview { events.forEach { connection.send($0) } }
     }
 
     // MARK: Screen
@@ -166,10 +265,26 @@ struct SessionHome: View {
                 } else {
                     RemoteScreenView(track: connection.videoTrack, image: connection.glanceImage,
                                      sink: connection.media == .relayed ? connection.videoSink : nil,
-                                     sinkSize: connection.relayedVideoSize, interactive: false)
+                                     sinkSize: connection.relayedVideoSize, interactive: false,
+                                     pointer: mode == .trackpad ? pointer : nil)
                 }
             }
             .background(Color(hex: 0x1E221D).opacity(connection.phase == .streaming || isPreview ? 1 : 0))
+            .overlay {
+                if mode == .trackpad && isPreview {
+                    GeometryReader { frame in
+                        Circle()
+                            .fill(Palette.sageDeep.opacity(0.35))
+                            .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                            .frame(width: 18, height: 18)
+                            .shadow(radius: 2)
+                            .position(x: CGFloat(pointer.x) * frame.size.width,
+                                      y: CGFloat(pointer.y) * frame.size.height)
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+            }
             .clipShape(inner)
             screenOverlay
         }

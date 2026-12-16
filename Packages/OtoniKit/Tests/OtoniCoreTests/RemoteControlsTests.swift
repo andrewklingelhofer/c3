@@ -1,0 +1,37 @@
+import XCTest
+import OtoniCore
+
+final class RemoteControlsTests: XCTestCase {
+    func testMovementScalesToDisplayAndClampsAtEdges() {
+        var pad = RemotePointer()
+        XCTAssertEqual(pad.move(dx: 25, dy: -25, width: 200, aspect: 2), .pointerMove(x: 0.625, y: 0.25))
+        XCTAssertEqual(pad.move(dx: -500, dy: 500, width: 200, aspect: 2), .pointerMove(x: 0, y: 0.9999))
+        XCTAssertEqual(pad.move(dx: 1, dy: 1, width: 0, aspect: 2), .pointerMove(x: 0, y: 0.9999))
+    }
+
+    func testRightClickTargetsVisiblePointer() {
+        let pad = RemotePointer()
+        XCTAssertEqual(pad.click(.right), [pad.position,
+            .pointerButton(button: .right, down: true, x: 0.5, y: 0.5),
+            .pointerButton(button: .right, down: false, x: 0.5, y: 0.5)])
+    }
+
+    func testDragReleasesOnceAtFinalLocation() {
+        var pad = RemotePointer()
+        XCTAssertEqual(pad.setDragging(true), [pad.position, .pointerButton(button: .left, down: true, x: 0.5, y: 0.5)])
+        XCTAssertTrue(pad.setDragging(true).isEmpty)
+        XCTAssertTrue(pad.click(.right).isEmpty)
+        _ = pad.move(dx: 10, dy: 0, width: 40, aspect: 1)
+        XCTAssertEqual(pad.setDragging(false), [.pointerButton(button: .left, down: false, x: 0.75, y: 0.5)])
+        XCTAssertTrue(pad.setDragging(false).isEmpty)
+    }
+
+    func testShortcutModifiersAndWireRoundTrip() throws {
+        XCTAssertEqual(RemoteKey.redo.event, .key(key: .character("z"), modifiers: [.command, .shift]))
+        XCTAssertEqual(RemoteKey.enter.event, .key(key: .named(.return), modifiers: []))
+        for key in RemoteKey.allCases {
+            let data = try JSONEncoder().encode(key.event)
+            XCTAssertEqual(try JSONDecoder().decode(InputEvent.self, from: data), key.event)
+        }
+    }
+}

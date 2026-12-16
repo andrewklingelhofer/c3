@@ -18,12 +18,14 @@ struct RemoteScreenView: UIViewRepresentable {
     var sink: VideoSink? = nil
     var sinkSize: CGSize? = nil
     var interactive: Bool
+    var pointer: RemotePointer? = nil
     var send: (InputEvent) -> Void = { _ in }
 
     func makeUIView(context: Context) -> RemoteScreenUIView { RemoteScreenUIView() }
 
     func updateUIView(_ v: RemoteScreenUIView, context: Context) {
         v.send = send
+        v.pointer = pointer
         v.interactive = interactive
         v.setTrack(track)
         v.setImage(track == nil ? image : nil)
@@ -50,6 +52,20 @@ final class RemoteScreenUIView: UIView, UIScrollViewDelegate, RTCVideoViewDelega
 
     private let scroll = UIScrollView()
     private let content = UIView()
+    private let pointerRing = UIView(frame: CGRect(x: 0, y: 0, width: 18, height: 18))
+    var pointer: RemotePointer? {
+        didSet { updatePointer() }
+    }
+
+    // Use the fitted video bounds, including any letterboxing on the phone.
+    private func updatePointer() {
+        pointerRing.isHidden = pointer == nil
+        guard let pointer else { return }
+        pointerRing.center = CGPoint(x: CGFloat(pointer.x) * content.bounds.width,
+                                     y: CGFloat(pointer.y) * content.bounds.height)
+        pointerRing.backgroundColor = UIColor.black.withAlphaComponent(pointer.dragging ? 0.65 : 0.25)
+    }
+
     private let video = RTCMTLVideoView()
     private let imageView = UIImageView()
     private let sampleLayer = AVSampleBufferDisplayLayer()
@@ -82,6 +98,12 @@ final class RemoteScreenUIView: UIView, UIScrollViewDelegate, RTCVideoViewDelega
         content.addSubview(video)
         sampleLayer.videoGravity = .resizeAspect
         content.layer.addSublayer(sampleLayer)
+        pointerRing.isUserInteractionEnabled = false
+        pointerRing.isHidden = true
+        pointerRing.layer.cornerRadius = 9
+        pointerRing.layer.borderWidth = 2
+        pointerRing.layer.borderColor = UIColor.white.cgColor
+        content.addSubview(pointerRing)
 
         let tap = UITapGestureRecognizer(target: self, action: #selector(onTap(_:)))
         let twoTap = UITapGestureRecognizer(target: self, action: #selector(onTwoFingerTap(_:)))
@@ -142,6 +164,7 @@ final class RemoteScreenUIView: UIView, UIScrollViewDelegate, RTCVideoViewDelega
         let zoom = scroll.zoomScale
         scroll.zoomScale = 1
         content.frame = CGRect(origin: .zero, size: fit)
+        updatePointer()
         video.frame = content.bounds
         imageView.frame = content.bounds
         CATransaction.begin()
@@ -232,6 +255,76 @@ final class RemoteScreenUIView: UIView, UIScrollViewDelegate, RTCVideoViewDelega
             send(.scroll(dx: Double(d.x) * 2, dy: Double(d.y) * 2))
         default:
             break
+        }
+    }
+}
+
+// MARK: - Indirect trackpad
+
+/// Separate from the screen's pinch/zoom recognizers. Report incremental deltas
+/// so lifting a finger and starting a new stroke never resets the pointer.
+struct TrackpadSurface: UIViewRepresentable {
+    var move: (CGPoint, CGFloat) -> Void
+    var scroll: (CGPoint) -> Void
+    var click: (MouseButton) -> Void
+    var drag: (Bool) -> Void
+
+    func makeUIView(context: Context) -> Pad {
+        let view = Pad(frame: .zero)
+        view.input = self
+        return view
+    }
+
+    func updateUIView(_ view: Pad, context: Context) { view.input = self }
+
+    final class Pad: UIView {
+        var input: TrackpadSurface?
+        private var previous = CGPoint.zero
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isMultipleTouchEnabled = true
+            let tap = UITapGestureRecognizer(target: self, action: #selector(click(_:)))
+            let right = UITapGestureRecognizer(target: self, action: #selector(click(_:)))
+            right.numberOfTouchesRequired = 2
+            tap.require(toFail: right)
+            let pan = UIPanGestureRecognizer(target: self, action: #selector(onPan(_:)))
+            pan.maximumNumberOfTouches = 2
+            let hold = UILongPressGestureRecognizer(target: self, action: #selector(onHold(_:)))
+            hold.minimumPressDuration = 0.35
+            addGestureRecognizer(tap)
+            addGestureRecognizer(right)
+            addGestureRecognizer(pan)
+            addGestureRecognizer(hold)
+        }
+
+        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+        @objc private func click(_ g: UITapGestureRecognizer) {
+            input?.click(g.numberOfTouchesRequired == 2 ? .right : .left)
+        }
+
+        @objc private func onPan(_ g: UIPanGestureRecognizer) {
+            guard g.state == .began || g.state == .changed else { return }
+            let delta = g.translation(in: self)
+            g.setTranslation(.zero, in: self)
+            if g.numberOfTouches == 2 { input?.scroll(delta) }
+            else { input?.move(delta, bounds.width) }
+        }
+
+        @objc private func onHold(_ g: UILongPressGestureRecognizer) {
+            let p = g.location(in: self)
+            switch g.state {
+            case .began:
+                previous = p
+                input?.drag(true)
+            case .changed:
+                input?.move(CGPoint(x: p.x - previous.x, y: p.y - previous.y), bounds.width)
+                previous = p
+            case .ended, .failed, .cancelled:
+                input?.drag(false)
+            default: break
+            }
         }
     }
 }

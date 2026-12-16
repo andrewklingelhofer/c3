@@ -41,21 +41,7 @@ struct ControlBar: View {
     var body: some View {
         VStack(spacing: 10) {
             if working {
-                Button {
-                    Haptics.tap(.heavy)
-                    connection.send(.action(.stopAgent))
-                } label: {
-                    Label("Stop", systemImage: "stop.fill")
-                        .font(.rounded(.subheadline))
-                        .foregroundStyle(Palette.terracotta)
-                        .padding(.horizontal, 16)
-                        .frame(height: 36)
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .creamGlass(in: Capsule(), strength: compact ? 0.85 : 0.6, interactive: true)
-                .accessibilityLabel("Stop Skydive")
-                .transition(.opacity)
+                StopButton(connection: connection, compact: compact)
             }
 
             if let status {
@@ -285,5 +271,130 @@ private struct StartingRing: View {
                 withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) { spin = true }
             }
             .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Manual controls
+
+struct RemoteKeyboard: View {
+    let send: (InputEvent) -> Void
+    @State private var draft = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                TextField("Type on Mac", text: $draft)
+                    .focused($focused)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.send)
+                    .onSubmit(typeDraft)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 44)
+                    .background(Palette.surface, in: Capsule())
+                Button("Type", action: typeDraft)
+                    .font(.rounded(.subheadline))
+                    .frame(minWidth: 64, minHeight: 44)
+                    .background(Palette.mint, in: Capsule())
+                    .disabled(!canType)
+                if focused {
+                    Button { focused = false } label: {
+                        Image(systemName: "keyboard.chevron.compact.down")
+                            .frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Hide keyboard")
+                }
+            }
+            if draft.utf8.count > 4096 {
+                Text("Send up to 4 KB at a time.").font(.footnote)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(RemoteKey.allCases, id: \.self) { key in
+                        Button {
+                            Haptics.tap(.light)
+                            send(key.event)
+                        } label: {
+                            Text(key.title)
+                                .font(.rounded(.subheadline))
+                                .padding(.horizontal, 10)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 13))
+                        }
+                        .accessibilityLabel(key.accessibleTitle)
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Palette.ink)
+    }
+
+    private var canType: Bool { !draft.isEmpty && draft.utf8.count <= 4096 }
+
+    private func typeDraft() {
+        guard canType else { return }
+        send(.text(draft, method: .type, submit: false))
+        draft = ""
+        Haptics.tap(.light)
+    }
+}
+
+private extension RemoteKey {
+    var title: String {
+        switch self {
+        case .escape: "Esc"
+        case .tab: "Tab"
+        case .space: "Space"
+        case .delete: "⌫"
+        case .enter: "Return"
+        case .left: "←"
+        case .up: "↑"
+        case .down: "↓"
+        case .right: "→"
+        case .undo: "⌘Z"
+        case .redo: "⇧⌘Z"
+        case .selectAll: "⌘A"
+        case .cut: "⌘X"
+        case .copy: "⌘C"
+        case .paste: "⌘V"
+        case .find: "⌘F"
+        case .switchApp: "⌘Tab"
+        case .spotlight: "⌘Space"
+        }
+    }
+
+    var accessibleTitle: String {
+        switch self {
+        case .selectAll: "Select all"
+        case .switchApp: "Switch app"
+        case .enter: "Return"
+        default: rawValue.capitalized
+        }
+    }
+}
+
+
+struct StopButton: View {
+    let connection: HostConnection
+    var compact = false
+
+    var body: some View {
+        Button {
+            Haptics.tap(.heavy)
+            connection.send(.action(.stopAgent))
+        } label: {
+            Label("Stop", systemImage: "stop.fill")
+                .font(.rounded(.subheadline))
+                .foregroundStyle(Palette.terracotta)
+                .padding(.horizontal, 16)
+                .frame(height: 36)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .creamGlass(in: Capsule(), strength: compact ? 0.85 : 0.6, interactive: true)
+        .accessibilityLabel("Stop Skydive")
+        .transition(.opacity)
     }
 }
