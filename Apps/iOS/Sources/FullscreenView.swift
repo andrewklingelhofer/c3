@@ -3,12 +3,12 @@ import OtoniCore
 
 /// Full-screen player, like a video app: black, the Mac's screen edge to edge (letterboxed),
 /// no status bar or home indicator. Controls (close, status, a small voice pill) fade out after 3 s
-/// and come back on tap. Touch control works throughout (tap = click, etc.).
+/// and come back on tap. Voice and Stop stay available while in use. Touch control works throughout (tap = click, etc.).
 /// Rotating back to portrait exits when it was entered by rotating to landscape.
 struct FullscreenView: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject var connection: HostConnection
-    let audio: SessionAudio
+    @ObservedObject var audio: SessionAudio
     var exitOnPortrait = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -37,7 +37,7 @@ struct FullscreenView: View {
             .ignoresSafeArea()
             .simultaneousGesture(TapGesture().onEnded { showChrome() })
 
-            if chrome {
+            if chrome || audio.expanded || connection.skydive?.isWorking == true {
                 controls.transition(.opacity)
             }
         }
@@ -45,6 +45,10 @@ struct FullscreenView: View {
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .onAppear(perform: showChrome)
+        .onChange(of: audio.expanded) { _, _ in showChrome() }
+        .onChange(of: audio.voiceError) { _, _ in showChrome() }
+        .onChange(of: connection.skydive?.isWorking) { _, _ in showChrome() }
+        .onDisappear { hideTask?.cancel() }
         .onChange(of: verticalSizeClass) { _, c in
             if c == .regular, exitOnPortrait { dismiss() }
         }
@@ -83,6 +87,9 @@ struct FullscreenView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
+            .opacity(chrome ? 1 : 0)
+            .allowsHitTesting(chrome)
+            .accessibilityHidden(!chrome)
 
             Spacer(minLength: 0)
                 .allowsHitTesting(false)

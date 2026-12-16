@@ -12,7 +12,7 @@ Say what you need on your iPhone. Skydive by OpenAI takes over your Mac, clickin
 [![Join the beta](https://img.shields.io/badge/join_the_beta-536a48?style=flat-square)](https://otoni.app/?waitlist=1)
 [![macOS 26+](https://img.shields.io/badge/macOS-26%2B-545d55?style=flat-square&logo=apple&logoColor=white)](#try-it)
 [![iOS 26+](https://img.shields.io/badge/iOS-26%2B-545d55?style=flat-square&logo=apple&logoColor=white)](#try-it)
-[![Tests](https://github.com/ayush-goyal/otoni/actions/workflows/checks.yml/badge.svg)](https://github.com/ayush-goyal/otoni/actions/workflows/checks.yml)
+[![Tests](https://github.com/creedants/otoni/actions/workflows/checks.yml/badge.svg)](https://github.com/creedants/otoni/actions/workflows/checks.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-545d55?style=flat-square)](LICENSE)
 
 <br>
@@ -20,6 +20,14 @@ Say what you need on your iPhone. Skydive by OpenAI takes over your Mac, clickin
 <img src="docs/brand/hero.png" alt="Otoni on an iPhone, showing a live view of a Mac where Skydive is booking a train ticket." width="720">
 
 </div>
+
+## What changed in this fork
+
+This fork of [Otoni](https://github.com/ayush-goyal/otoni) improves microphone control on iPhone and iPad. The website and beta links above still point to the original project. [Build from source](#run-from-source) to try these changes.
+
+- The Mac starts its voice session only after the phone has permission and the microphone starts. Stopping or switching Macs cancels a pending request.
+- A call or Siri interruption ends the voice session. Tap the mic to start again. If access is denied, the mic control opens Settings.
+- In fullscreen, the mic stays visible while you talk and Stop stays within reach while Skydive works.
 
 ## What it does
 
@@ -40,7 +48,7 @@ Sign in with Apple or Google on both devices. Pair through iCloud or scan the QR
 You need a Mac with macOS 26 and Xcode 26 or later. Node.js 24 and pnpm 12.18.0 are only needed for the [relay](server/README.md) and the [website](web/README.md).
 
 ```sh
-git clone https://github.com/ayush-goyal/otoni.git && cd otoni
+git clone https://github.com/creedants/otoni.git && cd otoni
 swift test --package-path Packages/OtoniKit
 open Otoni.xcodeproj
 ```

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import OtoniCore
 
 /// Bottom controls (voice only): a Stop chip while Skydive works, a tiny status line, and the voice
@@ -7,10 +8,12 @@ import OtoniCore
 struct ControlBar: View {
     @ObservedObject var connection: HostConnection
     @ObservedObject var audio: SessionAudio
+    @Environment(\.openURL) private var openURL
     var preview = false
     var compact = false
 
     private var connected: Bool { preview || connection.phase == .streaming || connection.phase == .negotiating }
+    private var canTalk: Bool { preview || (connected && connection.voice?.available == true) }
     /// Connected to a Mac whose Otoni can't take live voice (too old).
     private var needsUpdate: Bool { !preview && connection.phase == .streaming && connection.voice?.available != true }
     private var expanded: Bool { PreviewState.current.expandedVoice || audio.expanded }
@@ -63,6 +66,14 @@ struct ControlBar: View {
                     .transition(.opacity)
             }
 
+            if let error = audio.voiceError, !audio.permissionDenied, !preview, canTalk {
+                Label(error, systemImage: "exclamationmark.circle")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(compact ? .white : Palette.terracotta)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+            }
+
             if needsUpdate {
                 Label("Update Otoni on your Mac", systemImage: "arrow.down.circle")
                     .font(.rounded(.subheadline, .medium))
@@ -71,16 +82,29 @@ struct ControlBar: View {
                     .frame(height: 46)
                     .creamGlass(in: Capsule(), strength: compact ? 0.85 : 0.6)
                     .transition(.opacity)
+            } else if audio.permissionDenied && !preview && canTalk {
+                Button {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                } label: {
+                    Label("Allow microphone in Settings", systemImage: "mic.slash.fill")
+                        .font(.rounded(.subheadline, .medium))
+                        .foregroundStyle(Palette.sageDeep)
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: 48)
+                }
+                .buttonStyle(.plain)
+                .creamGlass(in: Capsule(), strength: 0.85, interactive: true)
             } else {
                 VoiceBar(voice: audio.voice, expanded: expanded && !preparing, working: working,
                          preparing: preparing,
                          fakeLevels: PreviewState.current.expandedVoice, compact: compact)
-                    .opacity(connected ? 1 : 0.5)
+                    .opacity(canTalk ? 1 : 0.5)
                     .onTapGesture {
-                        guard connected else { return }
+                        guard canTalk else { return }
                         Haptics.tap(.medium)
                         audio.toggle()
                     }
+                    .disabled(!canTalk)
                     .accessibilityElement(children: .ignore)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityLabel(expanded ? "Stop talking to Skydive" : "Talk to Skydive")

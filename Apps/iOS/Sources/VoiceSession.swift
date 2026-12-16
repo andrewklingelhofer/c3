@@ -1,3 +1,4 @@
+import AVFoundation
 import Combine
 import Foundation
 import OtoniCore
@@ -13,33 +14,30 @@ import OtoniCore
 final class SessionAudio: ObservableObject {
     let voice = VoiceStreamer()
 
-    /// Talking to Skydive right now (the wide waveform bar).
-    @Published private(set) var expanded = false
-    /// The phone's mic is running.
-    @Published private(set) var listening = false
+    @Published private var capture = VoiceCapture()
     @Published private(set) var voiceError: String?
+    @Published private(set) var permissionDenied = false
+    var expanded: Bool { capture.expanded }
 
     private weak var connection: HostConnection?
-    private var active = true
-    private var starting = false
+    private var active = false
 
-    init() {
-        voice.$isStreaming.removeDuplicates().assign(to: &$listening)
-        voice.$error.removeDuplicates().assign(to: &$voiceError)
+    private var ready: Bool {
+        guard active, let connection, connection.voice?.available == true else { return false }
+        return connection.phase == .negotiating || connection.phase == .streaming
     }
 
-    /// Call whenever the connection, its voice status, or the scene phase changes.
     func sync(_ c: HostConnection?, active: Bool) {
-        if connection !== c { stop() }
+        if connection !== c {
+            stop()
+            voiceError = nil
+        }
         connection = c
         self.active = active
-        let ready = c.map { ($0.phase == .negotiating || $0.phase == .streaming) && $0.voice?.available == true } ?? false
-        if !active || !ready { stop() }
-        // The mic was cut off (e.g. a phone call) while we were talking: show it as stopped.
-        if expanded, !voice.isStreaming, !starting { stop() }
+        if !ready { stop() }
+        if active { permissionDenied = AVAudioApplication.shared.recordPermission == .denied }
     }
 
-    /// The only way to start or stop talking.
     func toggle() {
         expanded ? stop() : start()
     }
@@ -51,25 +49,37 @@ final class SessionAudio: ObservableObject {
     }
 
     private func start() {
-        guard let c = connection, active, c.voice?.available == true, !starting else { return }
-        starting = true
-        expanded = true
-        voice.onChunk = { [weak self] chunk in
-            guard let self, self.expanded else { return }
-            self.connection?.sendVoice(chunk)
-        }
-        c.beginVoice()
-        Task {
-            let ok = await voice.start()
-            starting = false
-            if !ok { stop() }
+        guard ready, let id = capture.request() else { return }
+        voiceError = nil
+        Task { [weak self] in
+            guard self?.capture.isPending(id) == true else { return }
+            let allowed = await AVAudioApplication.requestRecordPermission()
+            guard let self, capture.isPending(id) else { return }
+            permissionDenied = !allowed
+            guard allowed, ready, let connection else { stop(); return }
+
+            // No suspension between checking the request, starting capture and notifying the Mac.
+            do {
+                try voice.start(id: id, onChunk: { [weak self] chunk in
+                    guard let self, capture.isLive(id) else { return }
+                    self.connection?.sendVoice(chunk)
+                }, interrupted: { [weak self] in
+                    guard let self, capture.isLive(id) else { return }
+                    stop()
+                    voiceError = "Microphone interrupted. Tap the mic to resume."
+                })
+                guard capture.activate(id) else { voice.stop(); return }
+                connection.beginVoice()
+            } catch {
+                stop()
+                voiceError = error.localizedDescription
+            }
         }
     }
 
     private func stop() {
-        let wasTalking = expanded
-        expanded = false
-        if voice.isStreaming { voice.stop() }
-        if wasTalking { connection?.endVoice() }
+        guard expanded, capture.stop() else { return }
+        voice.stop()
+        connection?.endVoice()
     }
 }

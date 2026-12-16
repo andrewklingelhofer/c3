@@ -102,7 +102,7 @@ struct SessionHome: View {
             ZStack {
                 screenCard
                     .frame(maxHeight: .infinity, alignment: .center)
-                Captions(connection: connection, audio: audio, preview: isPreview)
+                Captions(connection: connection, preview: isPreview)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .padding(.horizontal, 20)
                     .padding(.bottom, 8)
@@ -357,7 +357,6 @@ struct StatusPill: View {
 /// Transient captions: Skydive's latest words, calm, fading ~4 s after they stop changing.
 struct Captions: View {
     @ObservedObject var connection: HostConnection
-    @ObservedObject var audio: SessionAudio
     var preview = false
 
     @State private var caption: String?
@@ -394,13 +393,6 @@ struct Captions: View {
                     .id(caption)
                     .transition(.opacity)
                     .accessibilityLabel("Skydive: \(caption)")
-            }
-            if let err = audio.voiceError {
-                Label(err, systemImage: "exclamationmark.circle")
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(Palette.terracotta)
-                    .lineLimit(2)
-                    .transition(.opacity)
             }
         }
         .multilineTextAlignment(.center)
