@@ -61,20 +61,44 @@ struct SessionHome: View {
 
     var body: some View {
         GeometryReader { geo in
-            if geo.size.width >= Self.splitMinimum && geo.size.height >= Self.splitMinimum {
-                // Split at the middle of the whole window (the Duo's hinge), not of the safe area.
-                let insets = geo.safeAreaInsets
-                let topHeight = max(0, (geo.size.height + insets.top + insets.bottom) / 2 - insets.top)
+            // Measure the whole window, not the safe area: the on-screen keyboard counts as bottom safe area,
+            // and the layout must not switch (and drop the text field's focus) when it slides up.
+            let insets = geo.safeAreaInsets
+            let fullWidth = geo.size.width + insets.leading + insets.trailing
+            let fullHeight = geo.size.height + insets.top + insets.bottom
+            if fullWidth >= Self.splitMinimum && fullHeight >= Self.splitMinimum {
+                let typing = insets.bottom > 120
+                // Portrait: split at the middle (the Duo's hinge). Landscape: the picture is wider than half
+                // the window is tall, so give it all the height the controls can spare.
+                let wide = fullWidth > fullHeight
+                let half = wide
+                    ? max(fullHeight / 2, min(fullWidth / aspect, fullHeight - insets.bottom - Self.wideControlsHeight))
+                    : fullHeight / 2
                 VStack(spacing: 0) {
-                    screenArea
-                        .frame(height: topHeight)
-                    dock(split: true)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    // The whole top half is the Mac screen, edge to edge and under the status bar.
+                    ZStack {
+                        Color.black
+                        screenCard(bare: true)
+                    }
+                    // Exactly the top half of the window: it starts above the safe area, at the screen's edge,
+                    // and the picture is centered in it.
+                    // With the keyboard up, the keys panel hugs the keyboard and the picture takes all the rest.
+                    .frame(width: fullWidth, height: typing ? nil : half)
+                    .frame(maxHeight: typing ? .infinity : nil)
+                    .padding(.top, -insets.top)
+                    .padding(.leading, -insets.leading)
+                    // In landscape the pill shares the control row, which only exists while the screen is live.
+                    if !canGoFullscreen || (!wide && !typing) {
+                        StatusPill(connection: connection, pasteLink: $pasteLink, scanning: $scanning, preview: isPreview)
+                            .padding(.top, 10)
+                    }
+                    dock(split: true, wide: wide)
+                        .frame(maxWidth: .infinity, maxHeight: typing ? nil : .infinity, alignment: .top)
                 }
             } else {
                 screenArea
                     .safeAreaInset(edge: .bottom, spacing: 0) {
-                        dock(split: false)
+                        dock(split: false, wide: false)
                             .frame(maxWidth: .infinity)
                     }
             }
@@ -119,19 +143,54 @@ struct SessionHome: View {
             StatusPill(connection: connection, pasteLink: $pasteLink, scanning: $scanning, preview: isPreview)
                 .padding(.horizontal, 20)
                 .padding(.top, 6)
-            screenCard
+            screenCard(bare: false)
                 .frame(maxHeight: .infinity, alignment: .center)
         }
     }
 
-    private func dock(split: Bool) -> some View {
+    /// Height kept for the controls in the wide split layout: one row of buttons and a short trackpad.
+    private static let wideControlsHeight: CGFloat = 214
+
+    /// `wide`: landscape split. The Mac name shares the row with the mode switch, to leave height for the picture.
+    private func dock(split: Bool, wide: Bool) -> some View {
         VStack(spacing: 10) {
             if canGoFullscreen {
-                Picker("Control mode", selection: $mode) {
-                    Text("Trackpad").tag(Mode.trackpad)
-                    Text("Keys").tag(Mode.keys)
+                HStack(spacing: 10) {
+                    if wide {
+                        StatusPill(connection: connection, pasteLink: $pasteLink, scanning: $scanning, preview: isPreview)
+                    }
+                    Picker("Control mode", selection: $mode) {
+                        Text("Trackpad").tag(Mode.trackpad)
+                        Text("Keys").tag(Mode.keys)
+                    }
+                    .pickerStyle(.segmented)
+                    if !isPreview {
+                        Button {
+                            Haptics.tap(.medium)
+                            connection.setMic(!connection.micLive)
+                        } label: {
+                            Image(systemName: connection.micLive ? "mic.fill" : "mic.slash")
+                                .foregroundStyle(connection.micLive ? .white : Palette.ink)
+                                .frame(width: 44, height: 34)
+                                .background(connection.micLive ? Palette.terracotta : Palette.surface, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Microphone to Mac")
+                        .accessibilityValue(connection.micLive ? "On" : "Off")
+                        Button {
+                            Haptics.tap(.medium)
+                            connection.setSound(!connection.soundOn)
+                        } label: {
+                            Image(systemName: connection.soundOn ? "speaker.wave.2.fill" : "speaker.slash")
+                                .foregroundStyle(connection.soundOn ? .white : Palette.ink)
+                                .frame(width: 44, height: 34)
+                                .background(connection.soundOn ? Palette.sageDeep : Palette.surface, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Mac sound")
+                        .accessibilityValue(connection.soundOn ? "On" : "Off")
+                    }
                 }
-                .pickerStyle(.segmented)
                 .padding(.horizontal, 18)
             }
             if !canGoFullscreen {
@@ -143,7 +202,7 @@ struct SessionHome: View {
                     .multilineTextAlignment(.center)
                     .padding()
             } else if mode == .trackpad {
-                trackpad(fill: split)
+                trackpad(fill: split, short: wide)
                     .overlay(alignment: leftHanded ? .topLeading : .topTrailing) {
                         Button {
                             precision.toggle()
@@ -161,13 +220,13 @@ struct SessionHome: View {
                     .padding(.horizontal, 18)
                     .padding(.bottom, 8)
             } else {
-                RemoteKeyboard(send: sendInput)
+                RemoteKeyboard(send: sendInput, autoFocus: split)
                     .padding(.horizontal, 18)
                     .padding(.bottom, 8)
             }
         }
         .padding(.top, split ? 12 : 0)
-        .frame(maxWidth: split ? 760 : 560)
+        .frame(maxWidth: wide ? .infinity : split ? 760 : 560)
         .onChange(of: mode) { _, _ in
             releaseDrag()
             Haptics.tap(.light)
@@ -176,7 +235,7 @@ struct SessionHome: View {
         .onDisappear { releaseDrag() }
     }
 
-    private func trackpad(fill: Bool) -> some View {
+    private func trackpad(fill: Bool, short: Bool = false) -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(pointer.dragging ? Palette.mint : Palette.surface)
@@ -205,7 +264,7 @@ struct SessionHome: View {
                 Haptics.tap(.medium)
             }, refreshRate: { connection.maximumFramesPerSecond = $0 })
         }
-        .frame(minHeight: 148, maxHeight: fill ? .infinity : 148)
+        .frame(minHeight: short ? 110 : 148, maxHeight: fill ? .infinity : 148)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Mac trackpad")
         .accessibilityAction(named: "Move left") { nudge(-1, 0) }
@@ -240,9 +299,10 @@ struct SessionHome: View {
         return 16.0 / 10.0
     }
 
-    private var screenCard: some View {
-        let outer = RoundedRectangle(cornerRadius: 24, style: .continuous)
-        let inner = RoundedRectangle(cornerRadius: 17, style: .continuous)
+    /// `bare`: no card around the picture, for the split layout where the screen fills its half.
+    private func screenCard(bare: Bool) -> some View {
+        let outer = RoundedRectangle(cornerRadius: bare ? 0 : 24, style: .continuous)
+        let inner = RoundedRectangle(cornerRadius: bare ? 0 : 17, style: .continuous)
         return ZStack {
             Group {
                 if isPreview {
@@ -275,12 +335,12 @@ struct SessionHome: View {
             screenOverlay
         }
         .aspectRatio(aspect, contentMode: .fit)
-        .padding(7)
-        .background(outer.fill(.white.opacity(0.75)))
-        .overlay(outer.strokeBorder(.white, lineWidth: 1))
-        .shadow(color: Palette.shadow.opacity(0.25), radius: 22, y: 12)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 12)
+        .padding(bare ? 0 : 7)
+        .background(outer.fill(.white.opacity(bare ? 0 : 0.08)))
+        .overlay(outer.strokeBorder(.white.opacity(bare ? 0 : 0.14), lineWidth: 1))
+        .shadow(color: Palette.shadow.opacity(bare ? 0 : 0.25), radius: 22, y: 12)
+        .padding(.horizontal, bare ? 0 : 10)
+        .padding(.vertical, bare ? 0 : 12)
         .overlay(alignment: .bottom) {
             if let notice = connection.statusNotice {
                 Text(notice)
@@ -517,6 +577,7 @@ private struct ConnectionDetails: View {
     @AppStorage("tailscaleOnly") private var tailscaleOnly = false
     @AppStorage("lowDataScreen") private var lowData = false
     @AppStorage("adaptiveVideo") private var adaptive = true
+    @AppStorage("sharpVideo") private var sharp = true
     @AppStorage("pointerSpeed") private var speed = 1.0
     @AppStorage("leftHanded") private var leftHanded = false
 
@@ -563,6 +624,7 @@ private struct ConnectionDetails: View {
                     Toggle("Tailscale only", isOn: $tailscaleOnly)
                     Toggle("JPEG snapshots", isOn: $lowData)
                     Toggle("Adaptive video", isOn: $adaptive).disabled(lowData)
+                    Toggle("Sharp video (more data)", isOn: $sharp).disabled(lowData)
                     Button("Reconnect with these settings") {
                         dismiss()
                         connection.connect()

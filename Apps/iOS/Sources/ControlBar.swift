@@ -6,9 +6,18 @@ import OtoniCore
 
 struct RemoteKeyboard: View {
     let send: (InputEvent) -> Void
+    /// Bring up the on-screen keyboard as soon as the panel shows (large layouts, where it has room).
+    var autoFocus = false
     @AppStorage("keyProfile") private var profile = KeyProfile.standard
     @AppStorage("pinnedKeys") private var pinned = ""
     @State private var draft = ""
+    /// Send each key to the Mac as it is typed, instead of a line at a time with the Type button.
+    @AppStorage("liveTyping") private var live = true
+    /// Live typing: the text the Mac has received from the field so far.
+    @State private var mirrored = ""
+    /// Live typing keeps this invisible character at the start of the field, so Backspace still registers
+    /// when the field looks empty.
+    private static let anchor = "\u{200B}"
     @FocusState private var focused: Bool
     @FocusState private var forwarding: Bool
     @State private var keyboardEnabled = false
@@ -33,6 +42,7 @@ struct RemoteKeyboard: View {
                         focused = false
                         DispatchQueue.main.async { forwarding = true }
                     }
+                    Toggle("Send keys as you type", isOn: $live)
                     Picker("Shortcut row", selection: $profile) {
                         ForEach(KeyProfile.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
@@ -42,56 +52,47 @@ struct RemoteKeyboard: View {
                     Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44)
                 }
                 .accessibilityLabel("Shortcut row, \(profile.rawValue)")
-                TextField("Type on Mac", text: $draft)
+                TextField(live ? "" : "Type on Mac", text: $draft)
                     .focused($focused)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.send)
-                    .onSubmit(typeDraft)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 44)
-                    .background(Palette.surface, in: Capsule())
-                Button("Type", action: typeDraft)
-                    .font(.rounded(.subheadline))
-                    .frame(minWidth: 64, minHeight: 44)
-                    .background(Palette.mint, in: Capsule())
-                    .disabled(!canType)
-                if focused {
-                    Button { focused = false } label: {
-                        Image(systemName: "keyboard.chevron.compact.down")
+                    .onSubmit {
+                        guard live else { return typeDraft() }
+                        send(.key(key: .named(.return), modifiers: []))
+                        resetLive()
+                        // Return closes the keyboard; keep typing.
+                        DispatchQueue.main.async { focused = true }
+                    }
+                    .onChange(of: draft) { _, new in if live { mirror(new) } }
+                    .padding(.horizontal, live ? 0 : 14)
+                    .frame(minHeight: live ? 0 : 44)
+                    .background(Palette.surface.opacity(live ? 0 : 1), in: Capsule())
+                    // Live typing needs the field only to hold the keyboard: keep it, but out of sight.
+                    .frame(width: live ? 1 : nil, height: live ? 1 : nil)
+                    .clipped()
+                    .opacity(live ? 0.02 : 1)
+                    .accessibilityHidden(live)
+                if live { shortcutRow }
+                if !live {
+                    Button("Type", action: typeDraft)
+                        .font(.rounded(.subheadline))
+                        .frame(minWidth: 64, minHeight: 44)
+                        .background(Palette.mint, in: Capsule())
+                        .disabled(!canType)
+                }
+                if focused || live {
+                    Button { focused.toggle() } label: {
+                        Image(systemName: focused ? "keyboard.chevron.compact.down" : "keyboard")
                             .frame(width: 44, height: 44)
                     }
-                    .accessibilityLabel("Hide keyboard")
+                    .accessibilityLabel(focused ? "Hide keyboard" : "Show keyboard")
                 }
             }
             if draft.utf8.count > 4096 {
                 Text("Send up to 4 KB at a time.").font(.footnote)
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(profile.keys(pinned: pinned), id: \.self) { key in
-                        Button {
-                            Haptics.tap(.light)
-                            send(key.event)
-                        } label: {
-                            Text(key.title)
-                                .font(.rounded(.subheadline))
-                                .padding(.horizontal, 10)
-                                .frame(minWidth: 44, minHeight: 44)
-                                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 13))
-                        }
-                        .accessibilityLabel(key.accessibleTitle)
-                        .contextMenu {
-                            let values = pinned.split(separator: ",").map(String.init)
-                            let isPinned = values.contains(key.rawValue)
-                            Button(isPinned ? "Unpin" : "Pin to front") {
-                                let updated = isPinned ? values.filter { $0 != key.rawValue } : [key.rawValue] + values
-                                pinned = updated.joined(separator: ",")
-                            }
-                        }
-                    }
-                }
-            }
+            if !live { shortcutRow }
         }
         .buttonStyle(.plain)
         .foregroundStyle(Palette.ink)
@@ -104,6 +105,68 @@ struct RemoteKeyboard: View {
         .onChange(of: forwarding) { _, enabled in if !enabled { keyboardEnabled = false } }
         .onChange(of: scenePhase) { _, phase in if phase != .active { keyboardEnabled = false } }
         .onDisappear { keyboardEnabled = false }
+        .onAppear {
+            if live { resetLive() }
+            if autoFocus { focused = true }
+        }
+        .onChange(of: live) { _, on in
+            if on { resetLive() } else { draft = "" }
+        }
+    }
+
+    private var shortcutRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(profile.keys(pinned: pinned), id: \.self) { key in
+                    Button {
+                        Haptics.tap(.light)
+                        send(key.event)
+                    } label: {
+                        Text(key.title)
+                            .font(.rounded(.subheadline))
+                            .padding(.horizontal, 10)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 13))
+                    }
+                    .accessibilityLabel(key.accessibleTitle)
+                    .contextMenu {
+                        let values = pinned.split(separator: ",").map(String.init)
+                        let isPinned = values.contains(key.rawValue)
+                        Button(isPinned ? "Unpin" : "Pin to front") {
+                            let updated = isPinned ? values.filter { $0 != key.rawValue } : [key.rawValue] + values
+                            pinned = updated.joined(separator: ",")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Live typing
+
+    private func resetLive() {
+        mirrored = ""
+        draft = Self.anchor
+    }
+
+    /// Sends the Mac the difference between what it has and what the field holds now: Backspace for what
+    /// was removed, then the new characters.
+    private func mirror(_ text: String) {
+        let body = text.replacingOccurrences(of: Self.anchor, with: "")
+        if !text.hasPrefix(Self.anchor) {
+            // Backspace in a field that looks empty removes the anchor.
+            if body == mirrored, mirrored.isEmpty { send(.key(key: .named(.delete), modifiers: [])) }
+            draft = Self.anchor + body
+        }
+        guard body != mirrored else { return }
+        let old = Array(mirrored), new = Array(body)
+        var same = 0
+        while same < old.count, same < new.count, old[same] == new[same] { same += 1 }
+        for _ in same..<old.count { send(.key(key: .named(.delete), modifiers: [])) }
+        if same < new.count { send(.text(String(new[same...]), submit: false)) }
+        mirrored = body
+        // Keep the field short; the Mac already has the text.
+        if body.count > 120 { resetLive() }
     }
 
     private func forward(_ press: KeyPress) -> KeyPress.Result {

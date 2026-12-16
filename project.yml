@@ -79,6 +79,7 @@ targets:
           - CFBundleURLName: com.andrewklingelhofer.c3direct.pair
             CFBundleURLSchemes: [c3direct]
         NSLocalNetworkUsageDescription: C3 connects to your Mac on your local network.
+        NSMicrophoneUsageDescription: When you turn the microphone on, C3 sends your voice to your paired Mac as live audio input. C3 does not record or store it.
         NSCameraUsageDescription: Scan the QR code displayed by C3 on your Mac to pair this device. C3 does not record or upload camera video.
         ITSAppUsesNonExemptEncryption: false
     settings:

@@ -10,7 +10,7 @@ struct C3App: App {
         WindowGroup {
             HomeView()
                 .environmentObject(model)
-                .preferredColorScheme(.light)
+                .preferredColorScheme(.dark)
                 .tint(Palette.sageDeep)
                 .onChange(of: scenePhase, initial: true) { _, phase in
                     guard phase == .active else { return }

@@ -33,7 +33,9 @@ open C3.xcodeproj
 ## Controls
 
 - **Trackpad** moves the pointer. Tap to click, hold and drag, scroll with two fingers or tap with two fingers to right-click. Tap the scope for precision.
-- **Keys** sends text when you tap **Type**. Hold a shortcut to pin it. Use the sliders menu to forward a hardware keyboard while the control has focus. ⌘V pastes the Mac’s existing clipboard contents. C3 does not read or sync the clipboard.
+- **Keys** opens the keyboard and sends each key to the Mac as you type. Turn off **Send keys as you type** in the sliders menu to send a line at a time with **Type**. Hold a shortcut to pin it. Use the sliders menu to forward a hardware keyboard while the control has focus. ⌘V pastes the Mac’s existing clipboard contents. C3 does not read or sync the clipboard.
+- The microphone button sends the phone's microphone to the Mac as live audio. C3 plays it into a virtual audio device (install [BlackHole 2ch](https://github.com/ExistentialAudio/BlackHole) and select it as the input in the Mac app that should hear you). The speaker button plays the Mac's sound on the phone. Both are mono, off by default and stop when C3 leaves the foreground.
+- On an open iPhone Duo or an iPad, the Mac screen takes the top half and the controls the bottom half. In landscape the screen takes more.
 - Tap the screen preview for full-screen touch control. Pinch to zoom. Open **Connection & Controls** to switch displays, tune pointer speed or use JPEG snapshots instead of H.264 video.
 - **Disconnect** ends the session. **Remove** on the Mac revokes a device. Closing the window keeps the Mac host in the menu bar. **Quit C3** to stop it.
 

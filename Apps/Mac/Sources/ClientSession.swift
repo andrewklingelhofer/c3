@@ -15,6 +15,9 @@ final class ClientSession: Identifiable {
     private var approval: PairingApproval?
     private let injector: InputInjector
     private let hostInfo: () -> HostInfo
+    private var micProblemSent = false
+    /// The phone asked for the Mac's sound. Kept across screen restarts.
+    private var wantsHostAudio = false
 
     private(set) var deviceId: String?
     private(set) var deviceName: String?
@@ -142,6 +145,15 @@ final class ClientSession: Identifiable {
             glance?.requestKeyframe()
         case .input(let e):
             if case .ping(let t) = e { send(.hostEvent(.pong(sentAt: t))) } else if glance != nil { injector.handle(e) }
+        case .audio(let chunk):
+            guard chunk.isSupported else { return }
+            if let problem = MainActor.assumeIsolated({ MicSink.shared.play(chunk) }), !micProblemSent {
+                micProblemSent = true
+                send(.hostEvent(.notice(problem)))
+            }
+        case .hostAudio(let on):
+            wantsHostAudio = on
+            glance?.sendsAudio = on
         case .bye:
             channel.close()
         case .hostInfo, .frame, .video, .hostEvent:
@@ -173,6 +185,11 @@ final class ClientSession: Identifiable {
             guard let self, let g, self.glance === g else { return }
             self.send(.video(chunk))
         }
+        g.onAudio = { [weak self, weak g] chunk in
+            guard let self, let g, self.glance === g else { return }
+            self.send(.audio(chunk))
+        }
+        g.sendsAudio = wantsHostAudio
         injector.onNotice = { [weak self] text in DispatchQueue.main.async { self?.send(.hostEvent(.notice(text))) } }
         startup = Task { @MainActor in
             guard self.glance === g, !Task.isCancelled else { return }

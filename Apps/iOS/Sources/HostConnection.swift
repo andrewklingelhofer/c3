@@ -43,6 +43,13 @@ final class HostConnection: ObservableObject {
     private var policy = SessionPolicy()
     private var recovering = false
     private var pairingRetries = 0
+    private let mic = MicStreamer()
+    private var audioSeq = 0
+    /// The phone's microphone is streaming to the Mac.
+    @Published private(set) var micLive = false
+    private let speaker = MacSoundPlayer()
+    /// The Mac's sound plays on this phone. Remembered between connections.
+    @Published private(set) var soundOn = UserDefaults.standard.bool(forKey: "macSound")
     /// Set by the trackpad view from the screen it is shown on; paces batched pointer motion.
     var maximumFramesPerSecond = 60
     private var startedAt = DispatchTime.now()
@@ -246,6 +253,9 @@ final class HostConnection: ObservableObject {
         latestJPEG = nil
         pingTimer?.invalidate()
         pingTimer = nil
+        mic.stop()
+        micLive = false
+        speaker.stop()
         hostInfo = nil
         notice = nil
         route = nil
@@ -350,7 +360,9 @@ final class HostConnection: ObservableObject {
             phase = .failed(reason ?? "Your Mac ended the session.")
             allowAutomaticConnect = false
             teardown()
-        case .startGlance, .frameAck, .input, .requestKeyframe:
+        case .audio(let chunk):
+            if soundOn, chunk.isSupported { speaker.play(chunk) }
+        case .startGlance, .frameAck, .input, .requestKeyframe, .hostAudio:
             break
         }
     }
@@ -392,10 +404,12 @@ final class HostConnection: ObservableObject {
     /// Stream H.264 over the same encrypted channel, or use JPEG snapshots on request.
     private func startGlance() {
         media = activeLowData ? .glance : .live
-        var request = activeLowData ? GlanceRequest() : .socketVideo
+        let sharp = UserDefaults.standard.object(forKey: "sharpVideo") as? Bool ?? true
+        var request = activeLowData ? GlanceRequest() : sharp ? .sharpVideo : .socketVideo
         request.displayId = selectedDisplay
         request.adaptive = !activeLowData && (UserDefaults.standard.object(forKey: "adaptiveVideo") as? Bool ?? true)
         sendSession(.startGlance(request))
+        if soundOn { sendSession(.hostAudio(true)) }
         after(5) { $0.transportLost("The Mac did not send a usable screen. Check Screen Recording access.") }
     }
 
@@ -423,6 +437,46 @@ final class HostConnection: ObservableObject {
         guard var s = secure, let wire = try? s.seal(message) else { return }
         secure = s
         channel?.send(wire)
+    }
+
+    // MARK: Mac sound
+
+    func setSound(_ on: Bool) {
+        soundOn = on
+        UserDefaults.standard.set(on, forKey: "macSound")
+        if !on { speaker.stop() }
+        sendSession(.hostAudio(on))
+    }
+
+    // MARK: Microphone
+
+    /// Starts or stops sending this phone's microphone to the Mac. Audio only flows while the screen is live.
+    func setMic(_ on: Bool) {
+        guard on != micLive else { return }
+        guard on else {
+            mic.stop()
+            micLive = false
+            return
+        }
+        guard secure != nil, phase == .streaming else { return }
+        let token = attempt
+        Task { [weak self] in
+            guard await MicStreamer.requestPermission() else {
+                self?.notice = "Allow microphone access for C3 in Settings to talk to your Mac."
+                return
+            }
+            guard let self, self.attempt == token, self.secure != nil else { return }
+            do {
+                try self.mic.start { [weak self] pcm in
+                    guard let self, self.micLive, self.secure != nil else { return }
+                    self.audioSeq += 1
+                    self.sendSession(.audio(AudioChunk(seq: self.audioSeq, pcm: pcm)))
+                }
+                self.micLive = true
+            } catch {
+                self.notice = "Could not start the microphone: \(error.localizedDescription)"
+            }
+        }
     }
 
     // MARK: Input

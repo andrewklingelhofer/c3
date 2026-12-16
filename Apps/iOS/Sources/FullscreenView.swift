@@ -69,7 +69,7 @@ struct FullscreenView: View {
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .creamGlass(in: Circle(), tint: .white, strength: 0.85, interactive: true)
+                .creamGlass(in: Circle(), strength: 0.85, interactive: true)
                 .accessibilityLabel("Close")
 
                 Spacer()
@@ -80,7 +80,7 @@ struct FullscreenView: View {
                     .monospacedDigit()
                     .padding(.horizontal, 12)
                     .frame(height: 32)
-                    .creamGlass(in: Capsule(), tint: .white, strength: 0.85)
+                    .creamGlass(in: Capsule(), strength: 0.85)
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
