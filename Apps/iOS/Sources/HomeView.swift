@@ -44,6 +44,8 @@ struct SessionHome: View {
     @State private var pointer = RemotePointer()
     @AppStorage("pointerSpeed") private var pointerSpeed = 1.0
     @State private var precision = false
+    /// Magnification of the Mac picture on this phone, set by pinching the trackpad. The Mac is unchanged.
+    @State private var zoom: CGFloat = 1
     @AppStorage("leftHanded") private var leftHanded = false
     @State private var fullscreen = false
     /// Full screen was entered by rotating to landscape, so rotating back exits it.
@@ -76,7 +78,9 @@ struct SessionHome: View {
                     : fullHeight / 2
                 VStack(spacing: 0) {
                     // The whole top half is the Mac screen, edge to edge and under the status bar.
-                    ZStack {
+                    // Portrait: the picture sits at the bottom of its half, so the spare height is at the top,
+                    // under the clock and status icons, and they don't cover the Mac's menu bar.
+                    ZStack(alignment: wide ? .center : .bottom) {
                         Color.black
                         screenCard(bare: true)
                     }
@@ -116,6 +120,7 @@ struct SessionHome: View {
         .onChange(of: connection.phase) { _, phase in
             if phase == .streaming && verticalSizeClass == .compact { enterByRotation() }
             if phase != .streaming {
+                zoom = 1
                 releaseDrag()
                 mode = .trackpad
                 pointer = RemotePointer()
@@ -250,7 +255,8 @@ struct SessionHome: View {
             .foregroundStyle(Palette.ink)
             .allowsHitTesting(false)
             TrackpadSurface(move: { delta, width in
-                let scale = precision ? 0.25 : pointerSpeed
+                // Zoomed in, the same finger travel covers less of the Mac, so it looks the same on the phone.
+                let scale = (precision ? 0.25 : pointerSpeed) / Double(zoom)
                 sendInput(pointer.move(dx: Double(delta.x) * scale, dy: Double(delta.y) * scale,
                                        width: Double(width), aspect: Double(aspect)))
             }, scroll: { delta, began in
@@ -262,7 +268,12 @@ struct SessionHome: View {
             }, drag: { down in
                 pointer.setDragging(down).forEach(sendInput)
                 Haptics.tap(.medium)
-            }, refreshRate: { connection.maximumFramesPerSecond = $0 })
+            }, refreshRate: { connection.maximumFramesPerSecond = $0 },
+               zoom: { change in
+                let next = min(5, max(1, zoom * change))
+                // Snap back to the whole screen near 1x.
+                zoom = next < 1.04 ? 1 : next
+            })
         }
         .frame(minHeight: short ? 110 : 148, maxHeight: fill ? .infinity : 148)
         .accessibilityElement(children: .ignore)
@@ -311,7 +322,7 @@ struct SessionHome: View {
                     RemoteScreenView(image: connection.glanceImage,
                                      sink: connection.media == .live ? connection.videoSink : nil,
                                      sinkSize: connection.videoSize, interactive: false,
-                                     pointer: mode == .trackpad ? pointer : nil)
+                                     pointer: mode == .trackpad ? pointer : nil, zoom: zoom)
                         .id(connection.attempt)
                 }
             }

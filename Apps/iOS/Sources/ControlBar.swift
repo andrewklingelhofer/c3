@@ -10,6 +10,8 @@ struct RemoteKeyboard: View {
     var autoFocus = false
     @AppStorage("keyProfile") private var profile = KeyProfile.standard
     @AppStorage("pinnedKeys") private var pinned = ""
+    @AppStorage("customKeys") private var customKeys = "[]"
+    @State private var editingKeys = false
     @State private var draft = ""
     /// Send each key to the Mac as it is typed, instead of a line at a time with the Type button.
     @AppStorage("liveTyping") private var live = true
@@ -43,6 +45,7 @@ struct RemoteKeyboard: View {
                         DispatchQueue.main.async { forwarding = true }
                     }
                     Toggle("Send keys as you type", isOn: $live)
+                    Button("Custom shortcuts…") { editingKeys = true }
                     Picker("Shortcut row", selection: $profile) {
                         ForEach(KeyProfile.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
@@ -105,6 +108,7 @@ struct RemoteKeyboard: View {
         .onChange(of: forwarding) { _, enabled in if !enabled { keyboardEnabled = false } }
         .onChange(of: scenePhase) { _, phase in if phase != .active { keyboardEnabled = false } }
         .onDisappear { keyboardEnabled = false }
+        .sheet(isPresented: $editingKeys) { CustomKeysEditor().preferredColorScheme(.dark) }
         .onAppear {
             if live { resetLive() }
             if autoFocus { focused = true }
@@ -117,6 +121,25 @@ struct RemoteKeyboard: View {
     private var shortcutRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
+                ForEach(CustomKey.decode(customKeys)) { key in
+                    Button {
+                        Haptics.tap(.light)
+                        if let event = key.event { send(event) }
+                    } label: {
+                        Text(key.title)
+                            .font(.rounded(.subheadline))
+                            .padding(.horizontal, 10)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .background(Palette.sageDeep.opacity(0.35), in: RoundedRectangle(cornerRadius: 13))
+                    }
+                    .accessibilityLabel(key.label.isEmpty ? key.symbols : "\(key.label), \(key.symbols)")
+                    .contextMenu {
+                        Button("Edit custom shortcuts…") { editingKeys = true }
+                        Button("Remove", role: .destructive) {
+                            customKeys = CustomKey.encode(CustomKey.decode(customKeys).filter { $0.id != key.id })
+                        }
+                    }
+                }
                 ForEach(profile.keys(pinned: pinned), id: \.self) { key in
                     Button {
                         Haptics.tap(.light)

@@ -47,6 +47,8 @@ final class InputInjector {
         for button in buttonsDown { postMouse(button, down: false, at: currentLocation()) }
         buttonsDown.removeAll()
         lastClick = nil
+        // Never leave a modifier held after a session ends.
+        for m in Self.modifierKeys { postModifier(m.code, down: false, flags: []) }
     }
 
     private func process(_ event: InputEvent) {
@@ -139,12 +141,35 @@ final class InputInjector {
             if case .character(let s) = key, modifiers.isEmpty { sequencer.submit(.text(s, submit: false)) }
             return
         }
-        let flags = Self.flags(modifiers)
+        // Press and release the modifier keys themselves around the key. Flags on the key events alone can
+        // leave macOS believing a modifier is still held (Control stuck down turns every click into a right click).
+        let held = Self.modifierKeys.filter { modifiers.contains($0.modifier) }
+        var flags = CGEventFlags()
+        for m in held {
+            flags.insert(m.flag)
+            postModifier(m.code, down: true, flags: flags)
+        }
         for down in [true, false] {
             let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down)
             e?.flags = flags
             e?.post(tap: .cghidEventTap)
         }
+        for m in held.reversed() {
+            flags.remove(m.flag)
+            postModifier(m.code, down: false, flags: flags)
+        }
+    }
+
+    private static let modifierKeys: [(modifier: Modifier, code: CGKeyCode, flag: CGEventFlags)] = [
+        (.function, 63, .maskSecondaryFn), (.control, 59, .maskControl), (.option, 58, .maskAlternate),
+        (.shift, 56, .maskShift), (.command, 55, .maskCommand),
+    ]
+
+    private func postModifier(_ code: CGKeyCode, down: Bool, flags: CGEventFlags) {
+        let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down)
+        e?.type = .flagsChanged
+        e?.flags = flags
+        e?.post(tap: .cghidEventTap)
     }
 
     private func typeChunk(_ units: [UInt16]) {

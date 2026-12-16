@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		050A880A28F6651C418029DF /* C3App.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF6C0775AE54918AE2A3D1B7 /* C3App.swift */; };
+		070D34B764470C4F7EEE0015 /* CustomKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB22EA9252FDA462B25A82CB /* CustomKeys.swift */; };
 		09263A04ABBFA65341D90CEE /* Onboarding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10734437C060A45919E77911 /* Onboarding.swift */; };
 		09FD727F956AFC88D0DDB504 /* OtoniCore in Frameworks */ = {isa = PBXBuildFile; productRef = BF4C50D85806055F67D5D0BE /* OtoniCore */; };
 		0F241B88621701A13651D06C /* PairingApproval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86B3A1452A1ED82C22F2D58A /* PairingApproval.swift */; };
@@ -90,6 +91,7 @@
 		E26BEB628773A01746C0CABA /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		E36ECA80AD13ABF72FEC9856 /* DragHelperPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DragHelperPanel.swift; sourceTree = "<group>"; };
 		E76FFDC47490820E46E9F089 /* GlanceStreamer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlanceStreamer.swift; sourceTree = "<group>"; };
+		FB22EA9252FDA462B25A82CB /* CustomKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomKeys.swift; sourceTree = "<group>"; };
 		FB688D4D881554E5EC1FC780 /* HostController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -129,6 +131,7 @@
 				CF6C0775AE54918AE2A3D1B7 /* C3App.swift */,
 				05EF09DC77289D63A6D114B2 /* ClientIdentity.swift */,
 				991ABBE0C80BD572E5578895 /* ControlBar.swift */,
+				FB22EA9252FDA462B25A82CB /* CustomKeys.swift */,
 				6A8D8E01CEC4CA3D7EC8809F /* FullscreenView.swift */,
 				E26BEB628773A01746C0CABA /* HomeView.swift */,
 				4E58F4F2815A41C92B9BB951 /* HostConnection.swift */,
@@ -365,6 +368,7 @@
 				050A880A28F6651C418029DF /* C3App.swift in Sources */,
 				D5BB9219156130CE385E5DE3 /* ClientIdentity.swift in Sources */,
 				61395BAE029850D5CA31B9F0 /* ControlBar.swift in Sources */,
+				070D34B764470C4F7EEE0015 /* CustomKeys.swift in Sources */,
 				C24440C49DBDC04366FFEEA1 /* FullscreenView.swift in Sources */,
 				F24D1B6F3329805E6D9D21F2 /* HomeView.swift in Sources */,
 				9C68265214047C4ECA1FF37F /* HostConnection.swift in Sources */,
