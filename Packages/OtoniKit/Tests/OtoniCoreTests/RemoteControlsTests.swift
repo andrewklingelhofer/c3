@@ -35,3 +35,16 @@ final class RemoteControlsTests: XCTestCase {
         }
     }
 }
+
+extension RemoteControlsTests {
+    func testShortcutPinsAreStableAndNeverDuplicateKeys() {
+        for profile in KeyProfile.allCases {
+            let keys = profile.keys(pinned: "save,enter,save,unknown")
+            XCTAssertEqual(Array(keys.prefix(2)), [.save, .enter])
+            XCTAssertEqual(keys.count, RemoteKey.allCases.count)
+            XCTAssertEqual(Set(keys), Set(RemoteKey.allCases))
+        }
+        XCTAssertEqual(KeyProfile.terminal.keys(pinned: "").first, .escape)
+        XCTAssertEqual(RemoteKey.interrupt.event, .key(key: .character("c"), modifiers: [.control]))
+    }
+}

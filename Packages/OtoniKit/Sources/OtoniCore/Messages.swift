@@ -126,6 +126,9 @@ public struct GlanceRequest: Codable, Equatable, Sendable {
     public var maxLongEdge: Int
     public var maxFramesPerSecond: Double
     public var jpegQuality: Double
+    /// Optional extensions. Old hosts ignore both fields.
+    public var displayId: UInt32?
+    public var adaptive: Bool?
     /// nil = jpeg (back-compat).
     public var codec: Codec?
     /// Frames allowed in flight before the host waits for acks (nil = 1).
@@ -184,6 +187,7 @@ public struct HostInfo: Codable, Equatable, Sendable {
     public var displays: [DisplayInfo]
     public var chatGPTInstalled: Bool
     public var permissions: HostPermissions
+    public var supportsDisplaySelection: Bool?
 
     public init(hostName: String, displays: [DisplayInfo], chatGPTInstalled: Bool, permissions: HostPermissions) {
         self.hostName = hostName
@@ -391,5 +395,18 @@ public enum OtoniCoding {
 
     public static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
         try JSONDecoder().decode(type, from: data)
+    }
+}
+
+/// Sent by the Mac over the encrypted channel after each successful handshake, so the phone can reach it
+/// through the relay next time it's away from home.
+public struct RelayAccess: Codable, Equatable, Sendable {
+    public var baseURL: String
+    public var hostId: String
+    public var ticket: String
+    public init(baseURL: String, hostId: String, ticket: String) {
+        self.baseURL = baseURL
+        self.hostId = hostId
+        self.ticket = ticket
     }
 }

@@ -38,6 +38,7 @@ public struct RemotePointer: Equatable {
 public enum RemoteKey: String, CaseIterable, Sendable {
     case escape, tab, space, delete, enter, left, up, down, right
     case undo, redo, selectAll, cut, copy, paste, find, switchApp, spotlight
+    case interrupt, clearScreen, lineStart, lineEnd, address, newTab, reopenTab, reload, save, palette, quickOpen
 
     public var event: InputEvent {
         switch self {
@@ -59,6 +60,37 @@ public enum RemoteKey: String, CaseIterable, Sendable {
         case .find: .key(key: .character("f"), modifiers: [.command])
         case .switchApp: .key(key: .named(.tab), modifiers: [.command])
         case .spotlight: .key(key: .named(.space), modifiers: [.command])
+        case .interrupt: .key(key: .character("c"), modifiers: [.control])
+        case .clearScreen: .key(key: .character("l"), modifiers: [.control])
+        case .lineStart: .key(key: .character("a"), modifiers: [.control])
+        case .lineEnd: .key(key: .character("e"), modifiers: [.control])
+        case .address: .key(key: .character("l"), modifiers: [.command])
+        case .newTab: .key(key: .character("t"), modifiers: [.command])
+        case .reopenTab: .key(key: .character("t"), modifiers: [.command, .shift])
+        case .reload: .key(key: .character("r"), modifiers: [.command])
+        case .save: .key(key: .character("s"), modifiers: [.command])
+        case .palette: .key(key: .character("p"), modifiers: [.command, .shift])
+        case .quickOpen: .key(key: .character("p"), modifiers: [.command])
         }
+    }
+}
+
+public enum KeyProfile: String, CaseIterable {
+    case standard = "General"
+    case terminal = "Terminal"
+    case browser = "Browser"
+    case editor = "Editor"
+
+    public func keys(pinned: String) -> [RemoteKey] {
+        let preferred: [RemoteKey]
+        switch self {
+        case .standard: preferred = []
+        case .terminal: preferred = [.escape, .tab, .interrupt, .up, .down, .enter, .lineStart, .lineEnd, .clearScreen]
+        case .browser: preferred = [.address, .newTab, .reopenTab, .reload, .find, .enter]
+        case .editor: preferred = [.palette, .quickOpen, .save, .undo, .redo, .find, .tab]
+        }
+        let pins = pinned.split(separator: ",").compactMap { RemoteKey(rawValue: String($0)) }
+        var seen = Set<RemoteKey>()
+        return (pins + preferred + RemoteKey.allCases).filter { seen.insert($0).inserted }
     }
 }

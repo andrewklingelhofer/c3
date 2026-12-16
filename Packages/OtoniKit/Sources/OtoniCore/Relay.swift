@@ -58,16 +58,3 @@ public enum Relay {
         return out
     }
 }
-
-/// Sent by the Mac over the encrypted channel after each successful handshake, so the phone can reach it
-/// through the relay next time it's away from home.
-public struct RelayAccess: Codable, Equatable, Sendable {
-    public var baseURL: String
-    public var hostId: String
-    public var ticket: String
-    public init(baseURL: String, hostId: String, ticket: String) {
-        self.baseURL = baseURL
-        self.hostId = hostId
-        self.ticket = ticket
-    }
-}
