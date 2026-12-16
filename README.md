@@ -4,6 +4,8 @@ Control your Mac from an iPhone or iPad. Use the same local network at home or *
 
 This is an independent fork of [C3 by Marcus Gibson](https://github.com/creedants/c3), based on [Otoni by Ayush Goyal and contributors](https://github.com/ayush-goyal/otoni). It keeps screen sharing, trackpad, keyboard, direct touch and display switching. It removes AI and voice integration, C3 accounts, iCloud pairing, public tunnels, C3 relays, external STUN servers and the precompiled WebRTC dependency. C3 does not register itself to launch at login.
 
+The upstream `web/` and `server/` projects and their CI are separate. Neither app builds, launches or connects to them. You do not need Node.js or a hosted service.
+
 ## Build and pair
 
 Use macOS 26 or later, Xcode 26 or later, and an iPhone or iPad running iOS or iPadOS 26 or later. Build **both apps from this fork**. They use a separate pairing scheme, protocol version and Keychain entries. Existing C3 and Otoni pairings do not carry over.
