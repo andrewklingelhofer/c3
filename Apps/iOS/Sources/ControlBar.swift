@@ -130,7 +130,7 @@ struct RemoteKeyboard: View {
                             .font(.rounded(.subheadline))
                             .padding(.horizontal, 10)
                             .frame(minWidth: 44, minHeight: 44)
-                            .background(Palette.sageDeep.opacity(0.35), in: RoundedRectangle(cornerRadius: 13))
+                            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 13))
                     }
                     .accessibilityLabel(key.label.isEmpty ? key.symbols : "\(key.label), \(key.symbols)")
                     .contextMenu {
