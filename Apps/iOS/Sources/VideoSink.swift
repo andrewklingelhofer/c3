@@ -9,6 +9,8 @@ import OtoniCore
 @MainActor
 final class VideoSink {
     private var layers = NSHashTable<AVSampleBufferDisplayLayer>.weakObjects()
+    var readyForDisplay: Bool { layers.allObjects.contains { $0.isReadyForDisplay } }
+    private var lastSequence: Int?
     private var format: CMVideoFormatDescription?
     private(set) var size: CGSize = .zero
     var onNeedsKeyframe: (() -> Void)?
@@ -27,17 +29,26 @@ final class VideoSink {
 
     func reset() {
         format = nil
+        lastSequence = nil
+        size = .zero
         for l in layers.allObjects { l.sampleBufferRenderer.flush(removingDisplayedImage: true, completionHandler: nil) }
     }
 
     /// Returns true when a frame was enqueued.
     @discardableResult
     func enqueue(_ chunk: VideoChunk) -> Bool {
-        if let sets = chunk.parameterSets, sets.count >= 2 {
+        if !chunk.keyframe, let lastSequence, chunk.seq != lastSequence + 1 {
+            self.lastSequence = nil
+            format = nil
+            onNeedsKeyframe?()
+            return false
+        }
+        if chunk.keyframe, let sets = chunk.parameterSets, sets.count >= 2 {
             format = Self.makeFormat(sets)
             size = CGSize(width: chunk.width, height: chunk.height)
         }
         guard let format, let sample = Self.makeSample(chunk, format: format) else { return false }
+        lastSequence = chunk.seq
         for l in layers.allObjects {
             let r = l.sampleBufferRenderer
             if r.status == .failed {

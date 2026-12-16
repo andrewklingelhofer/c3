@@ -2,7 +2,7 @@ import AVFoundation
 import Combine
 import Foundation
 
-/// Streams the iPhone microphone as 16 kHz mono 16-bit PCM in 40 ms chunks (~256 kbps).
+/// Streams the iPhone microphone as 16 kHz mono 16-bit PCM in 20 or 40 ms chunks (~256 kbps).
 /// The Mac plays it into "Otoni Microphone", which Skydive listens to.
 @MainActor
 final class VoiceStreamer: ObservableObject {
@@ -14,7 +14,6 @@ final class VoiceStreamer: ObservableObject {
 
     private let engine = AVAudioEngine()
     private let target = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: Double(VoiceStreamer.sampleRate), channels: 1, interleaved: true)!
-    private let chunkBytes = VoiceStreamer.sampleRate / 25 * 2 // 40 ms
 
     private var interruptionObserver: NSObjectProtocol?
     private var tapInstalled = false
@@ -40,7 +39,8 @@ final class VoiceStreamer: ObservableObject {
             guard inFormat.sampleRate > 0, inFormat.channelCount > 0,
                   let converter = AVAudioConverter(from: inFormat, to: target) else { throw StreamError("Unsupported microphone format") }
             let target = self.target
-            let chunkBytes = self.chunkBytes
+            let shortPackets = UserDefaults.standard.bool(forKey: "shortAudioPackets")
+            let chunkBytes = VoiceStreamer.sampleRate / (shortPackets ? 50 : 25) * 2
             var pending = Data()
             let meter = VoiceMeter()
 

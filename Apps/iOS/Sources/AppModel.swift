@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import OtoniCore
 
-/// App-wide state: which Mac we're talking to and its connection. (Voice only: no typing.)
+/// App-wide state: which Mac we're talking to and its connection.
 @MainActor
 final class AppModel: ObservableObject {
     let identity = ClientIdentity()
@@ -19,7 +19,7 @@ final class AppModel: ObservableObject {
     func autoConnect() {
         identity.mergeCloudHosts()
         if let c = connection {
-            if !c.isActive { c.connect() }
+            if !c.isActive && c.allowAutomaticConnect { c.connect() }
             return
         }
         guard let host = identity.hosts.first(where: { $0.id == selectedHostId }) ?? identity.hosts.first else { return }

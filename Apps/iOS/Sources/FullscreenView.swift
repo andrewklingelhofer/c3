@@ -26,7 +26,8 @@ struct FullscreenView: View {
                 ZStack {
                     RemoteScreenView(track: connection.videoTrack, image: connection.glanceImage,
                                      sink: connection.media == .relayed ? connection.videoSink : nil,
-                                     sinkSize: connection.relayedVideoSize, interactive: true) { connection.send($0) }
+                                     sinkSize: connection.relayedVideoSize, interactive: connection.phase == .streaming && connection.skydive?.isWorking != true,
+                                     send: { connection.send($0) })
                     if preview {
                         // DEBUG preview: a stand-in picture over the real (empty) touch surface.
                         FakeDesktop().aspectRatio(16.0 / 10.0, contentMode: .fit).allowsHitTesting(false)
@@ -55,7 +56,7 @@ struct FullscreenView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
             if exitOnPortrait, UIDevice.current.orientation == .portrait { dismiss() }
         }
-        .onChange(of: connection.phase) { _, p in if case .failed = p { dismiss() } }
+        .onChange(of: connection.phase) { _, p in if p != .streaming && !preview { dismiss() } }
     }
 
     private var controls: some View {

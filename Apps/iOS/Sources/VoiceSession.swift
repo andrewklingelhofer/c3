@@ -24,7 +24,7 @@ final class SessionAudio: ObservableObject {
 
     private var ready: Bool {
         guard active, let connection, connection.voice?.available == true else { return false }
-        return connection.phase == .negotiating || connection.phase == .streaming
+        return connection.phase == .streaming
     }
 
     func sync(_ c: HostConnection?, active: Bool) {

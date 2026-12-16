@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import OtoniCore
 
@@ -55,6 +56,7 @@ struct HomeView: View {
                     pendingLink = nil
                     model.handle(url: url, confirm: true)
                 } else {
+                    model.connection?.resumeAfterSignIn()
                     model.autoConnect()
                 }
             } else {
@@ -87,6 +89,9 @@ struct SessionHome: View {
     private enum Mode { case voice, trackpad, keys }
     @State private var mode = Mode.voice
     @State private var pointer = RemotePointer()
+    @AppStorage("pointerSpeed") private var pointerSpeed = 1.0
+    @State private var precision = false
+    @AppStorage("leftHanded") private var leftHanded = false
     @State private var fullscreen = false
     /// Full screen was entered by rotating to landscape, so rotating back exits it.
     @State private var byRotation = false
@@ -180,8 +185,27 @@ struct SessionHome: View {
             }
             if mode == .voice || audio.expanded || !canGoFullscreen {
                 ControlBar(connection: connection, audio: audio, preview: isPreview)
+            } else if connection.skydive?.isWorking == true {
+                Text("Stop Skydive to take control.")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Palette.ink)
+                    .padding(.vertical, 12)
             } else if mode == .trackpad {
                 trackpad
+                    .overlay(alignment: leftHanded ? .topLeading : .topTrailing) {
+                        Button {
+                            precision.toggle()
+                            Haptics.tap(.light)
+                        } label: {
+                            Image(systemName: "scope")
+                                .foregroundStyle(precision ? .white : Palette.ink)
+                                .frame(width: 44, height: 44)
+                                .background(precision ? Palette.sageDeep : Palette.surface, in: Circle())
+                        }
+                        .accessibilityLabel("Precision mode")
+                        .accessibilityValue(precision ? "On" : "Off")
+                        .padding(6)
+                    }
                     .padding(.horizontal, 18)
                     .padding(.bottom, 8)
             } else {
@@ -197,6 +221,9 @@ struct SessionHome: View {
         }
         .onChange(of: fullscreen) { _, open in if open { releaseDrag() } }
         .onChange(of: audio.expanded) { _, live in if live { mode = .voice } }
+        .onChange(of: connection.skydive?.isWorking) { _, working in
+            if working == true { releaseDrag() }
+        }
         .onDisappear { releaseDrag() }
     }
 
@@ -215,10 +242,11 @@ struct SessionHome: View {
             .foregroundStyle(Palette.ink)
             .allowsHitTesting(false)
             TrackpadSurface(move: { delta, width in
-                sendInput(pointer.move(dx: Double(delta.x), dy: Double(delta.y),
+                let scale = precision ? 0.25 : pointerSpeed
+                sendInput(pointer.move(dx: Double(delta.x) * scale, dy: Double(delta.y) * scale,
                                        width: Double(width), aspect: Double(aspect)))
-            }, scroll: { delta in
-                sendInput(pointer.position)
+            }, scroll: { delta, began in
+                if began { sendInput(pointer.position) }
                 sendInput(.scroll(dx: Double(delta.x) * 2, dy: Double(delta.y) * 2))
             }, click: { button in
                 pointer.click(button).forEach(sendInput)
@@ -231,8 +259,16 @@ struct SessionHome: View {
         .frame(height: 148)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Mac trackpad")
+        .accessibilityAction(named: "Move left") { nudge(-1, 0) }
+        .accessibilityAction(named: "Move right") { nudge(1, 0) }
+        .accessibilityAction(named: "Move up") { nudge(0, -1) }
+        .accessibilityAction(named: "Move down") { nudge(0, 1) }
         .accessibilityAction(named: "Click") { pointer.click(.left).forEach(sendInput) }
         .accessibilityAction(named: "Right click") { pointer.click(.right).forEach(sendInput) }
+    }
+
+    private func nudge(_ x: Double, _ y: Double) {
+        sendInput(pointer.move(dx: x, dy: y, width: precision ? 100 : 20, aspect: Double(aspect)))
     }
 
     private func sendInput(_ event: InputEvent) {
@@ -266,7 +302,11 @@ struct SessionHome: View {
                     RemoteScreenView(track: connection.videoTrack, image: connection.glanceImage,
                                      sink: connection.media == .relayed ? connection.videoSink : nil,
                                      sinkSize: connection.relayedVideoSize, interactive: false,
-                                     pointer: mode == .trackpad ? pointer : nil)
+                                     pointer: mode == .trackpad ? pointer : nil,
+                                     directFrameReady: { [token = connection.attempt] in
+                                         connection.directFrameReady(for: token)
+                                     })
+                        .id(connection.attempt)
                 }
             }
             .background(Color(hex: 0x1E221D).opacity(connection.phase == .streaming || isPreview ? 1 : 0))
@@ -296,7 +336,7 @@ struct SessionHome: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 12)
         .overlay(alignment: .bottom) {
-            if let notice = connection.notice {
+            if let notice = connection.statusNotice {
                 Text(notice)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(Palette.ink)
@@ -354,11 +394,16 @@ struct SessionHome: View {
 // MARK: - Status
 
 extension HostConnection {
+    var statusNotice: String? {
+        if case .failed(let reason) = phase { return reason }
+        return notice
+    }
+
     /// One word: Live / Relay / Glance / Connecting / Offline.
     var shortState: String {
         switch phase {
         case .idle, .failed: "Offline"
-        case .connecting, .authenticating, .negotiating: "Connecting"
+        case .connecting, .authenticating, .negotiating: retryNumber > 0 ? "Reconnecting" : "Connecting"
         case .streaming:
             switch media {
             case .glance: "Glance"
@@ -406,6 +451,9 @@ struct StatusPill: View {
     @Binding var scanning: Bool
     var preview = false
 
+    @State private var details = false
+    @AppStorage("pinnedMac") private var pinnedMac = ""
+
     private var state: String { preview ? "Live" : connection.shortState }
     private var offline: Bool { !preview && !connection.isActive }
 
@@ -418,7 +466,7 @@ struct StatusPill: View {
                 } label: { Label("Open Skydive", systemImage: "sparkles") }
             }
             Section {
-                ForEach(model.hosts) { h in
+                ForEach(model.hosts.sorted { $0.id == pinnedMac && $1.id != pinnedMac }) { h in
                     Button { model.select(h) } label: {
                         Label(h.name, systemImage: h.id == connection.host.id ? "checkmark" : "desktopcomputer")
                     }
@@ -427,7 +475,14 @@ struct StatusPill: View {
                 Button { pasteLink = true } label: { Label("Pair with Link", systemImage: "link") }
             }
             Section {
+                Button { details = true } label: { Label("Connection & Controls", systemImage: "slider.horizontal.3") }
+                Button { pinnedMac = pinnedMac == connection.host.id ? "" : connection.host.id } label: {
+                    Label(pinnedMac == connection.host.id ? "Unpin Mac" : "Pin Mac", systemImage: "pin")
+                }
                 Button { connection.connect() } label: { Label("Reconnect", systemImage: "arrow.clockwise") }
+                if connection.isActive {
+                    Button { connection.disconnect() } label: { Label("Disconnect", systemImage: "power") }
+                }
                 Button(role: .destructive) { model.forget(connection.host) } label: { Label("Forget This Mac", systemImage: "trash") }
             } header: {
                 Text([connection.statusText, connection.route].compactMap { $0 }.joined(separator: " · "))
@@ -464,6 +519,7 @@ struct StatusPill: View {
             .accessibilityLabel("\(connection.host.name), \(state)")
         }
         .buttonStyle(.plain)
+        .sheet(isPresented: $details) { ConnectionDetails(connection: connection) }
     }
 }
 
@@ -617,6 +673,92 @@ struct FakeDesktop: View {
                 .padding(.vertical, 26)
                 .shadow(color: Palette.shadow.opacity(0.25), radius: 8, y: 3)
             Capsule().fill(Palette.ink.opacity(0.75)).frame(width: 150, height: 26).offset(y: 70)
+        }
+    }
+}
+
+private struct ConnectionDetails: View {
+    @ObservedObject var connection: HostConnection
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("lowDataScreen") private var lowData = false
+    @AppStorage("directOnly") private var directOnly = false
+    @AppStorage("adaptiveRelay") private var adaptive = true
+    @AppStorage("pointerSpeed") private var speed = 1.0
+    @AppStorage("leftHanded") private var leftHanded = false
+    @AppStorage("shortAudioPackets") private var shortAudio = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section(connection.host.name) {
+                    LabeledContent("Session", value: connection.shortState)
+                    LabeledContent("Route", value: connection.route ?? "Unavailable")
+                    if let ms = connection.roundTripMs { LabeledContent("Round trip", value: "\(ms) ms") }
+                    if let ms = connection.authenticationMs { LabeledContent("Authenticated", value: "\(ms) ms") }
+                    if let ms = connection.firstFrameMs { LabeledContent("First frame ready", value: "\(ms) ms") }
+                    if let ms = connection.fallbackMs { LabeledContent("Socket video requested", value: "\(ms) ms") }
+                    if let note = connection.statusNotice { Text(note).font(.footnote) }
+                }
+                if let info = connection.hostInfo {
+                    Section("Permissions") {
+                        check("Mac screen", info.permissions.screenRecording, "Allow Screen Recording in Mac System Settings.")
+                        check("Mac control", info.permissions.accessibility, "Allow Accessibility in Mac System Settings.")
+                        check("Mac microphone", connection.voice?.available == true, "Check Otoni Microphone on the Mac.")
+                        let mic = AVAudioApplication.shared.recordPermission
+                        if mic == .undetermined {
+                            Text("Tap Talk to request microphone access.")
+                        } else {
+                            check("This microphone", mic == .granted, "Allow the microphone in iOS Settings.")
+                        }
+                    }
+                    if info.supportsDisplaySelection == true && info.displays.count > 1 {
+                        Section("Display · reconnects when changed") {
+                            ForEach(info.displays) { screen in
+                                Button {
+                                    dismiss()
+                                    connection.selectDisplay(screen)
+                                } label: {
+                                    let selected = connection.selectedDisplay.map { $0 == screen.id } ?? screen.isMain
+                                    Label("\(screen.name) · \(screen.widthPoints) × \(screen.heightPoints)",
+                                          systemImage: selected ? "checkmark.circle.fill" : "display")
+                                }
+                            }
+                        }
+                    }
+                }
+                Section("Trackpad speed") {
+                    Slider(value: $speed, in: 0.5...2, step: 0.25) {
+                        Text("Pointer speed")
+                    } minimumValueLabel: { Image(systemName: "tortoise") }
+                      maximumValueLabel: { Image(systemName: "hare") }
+                    Toggle("Left-handed precision button", isOn: $leftHanded)
+                    Text("Tap the scope on the trackpad for precise movement.").font(.footnote)
+                }
+                Section {
+                    Toggle("Direct Only", isOn: $directOnly)
+                    Toggle("20 ms voice packets", isOn: $shortAudio)
+                    Toggle("Low Data snapshots", isOn: $lowData)
+                    Toggle("Adaptive relay video", isOn: $adaptive).disabled(lowData)
+                    Button("Reconnect with these settings") {
+                        dismiss()
+                        connection.connect()
+                    }
+                } header: {
+                    Text("Next connection")
+                } footer: {
+                    Text("Direct Only uses Wi-Fi or Tailscale and skips the tunnel and relay. Reconnecting ends the current microphone session.")
+                }
+            }
+            .navigationTitle("Connection & Controls")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Done") { dismiss() } }
+        }
+    }
+
+    private func check(_ name: String, _ ok: Bool, _ help: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(name, systemImage: ok ? "checkmark.circle.fill" : "exclamationmark.circle")
+            if !ok { Text(help).font(.footnote).foregroundStyle(.secondary) }
         }
     }
 }

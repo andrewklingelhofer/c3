@@ -19,12 +19,14 @@ struct RemoteScreenView: UIViewRepresentable {
     var sinkSize: CGSize? = nil
     var interactive: Bool
     var pointer: RemotePointer? = nil
+    var directFrameReady: (() -> Void)? = nil
     var send: (InputEvent) -> Void = { _ in }
 
     func makeUIView(context: Context) -> RemoteScreenUIView { RemoteScreenUIView() }
 
     func updateUIView(_ v: RemoteScreenUIView, context: Context) {
         v.send = send
+        v.directFrameReady = directFrameReady
         v.pointer = pointer
         v.interactive = interactive
         v.setTrack(track)
@@ -40,6 +42,7 @@ struct RemoteScreenView: UIViewRepresentable {
 
 final class RemoteScreenUIView: UIView, UIScrollViewDelegate, RTCVideoViewDelegate, UIGestureRecognizerDelegate {
     var send: (InputEvent) -> Void = { _ in }
+    var directFrameReady: (() -> Void)?
     var interactive = false {
         didSet {
             guard interactive != oldValue else { return }
@@ -114,7 +117,14 @@ final class RemoteScreenUIView: UIView, UIScrollViewDelegate, RTCVideoViewDelega
         pan.minimumNumberOfTouches = 2
         pan.maximumNumberOfTouches = 2
         pan.delegate = self
-        gestures = [tap, twoTap, press, pan]
+        let hover = UIHoverGestureRecognizer(target: self, action: #selector(onHover(_:)))
+        let secondary = UITapGestureRecognizer(target: self, action: #selector(onTwoFingerTap(_:)))
+        secondary.buttonMaskRequired = .secondary
+        secondary.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
+        let wheel = UIPanGestureRecognizer(target: self, action: #selector(onTwoFingerPan(_:)))
+        wheel.allowedScrollTypesMask = .all
+        wheel.allowedTouchTypes = []
+        gestures = [tap, twoTap, press, pan, hover, secondary, wheel]
         for g in gestures {
             g.isEnabled = false
             content.addGestureRecognizer(g)
@@ -195,6 +205,9 @@ final class RemoteScreenUIView: UIView, UIScrollViewDelegate, RTCVideoViewDelega
         guard size.width > 0, size.height > 0 else { return }
         contentSize = size
         setNeedsLayout()
+        if track != nil, let ready = directFrameReady {
+            DispatchQueue.main.async { ready() }
+        }
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
@@ -208,6 +221,12 @@ final class RemoteScreenUIView: UIView, UIScrollViewDelegate, RTCVideoViewDelega
         let p = g.location(in: content)
         let b = content.bounds
         return (Double(p.x / max(b.width, 1)), Double(p.y / max(b.height, 1)))
+    }
+
+    @objc private func onHover(_ g: UIHoverGestureRecognizer) {
+        guard g.state == .began || g.state == .changed else { return }
+        let (x, y) = normalized(g)
+        send(.pointerMove(x: x, y: y))
     }
 
     @objc private func onTap(_ g: UITapGestureRecognizer) {
@@ -265,7 +284,7 @@ final class RemoteScreenUIView: UIView, UIScrollViewDelegate, RTCVideoViewDelega
 /// so lifting a finger and starting a new stroke never resets the pointer.
 struct TrackpadSurface: UIViewRepresentable {
     var move: (CGPoint, CGFloat) -> Void
-    var scroll: (CGPoint) -> Void
+    var scroll: (CGPoint, Bool) -> Void
     var click: (MouseButton) -> Void
     var drag: (Bool) -> Void
 
@@ -280,6 +299,7 @@ struct TrackpadSurface: UIViewRepresentable {
     final class Pad: UIView {
         var input: TrackpadSurface?
         private var previous = CGPoint.zero
+        private var scrolling = false
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -308,8 +328,13 @@ struct TrackpadSurface: UIViewRepresentable {
             guard g.state == .began || g.state == .changed else { return }
             let delta = g.translation(in: self)
             g.setTranslation(.zero, in: self)
-            if g.numberOfTouches == 2 { input?.scroll(delta) }
-            else { input?.move(delta, bounds.width) }
+            if g.state == .began { scrolling = false }
+            if g.numberOfTouches == 2 {
+                input?.scroll(delta, !scrolling)
+                scrolling = true
+            } else if !scrolling {
+                input?.move(delta, bounds.width)
+            }
         }
 
         @objc private func onHold(_ g: UILongPressGestureRecognizer) {

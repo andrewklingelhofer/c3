@@ -32,6 +32,7 @@ final class HostConnection: ObservableObject {
     /// Whether the Mac's "Otoni Microphone" can take live voice.
     @Published private(set) var voice: VoiceStatus?
     private var voiceSeq = 0
+    private var voiceLive = false
     /// H.264 frames that arrive over the socket (tunnel/relay path).
     let videoSink = VideoSink()
     @Published private(set) var relayedVideoSize: CGSize?
@@ -47,9 +48,29 @@ final class HostConnection: ObservableObject {
     private var secure: SecureChannel?
     private var peer: ClientPeer?
     private var pingTimer: Timer?
-    private var glanceTimer: Timer?
-    private var userClosed = false
-    private var attempt = 0
+    private var lastPong = DispatchTime.now()
+    private var deadline: Task<Void, Never>?
+    private var retry: Task<Void, Never>?
+    private var policy = SessionPolicy()
+    private var recovering = false
+    private var startedAt = DispatchTime.now()
+    private var authenticatedAt = DispatchTime.now()
+    @Published private(set) var firstFrameMs: Int?
+    @Published private(set) var selectedDisplay: UInt32?
+    @Published private(set) var authenticationMs: Int?
+    @Published private(set) var fallbackMs: Int?
+    private var activeLowData = false
+
+    @Published private(set) var retryNumber = 0
+    private var motion = MotionBatch()
+    private var motionTask: Task<Void, Never>?
+    private var receivedOffer = false
+    private var directConnected = false
+    private var jpegBusy = false
+    private var latestJPEG: Data?
+    private(set) var allowAutomaticConnect = true
+    private(set) var attempt = 0
+    private var displayProbe: Task<Void, Never>?
 
     init(host: PairedHost, identity: ClientIdentity) {
         self.host = host
@@ -66,10 +87,28 @@ final class HostConnection: ObservableObject {
 
     // MARK: Lifecycle
 
+    func selectDisplay(_ display: DisplayInfo) {
+        guard hostInfo?.supportsDisplaySelection == true,
+              hostInfo?.displays.contains(display) == true else { return }
+        selectedDisplay = display.isMain ? nil : display.id
+        connect()
+    }
+
     func connect() {
+        recovering = false
+        policy.recovered()
+        retryNumber = 0
+        allowAutomaticConnect = true
+        beginAttempt()
+    }
+
+    private func beginAttempt() {
         teardown()
-        userClosed = false
-        attempt += 1
+        startedAt = .now()
+        firstFrameMs = nil
+        authenticationMs = nil
+        fallbackMs = nil
+        activeLowData = UserDefaults.standard.bool(forKey: "lowDataScreen")
         let thisAttempt = attempt
         if let latest = identity.hosts.first(where: { $0.id == host.id }) { host = latest }
         phase = .connecting
@@ -87,12 +126,23 @@ final class HostConnection: ObservableObject {
             routes.append(("Relay", WebSocketChannel(url: url, queue: .main, relayTicket: ticket)))
         }
 
+        if UserDefaults.standard.bool(forKey: "directOnly") {
+            routes.removeAll { $0.0 == "Cloudflare" || $0.0 == "Relay" }
+        }
         #if DEBUG
         // Testing: `defaults write <iOS bundle ID> debugOnlyRoute Relay` forces a single route.
         if let only = UserDefaults.standard.string(forKey: "debugOnlyRoute"), !only.isEmpty {
             routes = routes.filter { $0.0 == only }
         }
         #endif
+        guard !routes.isEmpty else {
+            phase = .failed(UserDefaults.standard.bool(forKey: "directOnly")
+                ? "No direct route. Check Wi-Fi or Tailscale, or turn off Direct Only."
+                : "No route to this Mac. Pair again on the same Wi-Fi.")
+            return
+        }
+        after(7) { $0.transportLost("No route responded. Check Wi-Fi or Tailscale.") }
+        let total = routes.count
         var failures = 0
         for (label, ch) in routes {
             candidates.append(ch)
@@ -106,8 +156,8 @@ final class HostConnection: ObservableObject {
                         self.channelClosed(reason)
                     } else if self.channel == nil {
                         failures += 1
-                        if failures == routes.count {
-                            self.phase = .failed("Can't reach \(self.host.name). Make sure Otoni is open on the Mac and the Mac is awake.")
+                        if failures == total {
+                            self.transportLost("Can't reach \(self.host.name). Check the network and make sure Otoni is open.")
                         }
                     }
                 default:
@@ -119,7 +169,7 @@ final class HostConnection: ObservableObject {
     }
 
     func disconnect() {
-        userClosed = true
+        allowAutomaticConnect = false
         sendSession(.bye(reason: nil))
         teardown()
         phase = .idle
@@ -146,23 +196,83 @@ final class HostConnection: ObservableObject {
         let hs = ClientHandshake(deviceId: identity.deviceId, deviceName: identity.deviceName, privateKey: identity.privateKey,
                                  hostId: host.id, hostPublicKey: host.publicKey, pairing: pairing)
         handshake = hs
-        ch.onMessage = { [weak self] in self?.receive($0) }
+        ch.onMessage = { [weak self, weak ch] message in
+            guard let self, let ch, self.channel === ch else { return }
+            self.receive(message)
+        }
+        deadline?.cancel()
+        if pairing == nil {
+            after(6) { $0.transportLost("The Mac did not finish signing in.") }
+        } else {
+            after(120) { $0.transportLost("Pairing timed out. Scan a new code on the Mac.") }
+        }
         ch.send(hs.hello())
     }
 
+    private func after(_ seconds: Double, perform: @escaping @MainActor (HostConnection) -> Void) {
+        deadline?.cancel()
+        let token = attempt
+        deadline = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, let self, self.attempt == token else { return }
+            perform(self)
+        }
+    }
+
     private func channelClosed(_ reason: String?) {
-        let wasStreaming = phase == .streaming
+        if !allowAutomaticConnect { teardown(); return }
+        transportLost(reason ?? "Lost the connection to your Mac.")
+    }
+
+    private func transportLost(_ reason: String) {
+        let canRetry = (recovering || secure != nil) && host.pendingInviteId == nil
+        if host.pendingInviteId != nil { allowAutomaticConnect = false }
         teardown()
-        if userClosed { return }
-        if case .failed = phase { return }
-        phase = .failed(wasStreaming ? "Lost the connection to your Mac." : (reason ?? "Disconnected."))
+        guard canRetry, allowAutomaticConnect, let delay = policy.retryDelay() else {
+            retryNumber = 0
+            phase = .failed(reason)
+            return
+        }
+        recovering = true
+        retryNumber = policy.retries
+        phase = .connecting
+        let token = attempt
+        retry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay * Double.random(in: 0.9...1.1)))
+            guard !Task.isCancelled, let self, self.attempt == token else { return }
+            guard UIApplication.shared.applicationState == .active else {
+                self.phase = .failed("Reconnect when Otoni is active.")
+                return
+            }
+            self.beginAttempt()
+        }
     }
 
     private func teardown() {
+        attempt &+= 1
+        deadline?.cancel()
+        deadline = nil
+        retry?.cancel()
+        retry = nil
+        motionTask?.cancel()
+        motionTask = nil
+        motion = MotionBatch()
+        receivedOffer = false
+        directConnected = false
+        displayProbe?.cancel()
+        displayProbe = nil
+        jpegBusy = false
+        latestJPEG = nil
         pingTimer?.invalidate()
         pingTimer = nil
-        glanceTimer?.invalidate()
-        glanceTimer = nil
+        voiceLive = false
+        voice = nil
+        skydive = nil
+        hostInfo = nil
+        notice = nil
+        route = nil
+        framesThisSecond = 0
+        fpsWindowStart = Date()
         peer?.close()
         peer = nil
         videoTrack = nil
@@ -173,6 +283,7 @@ final class HostConnection: ObservableObject {
         media = .none
         for c in candidates { c.onState = nil; c.close() }
         candidates = []
+        channel?.onMessage = nil
         channel?.onState = nil
         channel?.close()
         channel = nil
@@ -194,8 +305,9 @@ final class HostConnection: ObservableObject {
                     var text = r.message ?? "Your Mac refused the connection (\(r.reason.rawValue))."
                     if r.reason == .inviteExpired || r.reason == .unpaired { text += " Pair again from Otoni on your Mac." }
                     phase = .failed(text)
-                    userClosed = true
-                    channel?.close()
+                    allowAutomaticConnect = false
+                    teardown()
+                    return
                 case .established(_, let name, let ch):
                     secure = ch
                     if host.pendingInviteId != nil || host.name != name {
@@ -206,13 +318,13 @@ final class HostConnection: ObservableObject {
                     }
                     phase = .negotiating
                     startPings()
-                    sendSession(.startStream(StreamRequest()))
-                    // No direct video path within a few seconds (strict NAT, cellular)? Use glance mode.
-                    glanceTimer = Timer.scheduledTimer(withTimeInterval: 7, repeats: false) { [weak self] _ in
-                        Task { @MainActor in
-                            guard let self, self.media == .none, self.secure != nil else { return }
-                            self.startGlance()
-                        }
+                    authenticatedAt = .now()
+                    authenticationMs = Int((authenticatedAt.uptimeNanoseconds - startedAt.uptimeNanoseconds) / 1_000_000)
+                    if activeLowData {
+                        startGlance()
+                    } else {
+                        sendSession(.startStream(StreamRequest(displayId: selectedDisplay)))
+                        checkDirectDeadline()
                     }
                 }
             }
@@ -220,7 +332,8 @@ final class HostConnection: ObservableObject {
         }
         guard case .sealed(let s) = message, let msg = try? secure?.open(s) else {
             phase = .failed("Got an invalid message from your Mac.")
-            channel?.close()
+            allowAutomaticConnect = false
+            teardown()
             return
         }
         handle(msg)
@@ -230,38 +343,52 @@ final class HostConnection: ObservableObject {
         switch message {
         case .hostInfo(let info):
             hostInfo = info
+            if let selectedDisplay, !info.displays.contains(where: { $0.id == selectedDisplay }) {
+                self.selectedDisplay = nil
+                notice = "The selected display is unavailable. Reconnect to use the main display."
+            }
             if !info.permissions.screenRecording { notice = "Open Otoni on your Mac and allow screen access." }
             else if !info.permissions.accessibility { notice = "Open Otoni on your Mac and allow it to click and type." }
         case .offer(let offer):
+            guard media == .none else { return }
+            receivedOffer = true
             let p = makePeer()
             Task {
-                do { try await p.handleOffer(offer) } catch { startGlance() }
+                do { try await p.handleOffer(offer) } catch { if peer === p { startGlance() } }
             }
         case .ice(let c):
             peer?.addCandidate(c)
         case .frame(let f):
-            sendSession(.frameAck)
-            let data = f.jpeg
-            Task.detached(priority: .userInitiated) {
-                let img = UIImage(data: data)?.preparingForDisplay()
-                await MainActor.run { [weak self] in
-                    guard let self, self.media == .glance, let img else { return }
-                    self.glanceImage = img
-                    self.phase = .streaming
-                    self.countFrame()
-                }
+            guard media == .glance else { return }
+            if jpegBusy {
+                if latestJPEG != nil { sendSession(.frameAck) }
+                latestJPEG = f.jpeg
+            } else {
+                decodeJPEG(f.jpeg)
             }
         case .video(let chunk):
+            guard media == .relayed else { return }
             sendSession(.frameAck)
-            guard media == .relayed, videoSink.enqueue(chunk) else { return }
+            guard videoSink.enqueue(chunk) else { return }
             if relayedVideoSize != videoSink.size { relayedVideoSize = videoSink.size }
-            phase = .streaming
+            if phase != .streaming, displayProbe == nil {
+                displayProbe = Task { [weak self] in
+                    while !Task.isCancelled {
+                        guard let self, self.media == .relayed else { return }
+                        if self.videoSink.readyForDisplay {
+                            self.frameReady(.relayed)
+                            return
+                        }
+                        try? await Task.sleep(for: .milliseconds(16))
+                    }
+                }
+            }
             countFrame()
         case .hostEvent(let e):
             handleHostEvent(e)
         case .bye(let reason):
             phase = .failed(reason ?? "Your Mac ended the session.")
-            userClosed = true
+            allowAutomaticConnect = false
             teardown()
         case .relayAccess(let access):
             host.relayURL = access.baseURL
@@ -273,17 +400,84 @@ final class HostConnection: ObservableObject {
         }
     }
 
+    private func decodeJPEG(_ data: Data) {
+        jpegBusy = true
+        let token = attempt
+        Task { [weak self] in
+            let image = await Task.detached(priority: .userInitiated) {
+                UIImage(data: data)?.preparingForDisplay()
+            }.value
+            guard let self, attempt == token, media == .glance else { return }
+            sendSession(.frameAck)
+            if let image {
+                glanceImage = image
+                frameReady(.glance)
+                countFrame()
+            }
+            jpegBusy = false
+            if let next = latestJPEG {
+                latestJPEG = nil
+                decodeJPEG(next)
+            }
+        }
+    }
+
+    private func checkDirectDeadline() {
+        guard media == .none else { return }
+        let limit = SessionPolicy.fallbackDelay(remote: route == "Relay" || route == "Cloudflare",
+                                                hasOffer: receivedOffer, connected: directConnected)
+        let elapsed = Double(DispatchTime.now().uptimeNanoseconds - authenticatedAt.uptimeNanoseconds) / 1e9
+        if elapsed >= limit { startGlance() }
+        else { after(limit - elapsed) { $0.checkDirectDeadline() } }
+    }
+
+    /// A renderer has received its first image. This measures readiness, not physical scanout.
+    func directFrameReady(for token: Int) {
+        if token == attempt { frameReady(.live) }
+    }
+
+    private func frameReady(_ kind: Media) {
+        guard secure != nil, phase != .streaming else { return }
+        if kind == .live {
+            guard peer != nil, videoTrack != nil, media == .none else { return }
+            media = .live
+        } else if media != kind { return }
+        deadline?.cancel()
+        retryNumber = 0
+        policy.recovered()
+        recovering = false
+        if firstFrameMs == nil {
+            firstFrameMs = Int((DispatchTime.now().uptimeNanoseconds - startedAt.uptimeNanoseconds) / 1_000_000)
+        }
+        phase = .streaming
+    }
+
     /// No direct WebRTC path: stream the screen over this (tunneled/relayed) socket instead.
     /// H.264 by default (smooth, ~2.5 Mbps); JPEG glance frames if the user picks "Low data".
     private func startGlance() {
-        guard media != .glance, media != .relayed else { return }
+        guard secure != nil, media != .glance, media != .relayed else { return }
+        if media == .live {
+            // A lost direct channel may have swallowed a button-up or mic end.
+            if voiceLive {
+                voiceLive = false
+                sendSession(.input(.voice(.end)))
+            }
+            motionTask?.cancel()
+            motionTask = nil
+            motion = MotionBatch()
+        }
+        phase = .negotiating
         peer?.close()
         peer = nil
         videoTrack = nil
         videoSink.reset()
-        let lowData = UserDefaults.standard.bool(forKey: "lowDataScreen")
-        media = lowData ? .glance : .relayed
-        sendSession(.startGlance(lowData ? GlanceRequest() : .socketVideo))
+        fallbackMs = Int((DispatchTime.now().uptimeNanoseconds - authenticatedAt.uptimeNanoseconds) / 1_000_000)
+        media = activeLowData ? .glance : .relayed
+        var request = activeLowData ? GlanceRequest() : .socketVideo
+        request.displayId = selectedDisplay
+        request.adaptive = !activeLowData && (UserDefaults.standard.object(forKey: "adaptiveRelay") as? Bool ?? true)
+        sendSession(.startGlance(request))
+        after(5) { $0.transportLost("The Mac did not send a usable screen. Check Screen Recording access.") }
     }
 
     private func countFrame() {
@@ -300,31 +494,42 @@ final class HostConnection: ObservableObject {
         peer?.close()
         let p = ClientPeer()
         peer = p
-        p.onSignal = { [weak self] in self?.sendSession($0) }
-        p.onVideoTrack = { [weak self] in self?.videoTrack = $0 }
-        p.onState = { [weak self] state in
-            guard let self, self.peer === p else { return }
+        p.onSignal = { [weak self, weak p] message in
+            guard let self, let p, self.peer === p else { return }
+            self.sendSession(message)
+        }
+        p.onVideoTrack = { [weak self, weak p] track in
+            guard let self, let p, self.peer === p else { return }
+            self.videoTrack = track
+        }
+        p.onState = { [weak self, weak p] state in
+            guard let self, let p, self.peer === p else { return }
             switch state {
             case .connected:
-                self.media = .live
-                self.glanceImage = nil
-                self.phase = .streaming
+                self.directConnected = true
             case .failed:
                 self.startGlance()
             default:
                 break
             }
         }
-        p.onHostEvent = { [weak self] in self?.handleHostEvent($0) }
+        p.onHostEvent = { [weak self, weak p] event in
+            guard let self, let p, self.peer === p else { return }
+            self.handleHostEvent(event)
+        }
         return p
     }
 
     private func handleHostEvent(_ e: HostEvent) {
         switch e {
-        case .pong(let t): roundTripMs = Int((Date().timeIntervalSince1970 - t) * 1000)
+        case .pong(let t):
+            lastPong = .now()
+            roundTripMs = Int((Date().timeIntervalSince1970 - t) * 1000)
         case .notice(let n): notice = n
         case .cursor: break
-        case .skydive(let st): skydive = st
+        case .skydive(let st):
+            if st.isWorking { motion = MotionBatch() }
+            skydive = st
         case .voice(let v): voice = v
         }
     }
@@ -339,6 +544,34 @@ final class HostConnection: ObservableObject {
 
     /// Uses the WebRTC data channel when there is one, otherwise the (tunneled) signaling channel.
     func send(_ event: InputEvent) {
+        guard secure != nil else { return }
+        if skydive?.isWorking == true {
+            switch event {
+            case .pointerMove, .pointerButton(_, true, _, _), .scroll, .key, .text: return
+            default: break
+            }
+        }
+        switch event {
+        case .pointerMove, .scroll:
+            guard phase == .streaming else { return }
+            motion.append(event).forEach(transmit)
+            guard motionTask == nil else { return }
+            let interval = 1.0 / Double(max(60, UIScreen.main.maximumFramesPerSecond))
+            motionTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(interval))
+                guard !Task.isCancelled, let self else { return }
+                motionTask = nil
+                motion.flush().forEach(transmit)
+            }
+        case .action(.stopAgent), .skydive(.stop):
+            motion = MotionBatch()
+            transmit(event)
+        default:
+            motion.append(event).forEach(transmit)
+        }
+    }
+
+    private func transmit(_ event: InputEvent) {
         if let peer, peer.isControlOpen {
             peer.send(event)
         } else {
@@ -346,28 +579,50 @@ final class HostConnection: ObservableObject {
         }
     }
 
+    func resumeAfterSignIn() {
+        if phase == .idle { connect() }
+    }
+
     func dismissNotice() { notice = nil }
 
     // MARK: Voice
 
     func beginVoice() {
+        guard phase == .streaming else { return }
+        voiceLive = true
         voiceSeq = 0
         send(.voice(.begin(sampleRate: VoiceStreamer.sampleRate)))
     }
 
     func sendVoice(_ pcm: Data) {
+        guard voiceLive else { return }
         voiceSeq += 1
         send(.voice(.chunk(seq: voiceSeq, pcm: pcm)))
     }
 
     func endVoice() {
+        guard voiceLive else { return }
+        voiceLive = false
         send(.voice(.end))
     }
 
     private func startPings() {
         pingTimer?.invalidate()
+        lastPong = .now()
+        let token = attempt
         pingTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.send(.ping(sentAt: Date().timeIntervalSince1970)) }
+            Task { @MainActor in
+                guard let self, self.attempt == token, self.secure != nil else { return }
+                if UIApplication.shared.applicationState != .active {
+                    self.lastPong = .now()
+                    return
+                }
+                if DispatchTime.now().uptimeNanoseconds - self.lastPong.uptimeNanoseconds > 9_000_000_000 {
+                    self.transportLost("Your Mac stopped responding.")
+                    return
+                }
+                self.send(.ping(sentAt: Date().timeIntervalSince1970))
+            }
         }
     }
 }
