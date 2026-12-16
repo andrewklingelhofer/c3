@@ -8,7 +8,7 @@ public enum OtoniConstants {
     /// Default TCP port for the host's signaling WebSocket.
     public static let defaultPort: UInt16 = 7420
     /// URL scheme used for pairing links / QR codes.
-    public static let urlScheme = "otoni"
+    public static let urlScheme = "c3remote"
     /// Label of the WebRTC data channel that carries `InputEvent`s (client -> host)
     /// and `HostEvent`s (host -> client).
     public static let controlChannelLabel = "control"

@@ -26,7 +26,7 @@ final class ClientPeer: NSObject, RTCPeerConnectionDelegate, RTCDataChannelDeleg
         try await pc.setRemoteDescription(offer.rtc)
         let answer = try await withCheckedThrowingContinuation { (c: CheckedContinuation<RTCSessionDescription, Error>) in
             pc.answer(for: RTCSupport.emptyConstraints) { sdp, err in
-                if let sdp { c.resume(returning: sdp) } else { c.resume(throwing: err ?? NSError(domain: "Otoni", code: 3)) }
+                if let sdp { c.resume(returning: sdp) } else { c.resume(throwing: err ?? NSError(domain: "C3", code: 3)) }
             }
         }
         try await pc.setLocalDescription(answer)

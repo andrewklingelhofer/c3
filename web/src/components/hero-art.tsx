@@ -45,7 +45,7 @@ const TRAINS = [
 
 export function MacDesktop({ hud = true, cursor = true }: { hud?: boolean; cursor?: boolean }) {
   return (
-    <div className="relative h-[400px] w-[640px] overflow-hidden font-sans text-[#1d2520]" style={{ background: WALLPAPER }}>
+    <div className="relative h-[400px] w-[640px] overflow-hidden font-sans text-[#102231]" style={{ background: WALLPAPER }}>
       {/* menu bar */}
       <div className="flex h-[16px] items-center gap-3 bg-white/40 px-3 text-[7px] font-medium backdrop-blur">
                 <span className="font-semibold">Safari</span>
@@ -54,7 +54,7 @@ export function MacDesktop({ hud = true, cursor = true }: { hud?: boolean; curso
         <span className="opacity-70">View</span>
         <span className="ml-auto flex items-center gap-1 opacity-80">
           <span className="inline-block size-[5px] rounded-full" style={{ background: APP.sageDeep }} />
-          Otoni
+          C3
         </span>
         <span className="opacity-70">Fri 9:41</span>
       </div>
@@ -66,7 +66,7 @@ export function MacDesktop({ hud = true, cursor = true }: { hud?: boolean; curso
           <span className="size-[7px] rounded-full bg-[#f4bf4f]" />
           <span className="size-[7px] rounded-full bg-[#61c554]" />
           <div className="mx-auto flex h-[15px] w-[220px] items-center justify-center rounded-[4px] bg-black/[0.05] text-[7px] text-black/55">
-            Otoni demo · Train times
+            C3 demo · Train times
           </div>
         </div>
         <div className="px-[22px] pt-[16px]">
@@ -113,7 +113,7 @@ export function MacDesktop({ hud = true, cursor = true }: { hud?: boolean; curso
         </svg>
       )}
 
-      {/* Otoni HUD */}
+      {/* C3 HUD */}
       {hud && (
         <div className="absolute right-[12px] top-[24px] flex w-[176px] flex-col gap-[6px] rounded-[10px] bg-white/80 p-[9px] text-[7.5px] shadow-[0_0_0_0.5px_rgba(0,0,0,0.08),0_10px_24px_-8px_rgba(40,50,40,0.3)] backdrop-blur-md">
           <div className="flex items-center gap-[5px] font-semibold" style={{ color: APP.ink }}>

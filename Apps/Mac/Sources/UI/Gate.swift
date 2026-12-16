@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Shows the otoni.app sign-in / waitlist screen until the account is approved, then `content`.
+/// Shows the sign-in / waitlist screen until the account is approved, then `content`.
 struct Gated<Content: View>: View {
     @ObservedObject private var account = AccountStore.shared
     @ViewBuilder var content: () -> Content

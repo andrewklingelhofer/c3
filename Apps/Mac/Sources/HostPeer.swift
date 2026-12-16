@@ -64,7 +64,7 @@ final class HostPeer: NSObject, RTCPeerConnectionDelegate, RTCDataChannelDelegat
 
         let offer = try await withCheckedThrowingContinuation { (c: CheckedContinuation<RTCSessionDescription, Error>) in
             pc.offer(for: RTCSupport.emptyConstraints) { sdp, err in
-                if let sdp { c.resume(returning: sdp) } else { c.resume(throwing: err ?? NSError(domain: "Otoni", code: 2)) }
+                if let sdp { c.resume(returning: sdp) } else { c.resume(throwing: err ?? NSError(domain: "C3", code: 2)) }
             }
         }
         try await pc.setLocalDescription(offer)
@@ -76,7 +76,7 @@ final class HostPeer: NSObject, RTCPeerConnectionDelegate, RTCDataChannelDelegat
         switch message {
         case .answer(let d):
             pc.setRemoteDescription(d.rtc) { err in
-                if let err { NSLog("Otoni: setRemoteDescription failed: \(err)") }
+                if let err { NSLog("C3: setRemoteDescription failed: \(err)") }
             }
         case .ice(let c):
             pc.add(c.rtc) { _ in }

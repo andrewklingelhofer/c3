@@ -1,7 +1,7 @@
 import AVFoundation
 import SwiftUI
 
-/// First run, after the account gate (which already shows the pebbles): microphone → connect.
+/// First run, after the account gate (which already shows the logo): microphone → connect.
 /// Calm crossfades only. Finishes (and is never shown again) once a Mac is connected.
 struct OnboardingView: View {
     @EnvironmentObject var model: AppModel
@@ -142,7 +142,7 @@ private struct MicStep: View {
     }
 }
 
-/// "Open Otoni on your Mac." Also the screen you see later if no Mac is paired (with the brand pebbles, small).
+/// "Open C3 on your Mac." Also the screen you see later if no Mac is paired (with the C3 mark, small).
 struct ConnectStep: View {
     @EnvironmentObject var model: AppModel
     @State private var pasteLink = false
@@ -153,7 +153,7 @@ struct ConnectStep: View {
 
     private func art(connected: Bool) -> AnyView {
         if connected { return AnyView(SymbolBadge(symbol: "checkmark", tone: .mint)) }
-        if showsBrand, Brand.pebbles != nil { return AnyView(BrandPebbles().frame(height: 150)) }
+        if showsBrand, Brand.mark != nil { return AnyView(BrandMark().frame(height: 150)) }
         return AnyView(SymbolBadge(symbol: "qrcode.viewfinder"))
     }
 
@@ -165,7 +165,7 @@ struct ConnectStep: View {
 
     var body: some View {
         let name = connectedName
-        StepLayout(title: name ?? "Open Otoni on your Mac",
+        StepLayout(title: name ?? "Open C3 on your Mac",
                    line: name == nil ? "Then scan the QR code it shows." : "Connected",
                    art: art(connected: name != nil)) {
             if name == nil {

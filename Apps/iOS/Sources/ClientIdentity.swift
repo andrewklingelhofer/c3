@@ -157,7 +157,7 @@ final class ClientIdentity: ObservableObject {
     private static func loadOrCreateKey() -> Curve25519.KeyAgreement.PrivateKey {
         let base: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "dev.otoni.device-key",
+            kSecAttrService as String: "com.creedants.c3.device-key",
             kSecAttrAccount as String: "x25519",
         ]
         var q = base
@@ -186,7 +186,7 @@ private enum HostSecrets {
 
     private static let base: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "dev.otoni.host-secrets",
+        kSecAttrService as String: "com.creedants.c3.host-secrets",
         kSecAttrAccount as String: "hosts",
     ]
 
@@ -217,7 +217,7 @@ private enum HostSecrets {
         if status == errSecItemNotFound {
             status = SecItemAdd(base.merging(attrs) { _, new in new } as CFDictionary, nil)
         }
-        if status != errSecSuccess { NSLog("Otoni: couldn't save host secrets to the Keychain (\(status))") }
+        if status != errSecSuccess { NSLog("C3: couldn't save host secrets to the Keychain (\(status))") }
         return status == errSecSuccess
     }
 }

@@ -20,7 +20,7 @@ import Vision
 final class SkydiveBridge {
     static let bundleID = "com.openai.sky.dive"
 
-    private let queue = DispatchQueue(label: "otoni.skydive")
+    private let queue = DispatchQueue(label: "c3.skydive")
     private var observer: AXObserver?
     private var observedPID: pid_t = 0
     private var pollTimer: DispatchSourceTimer?
@@ -45,7 +45,7 @@ final class SkydiveBridge {
         }
     }
 
-    /// Called on `queue` after Otoni ends the Skydive voice session it started.
+    /// Called on `queue` after C3 ends the Skydive voice session it started.
     var onVoiceSessionEnded: (() -> Void)?
     private var ocrLines: [String] = []
     private var ocrBusy = false
@@ -80,7 +80,7 @@ final class SkydiveBridge {
         }
     }
 
-    /// Synchronous, for app quit: if Otoni started the current Skydive voice session, stop it now.
+    /// Synchronous, for app quit: if C3 started the current Skydive voice session, stop it now.
     func stopNowIfOurs() {
         let done = DispatchSemaphore(value: 0)
         queue.async { [self] in
@@ -286,7 +286,7 @@ final class SkydiveBridge {
 
     func perform(_ command: SkydiveCommand) {
         queue.async { [self] in
-            guard AXIsProcessTrusted() else { return notice("Allow Accessibility for Otoni on your Mac.") }
+            guard AXIsProcessTrusted() else { return notice("Allow Accessibility for C3 on your Mac.") }
             switch command {
             case .open:
                 _ = ensureLauncher()
@@ -343,12 +343,12 @@ final class SkydiveBridge {
         return false
     }
 
-    /// True when Otoni opened the current Skydive voice session (we never end sessions the user started on the Mac).
+    /// True when C3 opened the current Skydive voice session (we never end sessions the user started on the Mac).
     private(set) var startedVoiceSession = false
     private var endWatcher: DispatchSourceTimer?
 
     /// Skydive voice time counts against the user's ChatGPT usage, so when the phone goes away we end the
-    /// session Otoni started. If Skydive is mid-task, mute its mic now and end the session once it finishes.
+    /// session C3 started. If Skydive is mid-task, mute its mic now and end the session once it finishes.
     func endVoiceSessionGracefully(reason: String) {
         queue.async { [self] in
             guard startedVoiceSession else { return }
@@ -359,7 +359,7 @@ final class SkydiveBridge {
             if first.buttons.contains("Mute microphone"), let b = element(role: kAXButtonRole, description: "Mute microphone") {
                 AXUIElementPerformAction(b, kAXPressAction as CFString)
             }
-            NSLog("Otoni: ending Skydive voice session (\(reason)); waiting for it to finish")
+            NSLog("C3: ending Skydive voice session (\(reason)); waiting for it to finish")
             // 2) Press Stop once Skydive is done: not working and nothing has changed for ~5 s (2 min max).
             var last = first
             var lastChange = Date()
@@ -377,7 +377,7 @@ final class SkydiveBridge {
                 if settled || Date().timeIntervalSince(started) > 120 || !now.running {
                     self.endWatcher?.cancel()
                     self.endWatcher = nil
-                    NSLog("Otoni: Skydive finished; stopping it")
+                    NSLog("C3: Skydive finished; stopping it")
                     self.pressStop()
                 }
             }
@@ -405,12 +405,12 @@ final class SkydiveBridge {
         if wasOurs { onVoiceSessionEnded?() }
     }
 
-    /// Typed text from the phone is *spoken* into Otoni Microphone with on-device text-to-speech, so it
+    /// Typed text from the phone is *spoken* into C3 Microphone with on-device text-to-speech, so it
     /// reaches Skydive exactly like voice. (Typing keystrokes into Skydive was unreliable: its floating
     /// panel doesn't report focus, so keystrokes could land in another app.)
     var speakText: ((String) -> Void)?
 
-    /// Set by the host: switches the Mac's default input to Otoni Microphone (before Skydive opens its mic).
+    /// Set by the host: switches the Mac's default input to C3 Microphone (before Skydive opens its mic).
     var activateMicrophone: (() -> Void)?
 
     private func send(_ text: String) {

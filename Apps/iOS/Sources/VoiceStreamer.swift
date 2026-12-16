@@ -3,7 +3,7 @@ import Combine
 import Foundation
 
 /// Streams the iPhone microphone as 16 kHz mono 16-bit PCM in 20 or 40 ms chunks (~256 kbps).
-/// The Mac plays it into "Otoni Microphone", which Skydive listens to.
+/// The Mac plays it into "C3 Microphone", which Skydive listens to.
 @MainActor
 final class VoiceStreamer: ObservableObject {
     static let sampleRate = 16_000

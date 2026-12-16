@@ -1,6 +1,6 @@
 import { parse } from "tldts";
 
-export const CAMPAIGN_COOKIE = "otoni_campaign";
+export const CAMPAIGN_COOKIE = "c3_campaign";
 export const LEGACY_SOURCE_COOKIE = "tether_src";
 
 export type Attribution = {
@@ -20,7 +20,7 @@ function label(raw: unknown) {
 function domain(hostname: string) {
   const parsed = parse(hostname, { extractHostname: false });
   if (!parsed.isIcann || !parsed.domain || parsed.isIp) return null;
-  if (["otoni.app", "vercel.app"].includes(parsed.domain)) return null;
+  if (parsed.domain === "vercel.app") return null;
   return parsed.domain;
 }
 
@@ -32,6 +32,7 @@ export function firstTouch(url: URL, referer: string | null): Attribution | null
   if (referer && URL.canParse(referer)) {
     const from = new URL(referer);
     if (["http:", "https:"].includes(from.protocol) && from.hostname !== url.hostname &&
+        domain(from.hostname) !== domain(url.hostname) &&
         !["accounts.google.com", "appleid.apple.com", "account.apple.com"].includes(from.hostname)) {
       referrerDomain = domain(from.hostname);
     }

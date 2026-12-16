@@ -1,4 +1,4 @@
-# Otoni roadmap — fast control from the first frame
+# C3 roadmap — fast control from the first frame
 
 Planning baseline `c8ee724` · iPhone, iPad and Mac · Proposed targets, pending device measurements
 

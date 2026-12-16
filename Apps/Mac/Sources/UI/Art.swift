@@ -7,7 +7,7 @@ import SwiftUI
 /// Pre-rendered 3D art bundled from Apps/Shared/Art. Decoded once (downsampled) and cached.
 /// Anything missing falls back to a symbol placeholder, so the UI never depends on the files existing.
 enum Art {
-    static let hero = "brand-pebbles"  // the user's pebbles image (cream background = app background)
+    static let hero = "brand-mark"
     static let orb = "art-orb"
     static let orbLive = "art-orb-live"
     static let screen = "art-screen"

@@ -16,7 +16,7 @@ export const GET = scrubbed("native finish GET", async (request: NextRequest) =>
     || request.cookies.get(nativeCookie(provider))?.value !== digest(state + "." + challenge + "." + nonce)) return nativeError();
 
   // Never accept a caller-supplied app URL or put a session token in a redirect.
-  const url = new URL("otoni-auth://callback");
+  const url = new URL("c3remote-auth://callback");
   url.searchParams.set("state", state);
   const signedIn = params.has("failed") ? null : await auth.api.getSession({
     headers: request.headers, query: { disableCookieCache: true },

@@ -115,10 +115,10 @@ function AutoHeight({ children }: { children: ReactNode }) {
   );
 }
 
-function Pebbles({ size = 64 }: { size?: number }) {
+function BrandMark({ size = 64 }: { size?: number }) {
   return (
     <Image
-      src="/pebbles.png"
+      src="/logo.png"
       alt=""
       width={size}
       height={size}
@@ -131,7 +131,7 @@ function Pebbles({ size = 64 }: { size?: number }) {
 function Header({ title, sub }: { title: ReactNode; sub: ReactNode }) {
   return (
     <div className="flex flex-col items-center text-center">
-      <Pebbles />
+      <BrandMark />
       <DialogTitle className="mt-5">{title}</DialogTitle>
       <DialogDescription className="mt-1.5 max-w-[19rem]">{sub}</DialogDescription>
     </div>
@@ -174,8 +174,8 @@ function StepView({
       return (
         <>
           <Header
-            title="Join the Otoni waitlist"
-            sub="You’ll sign in on Google or Apple’s website. Otoni uses your email to save your place."
+            title="Join the C3 waitlist"
+            sub="You’ll sign in on Google or Apple’s website. C3 uses your email to save your place."
           />
           {authFailed && (
             <p role="alert" className="mt-4 text-center text-[13px] text-destructive">
@@ -209,7 +209,7 @@ function StepView({
 function Joined({ view, onRefresh }: { onRefresh: () => void | Promise<void>; view: Extract<WaitlistView, { kind: "joined" }> }) {
   const [copied, setCopied] = useState(false);
 
-  const shareText = "I joined the Otoni waitlist. Control your Mac by voice from your iPhone.";
+  const shareText = "I joined the C3 waitlist. Control your Mac by voice from your iPhone.";
   const xIntent = `https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(view.shareUrl)}`;
 
   async function copy() {
@@ -225,7 +225,7 @@ function Joined({ view, onRefresh }: { onRefresh: () => void | Promise<void>; vi
   /** Native share sheet where available (phones, Safari); otherwise copy the link. */
   async function share() {
     if (typeof navigator.share === "function") {
-      await navigator.share({ title: "Otoni", text: shareText, url: view.shareUrl }).catch(() => {});
+      await navigator.share({ title: "C3", text: shareText, url: view.shareUrl }).catch(() => {});
     } else {
       await copy();
     }
@@ -249,7 +249,7 @@ function Joined({ view, onRefresh }: { onRefresh: () => void | Promise<void>; vi
       <div className="mt-7 rounded-xl border border-line bg-paper/60 p-4">
         <div className="text-[14px] font-medium">Tell friends</div>
         <p className="mt-0.5 text-[13px] leading-relaxed text-ink-2">
-          Know someone who’d use Otoni? Send them the link.
+          Know someone who’d use C3? Send them the link.
         </p>
         <div className="mt-3 flex gap-2">
           <div className="flex h-10 min-w-0 flex-1 items-center truncate rounded-lg bg-surface px-3 text-[13px] text-ink-2 shadow-[inset_0_0_0_1px_var(--line)]">

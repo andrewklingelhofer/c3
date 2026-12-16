@@ -27,7 +27,7 @@ export function GitHubLogo(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-/** The full Otoni mark: the 3D pebble stack, blended into the page (its paper background disappears). */
+/** C3 app mark. */
 export function Logo({ className }: { className?: string }) {
   return (
     <Image

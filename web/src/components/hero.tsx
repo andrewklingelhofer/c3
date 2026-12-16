@@ -1,6 +1,6 @@
 "use client";
 
-import { JoinButton } from "@/components/waitlist-dialog";
+import { Button } from "@/components/ui/button";
 import { Fill, MacBook, Phone } from "./hero-art";
 
 const BAR_KEYFRAMES = `@keyframes hero-bar{0%,100%{transform:scaleY(.55)}50%{transform:scaleY(1.15)}}.hero-bar{animation:hero-bar 1.1s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.hero-bar{animation:none}}`;
@@ -16,10 +16,10 @@ export function Hero() {
           <br className="hidden sm:block" /> from your pocket.
         </h1>
         <p className="enter mt-5 max-w-[27rem] text-[17px] leading-relaxed text-ink-2" style={{ animationDelay: "80ms" }}>
-          Tell Otoni what you need on your iPhone. Watch your paired Mac open apps, click and type for you, at home or across town.
+          Use your iPhone as a trackpad, keyboard and microphone. See your Mac’s screen as you work.
         </p>
         <div className="enter mt-8" style={{ animationDelay: "140ms" }}>
-          <JoinButton size="lg" />
+          <Button asChild size="lg"><a href="https://github.com/creedants/c3#run-from-source">Build C3 with Xcode</a></Button>
         </div>
       </div>
 
@@ -27,7 +27,7 @@ export function Hero() {
         className="enter relative mx-auto w-full max-w-[34rem] pb-4 md:max-w-none"
         style={{ animationDelay: "220ms" }}
         role="img"
-        aria-label="Otoni demo showing an iPhone and a paired Mac saving a train itinerary."
+        aria-label="C3 demo showing an iPhone and a paired Mac saving a train itinerary."
       >
         <Fill className="w-[86%] md:w-[92%]" ratio={720 / 470}>{(w) => <MacBook width={w} hud={false} />}</Fill>
         <div className="absolute -bottom-2 right-0 w-[34%] md:w-[30%]">

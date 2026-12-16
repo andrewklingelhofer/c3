@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { GitHubLogo, Logo } from "./brand-icons";
-import { JoinButton } from "./waitlist-dialog";
+import { Button } from "@/components/ui/button";
 
 /** The one header used on every page. */
 export function SiteHeader() {
@@ -9,11 +9,11 @@ export function SiteHeader() {
       <nav aria-label="Main" className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
         <Link href="/" className="flex min-h-11 items-center gap-2 text-[15px] font-semibold tracking-tight">
           <Logo className="size-7" />
-          Otoni
+          C3
         </Link>
         <div className="flex items-center gap-3 sm:gap-5">
           <a
-            href="https://github.com/ayush-goyal/otoni"
+            href="https://github.com/creedants/c3"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex min-h-11 items-center gap-1.5 rounded-sm text-[13px] font-medium text-ink-2 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -21,9 +21,7 @@ export function SiteHeader() {
             <GitHubLogo className="size-4" />
             GitHub
           </a>
-          <JoinButton variant="outline" className="h-11 px-3.5 text-[13px] sm:h-9">
-            Join waitlist
-          </JoinButton>
+          <Button asChild variant="outline"><a href="https://github.com/creedants/c3#run-from-source">Get C3</a></Button>
         </div>
       </nav>
     </header>

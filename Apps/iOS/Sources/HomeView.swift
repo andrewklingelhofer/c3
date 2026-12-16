@@ -645,7 +645,7 @@ private struct PairingLinkAlert: ViewModifier {
 
     func body(content: Content) -> some View {
         content.alert("Pairing link", isPresented: $isPresented) {
-            TextField("otoni://pair?…", text: $link)
+            TextField("c3remote://pair?…", text: $link)
             Button("Pair") {
                 if let url = URL(string: link.trimmingCharacters(in: .whitespacesAndNewlines)) { model.handle(url: url) }
                 link = ""
@@ -703,7 +703,7 @@ private struct ConnectionDetails: View {
                     Section("Permissions") {
                         check("Mac screen", info.permissions.screenRecording, "Allow Screen Recording in Mac System Settings.")
                         check("Mac control", info.permissions.accessibility, "Allow Accessibility in Mac System Settings.")
-                        check("Mac microphone", connection.voice?.available == true, "Check Otoni Microphone on the Mac.")
+                        check("Mac microphone", connection.voice?.available == true, "Check C3 Microphone on the Mac.")
                         let mic = AVAudioApplication.shared.recordPermission
                         if mic == .undetermined {
                             Text("Tap Talk to request microphone access.")
@@ -747,6 +747,11 @@ private struct ConnectionDetails: View {
                     Text("Next connection")
                 } footer: {
                     Text("Direct Only uses Wi-Fi or Tailscale and skips the tunnel and relay. Reconnecting ends the current microphone session.")
+                }
+                Section("About C3") {
+                    Text("C3 by Marcus Gibson")
+                    Link("Based on Otoni by Ayush Goyal and the Otoni contributors", destination: URL(string: "https://github.com/ayush-goyal/otoni")!)
+                    Link("MIT License", destination: URL(string: "https://github.com/creedants/c3/blob/main/LICENSE")!)
                 }
             }
             .navigationTitle("Connection & Controls")

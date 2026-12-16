@@ -20,7 +20,7 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
 
 if (process.env.APPLE_CLIENT_ID && process.env.APPLE_CLIENT_SECRET) {
   socialProviders.apple = {
-    // Services ID (web), e.g. com.example.otoni.web
+    // Services ID (web), e.g. com.creedants.c3.web
     clientId: process.env.APPLE_CLIENT_ID,
     // ES256 JWT, regenerate every <=6 months: `pnpm apple:secret`
     clientSecret: process.env.APPLE_CLIENT_SECRET,
@@ -31,7 +31,7 @@ if (process.env.APPLE_CLIENT_ID && process.env.APPLE_CLIENT_SECRET) {
 export const enabledProviders = Object.keys(socialProviders) as Array<"google" | "apple">;
 
 const options = {
-  appName: "Otoni",
+  appName: "C3",
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, { provider: "pg", schema }),
@@ -49,7 +49,7 @@ const options = {
     cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
   advanced: {
-    cookiePrefix: "otoni",
+    cookiePrefix: "c3",
     // Match the OAuth verification record lifetime, including time spent on 2FA.
     cookies: { state: { attributes: { maxAge: 10 * 60 } } },
   },
@@ -75,7 +75,7 @@ const appleAuth = betterAuth({
   ...options,
   advanced: {
     ...options.advanced,
-    cookies: { state: { ...options.advanced.cookies.state, name: "otoni.apple.state" } },
+    cookies: { state: { ...options.advanced.cookies.state, name: "c3.apple.state" } },
   },
 });
 export const authFor = (provider: unknown) => provider === "apple" ? appleAuth : auth;

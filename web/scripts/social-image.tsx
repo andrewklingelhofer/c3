@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
-export const alt = "Otoni · Run your Mac from your pocket.";
+export const alt = "C3 · Run your Mac from your pocket.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -20,7 +20,7 @@ function Waveform() {
           (0.68 + 0.32 * Math.cos(i * 1.43));
         return (
           <rect key={i} x={x - 2.5} y={269 - height / 2} width={5} height={height} rx={2.5}
-            fill={x < 600 ? "#859f77" : "#8197ac"} opacity={Math.max(0, 1 - distance / 308)} />
+            fill={x < 600 ? "#24ac9e" : "#496e91"} opacity={Math.max(0, 1 - distance / 308)} />
         );
       })}
     </svg>
@@ -37,17 +37,17 @@ export default async function OpengraphImage() {
   return new ImageResponse(
     <div style={{
       ...size, display: "flex", flexDirection: "column", alignItems: "center",
-      justifyContent: "center", backgroundColor: "#f6f4ee", color: "#19221e", fontFamily: "Geist",
+      justifyContent: "center", backgroundColor: "#f5f9fa", color: "#102231", fontFamily: "Geist",
     }}>
       <Waveform />
       <div style={{ display: "flex", alignItems: "center", height: 194, paddingRight: 14 }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- Rendered by ImageResponse, never sent as HTML. */}
         <img src={`data:image/png;base64,${logo.toString("base64")}`} alt="" width={178} height={178} />
-        <div style={{ marginLeft: 24, fontSize: 156, fontWeight: 600, letterSpacing: -8 }}>Otoni</div>
+        <div style={{ marginLeft: 24, fontSize: 156, fontWeight: 600, letterSpacing: -8 }}>C3</div>
       </div>
       <div style={{ display: "flex", marginTop: 30, fontWeight: 500, fontSize: 46, letterSpacing: -1.9 }}>
         <span>Run your Mac</span>
-        <span style={{ marginLeft: 11, color: "#5a7052" }}>from your pocket.</span>
+        <span style={{ marginLeft: 11, color: "#14675f" }}>from your pocket.</span>
       </div>
     </div>,
     {

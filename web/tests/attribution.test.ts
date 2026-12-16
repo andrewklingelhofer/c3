@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { firstTouch, readAttribution } from "../src/lib/attribution";
 
-const landing = new URL("https://otoni.app/");
+const landing = new URL("https://example.com/");
 test("keeps source tags without storing URLs or personal details", () => {
   const url = new URL("?utm_source=X&utm_campaign=Launch&utm_medium=social", landing);
   const touch = firstTouch(url, "https://old.reddit.com/r/Mac/?id=private");
@@ -11,7 +11,7 @@ test("keeps source tags without storing URLs or personal details", () => {
 });
 test("preserves useful untagged domains and skips login redirects and self visits", () => {
   assert.equal(firstTouch(landing, "https://news.ycombinator.com/item?id=12")?.referrerDomain, "ycombinator.com");
-  for (const ref of ["https://accounts.google.com/", "https://appleid.apple.com/", "https://www.otoni.app/", "not a URL"]) {
+  for (const ref of ["https://accounts.google.com/", "https://appleid.apple.com/", "https://www.example.com/", "not a URL"]) {
     assert.equal(firstTouch(landing, ref), null);
   }
   assert.equal(firstTouch(new URL("?waitlist=1", landing), "https://google.com/"), null);

@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import { Hero } from "@/components/hero";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { JoinButton } from "@/components/waitlist-dialog";
+import { Button } from "@/components/ui/button";
 import { FAQ, POINTS, STEPS } from "@/lib/content";
 
 function Cells({ items }: { items: { title: string; body: string }[] }) {
@@ -32,8 +32,8 @@ export default function Home() {
           {/* Statement */}
           <section className="border-t border-line px-6 py-20 sm:px-10 sm:py-28">
             <p className="max-w-3xl text-[clamp(1.75rem,1rem+3vw,3rem)] font-semibold leading-[1.08] tracking-[-0.045em]">
-              No chat window. No mouse.
-              <span className="text-ink-3"> Just say what you want and watch your Mac do it.</span>
+              Tap to click. Slide to scroll.
+              <span className="text-ink-3"> Or tap the mic and tell Skydive what to do.</span>
             </p>
           </section>
 
@@ -54,8 +54,8 @@ export default function Home() {
 
           {/* Closing */}
           <section className="dot-grid border-t border-line px-6 py-20 text-center sm:py-24">
-            <h2 className="text-[clamp(1.75rem,1rem+2.5vw,2.5rem)] font-semibold tracking-[-0.045em]">Get access.</h2>
-            <JoinButton size="lg" className="mt-6" />
+            <h2 className="text-[clamp(1.75rem,1rem+2.5vw,2.5rem)] font-semibold tracking-[-0.045em]">Pair your devices.</h2>
+            <Button asChild size="lg" className="mt-6"><a href="https://github.com/creedants/c3#run-from-source">Build C3 with Xcode</a></Button>
           </section>
         </div>
       </main>

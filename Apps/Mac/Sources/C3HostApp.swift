@@ -2,7 +2,7 @@ import SwiftUI
 import OtoniCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    // Closing the window keeps Otoni running in the menu bar so your phone can still connect.
+    // Closing the window keeps C3 running in the menu bar so your phone can still connect.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -36,12 +36,12 @@ enum LaunchPlan {
 }
 
 @main
-struct OtoniHostApp: App {
+struct C3HostApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var host = HostController()
 
     var body: some Scene {
-        Window("Otoni Setup", id: "onboarding") {
+        Window("C3 Setup", id: "onboarding") {
             Gated {
                 OnboardingView(initialStep: LaunchPlan.onboardingStep)
                     .environmentObject(host)
@@ -53,7 +53,7 @@ struct OtoniHostApp: App {
         .defaultLaunchBehavior(LaunchPlan.showOnboarding ? .presented : .suppressed)
         .restorationBehavior(.disabled)
 
-        Window("Otoni", id: "main") {
+        Window("C3", id: "main") {
             Gated {
                 MainView()
                     .environmentObject(host)
@@ -66,14 +66,14 @@ struct OtoniHostApp: App {
         .defaultLaunchBehavior(LaunchPlan.showMain ? .presented : .suppressed)
         .restorationBehavior(.disabled)
 
-        Window("Otoni Account", id: "account") {
-            OtoniAccountView().frame(width: 380, height: 380)
+        Window("C3 Account", id: "account") {
+            C3AccountView().frame(width: 380, height: 380)
         }
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
 
-        // Standard macOS menu, with the pebbles logo as a template icon.
+        // Standard macOS menu, with the C3 logo as a template icon.
         MenuBarExtra {
             MenuBarMenu().environmentObject(host)
         } label: {

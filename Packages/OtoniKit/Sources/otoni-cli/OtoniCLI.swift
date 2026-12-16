@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 import OtoniCore
 
-// otoni-cli: a headless Otoni client for testing the Mac host over the LAN or the Cloudflare tunnel.
+// otoni-cli: a headless C3 client for testing the Mac host over the LAN or the Cloudflare tunnel.
 // It speaks the same signaling protocol as the iOS app (hello/challenge/auth, then sealed SessionMessages)
 // but never starts media: input events and host events travel over the encrypted signaling channel.
 
@@ -10,7 +10,7 @@ let usage = """
 usage: otoni-cli <command> [options]
 
 commands:
-  pair <otoni://pair?... url>     pair with a host (stores key + host info in the state file)
+  pair <c3remote://pair?... url>     pair with a host (stores key + host info in the state file)
   ping [--count N]                 round-trip latency probes (default 5)
   watch [--seconds N]              print every message from the host for N seconds (default 10)
   skydive open|speak|stop          press a Skydive control
@@ -507,7 +507,7 @@ struct OtoniCLI {
         case "pair":
             guard args.positional.count >= 2, let url = URL(string: args.positional[1]),
                   let invite = PairingInvite(url: url)
-            else { fail("pair needs a valid otoni://pair?… URL") }
+            else { fail("pair needs a valid c3remote://pair?… URL") }
             let key = Curve25519.KeyAgreement.PrivateKey()
             let state = CLIState(
                 deviceId: "cli-" + UUID().uuidString.lowercased(),

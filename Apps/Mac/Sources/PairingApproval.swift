@@ -1,7 +1,7 @@
 import AppKit
 
 /// Asks on the Mac before a new device that used a pairing code gets control. A valid code alone isn't enough:
-/// another app on the phone could have received the `otoni://` link. Deny is the default: Return, Escape,
+/// another app on the phone could have received the `c3remote://` link. Deny is the default: Return, Escape,
 /// or no answer within the timeout all refuse.
 @MainActor
 final class PairingApproval: NSObject {

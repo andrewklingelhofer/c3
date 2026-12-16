@@ -40,7 +40,7 @@ final class HostController: ObservableObject {
             do {
                 if launchAtLogin { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             } catch {
-                NSLog("Otoni: launch at login failed: \(error)")
+                NSLog("C3: launch at login failed: \(error)")
                 // Show the real state instead of a switch that's on but did nothing.
                 DispatchQueue.main.async { self.launchAtLogin = SMAppService.mainApp.status == .enabled }
             }
@@ -67,7 +67,7 @@ final class HostController: ObservableObject {
     let microphone = VirtualMicrophone()
     private var voiceCheck = false
 
-    /// Creates "Otoni Microphone" once so macOS asks for System Audio Recording, then removes it again.
+    /// Creates "C3 Microphone" once so macOS asks for System Audio Recording, then removes it again.
     func setUpVoice() {
         voiceCheck = true
         microphone.activate()
@@ -88,7 +88,7 @@ final class HostController: ObservableObject {
     private var accountObserver: AnyCancellable?
     @Published private(set) var servicesRunning = false
 
-    /// Otoni only works for approved otoni.app accounts (off the waitlist). Starts listening for the phone,
+    /// After any configured account check, starts listening for the phone,
     /// the relay connection and the Skydive watcher. Idempotent.
     func startServices() {
         guard !servicesRunning else { return }
@@ -99,7 +99,7 @@ final class HostController: ObservableObject {
         if tunnel.enabled { tunnel.start() }
         publishToCloud()
         updatePower()
-        NSLog("Otoni: account approved, services started")
+        NSLog("C3: account approved, services started")
     }
 
     /// Signed out or back on the waitlist: drop phones and stop listening.
@@ -117,7 +117,7 @@ final class HostController: ObservableObject {
             tunnel.stop()
             skydive.stop()
         }
-        NSLog("Otoni: account not approved, services stopped")
+        NSLog("C3: account not approved, services stopped")
     }
 
     init() {
@@ -153,7 +153,7 @@ final class HostController: ObservableObject {
             }
             self.active?.sendHostEvent(.voice(status))
         }
-        // Services start only once the otoni.app account is approved (see startServices()).
+        // Services start only once the account is approved (see startServices()).
         refresh()
         Perf.measure("refreshDevices()") { refreshDevices() }
         identity.onDevicesChanged = { [weak self] in self?.refreshDevices() }
@@ -218,7 +218,7 @@ final class HostController: ObservableObject {
         if let text = env["OTONI_DEBUG_SKYDIVE_SEND"] {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.injector.handle(.skydive(.send(text: text, submit: true))) }
         }
-        // OTONI_DEBUG_VOICE_FILE=/path.pcm (16 kHz mono s16le): play it into Otoni Microphone, as if spoken on the phone.
+        // OTONI_DEBUG_VOICE_FILE=/path.pcm (16 kHz mono s16le): play it into C3 Microphone, as if spoken on the phone.
         if let path = env["OTONI_DEBUG_VOICE_FILE"], let pcm = FileManager.default.contents(atPath: path) {
             DispatchQueue.global().asyncAfter(deadline: .now() + 2) { [injector] in
                 injector.handle(.voice(.begin(sampleRate: 16_000)))
@@ -388,12 +388,12 @@ final class HostController: ObservableObject {
     /// otherwise the screen locks and capture shows the lock screen.
     private func updatePower() {
         if keepAwake, servicesRunning {
-            idleSleep.hold(kIOPMAssertionTypePreventUserIdleSystemSleep as String, reason: "Otoni: reachable from your phone")
+            idleSleep.hold(kIOPMAssertionTypePreventUserIdleSystemSleep as String, reason: "C3: reachable from your phone")
         } else {
             idleSleep.release()
         }
         if media != .none {
-            displaySleep.hold(kIOPMAssertionTypePreventUserIdleDisplaySleep as String, reason: "Otoni: streaming to your phone")
+            displaySleep.hold(kIOPMAssertionTypePreventUserIdleDisplaySleep as String, reason: "C3: streaming to your phone")
         } else {
             displaySleep.release()
         }
@@ -420,7 +420,7 @@ final class HostController: ObservableObject {
                 screenCaptureConfirmed = true
                 UserDefaults.standard.set(true, forKey: "screenCaptureConfirmed")
             } catch {
-                NSLog("Otoni: test capture failed: \(error)")
+                NSLog("C3: test capture failed: \(error)")
             }
         }
     }

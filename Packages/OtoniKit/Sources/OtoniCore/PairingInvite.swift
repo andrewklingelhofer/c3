@@ -1,9 +1,9 @@
 import Foundation
 
 /// What the Mac host encodes in its pairing QR code:
-/// `otoni://pair?v=2&id=…&n=…&k=…&i=…&t=…&p=7420&a=192.168.1.5,100.101.102.103,my-mac.tail1234.ts.net`
+/// `c3remote://pair?v=2&id=…&n=…&k=…&i=…&t=…&p=7420&a=192.168.1.5,100.101.102.103,my-mac.tail1234.ts.net`
 ///
-/// Scanning it with the iPhone Camera opens the Otoni app via the URL scheme.
+/// Scanning it with the iPhone Camera opens the C3 app via the URL scheme.
 public struct PairingInvite: Equatable, Sendable {
     public var hostId: String
     public var hostName: String
@@ -47,7 +47,7 @@ public struct PairingInvite: Equatable, Sendable {
     }
 
     public init?(url: URL) {
-        guard url.scheme == OtoniConstants.urlScheme, url.host == "pair",
+        guard url.scheme == OtoniConstants.urlScheme || url.scheme == "otoni", url.host == "pair",
               let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
         else { return nil }
         func q(_ name: String) -> String? { items.first { $0.name == name }?.value }

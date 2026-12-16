@@ -1,19 +1,19 @@
 import SwiftUI
 
-/// Warm, calm palette: cream paper, matte sage and dusty-blue pebbles.
+/// C3 graphite and mint palette.
 enum Palette {
-    static let cream = Color(hex: 0xF9F3EE)
-    static let mintWash = Color(hex: 0xEEF3EA)
+    static let cream = Color(hex: 0xF5F9FA)
+    static let mintWash = Color(hex: 0xE6F8F4)
     static let surface = Color.white.opacity(0.7)
-    static let surface2 = Color(hex: 0xF2ECE5)
-    static let ink = Color(hex: 0x2F3A2F)
-    static let secondary = Color(hex: 0x6E7468)
-    static let sage = Color(hex: 0x8C9D79)
-    static let sageDeep = Color(hex: 0x6F8060)
-    static let mint = Color(hex: 0xC6D8BC)
-    static let blue = Color(hex: 0x92A5B9)
-    static let blueDeep = Color(hex: 0x6F86A0)
-    static let shadow = Color(hex: 0xA39A8F)
+    static let surface2 = Color(hex: 0xE9F0F2)
+    static let ink = Color(hex: 0x102231)
+    static let secondary = Color(hex: 0x526570)
+    static let sage = Color(hex: 0x438D86)
+    static let sageDeep = Color(hex: 0x14675F)
+    static let mint = Color(hex: 0xA4EADD)
+    static let blue = Color(hex: 0x8CACC9)
+    static let blueDeep = Color(hex: 0x496E91)
+    static let shadow = Color(hex: 0x728798)
     static let terracotta = Color(hex: 0xC98B78)
 }
 

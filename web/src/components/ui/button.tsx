@@ -5,7 +5,7 @@ import { Slot } from "radix-ui";
 import { cn } from "@/lib/utils";
 
 /**
- * Otoni buttons: soft, tactile, pill shaped. The primary is a deep ink pebble with a top highlight;
+ * C3 buttons are pill shaped. The primary uses dark ink with a top highlight;
  * the secondary is a raised paper chip.
  */
 const buttonVariants = cva(

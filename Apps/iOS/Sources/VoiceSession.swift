@@ -9,7 +9,7 @@ import OtoniCore
 /// - Starting sends `beginVoice()` then live audio; stopping sends `endVoice()` so the Mac ends Skydive's
 ///   voice session and it stops counting against your usage.
 /// - Going to the background, a dropped connection, or the Mac's long-silence safety pause also stop it.
-/// Voice only: Macs without the virtual mic get an "Update Otoni on your Mac" note instead.
+/// Voice only: Macs without the virtual mic get an "Update C3 on your Mac" note instead.
 @MainActor
 final class SessionAudio: ObservableObject {
     let voice = VoiceStreamer()

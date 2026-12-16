@@ -275,7 +275,7 @@ public enum InputEvent: Codable, Equatable, Sendable {
     case ping(sentAt: Double)
     /// Drive OpenAI Skydive directly (through its own UI via Accessibility; never moves the mouse).
     case skydive(SkydiveCommand)
-    /// Live voice from the phone, played into the "Otoni Microphone" virtual input on the Mac.
+    /// Live voice from the phone, played into the "C3 Microphone" virtual input on the Mac.
     case voice(VoiceEvent)
 }
 
@@ -297,7 +297,7 @@ public enum VoiceEvent: Codable, Equatable, Sendable {
     case end
 }
 
-/// What Otoni can see of Skydive on the Mac, sent to the phone whenever it changes.
+/// What C3 can see of Skydive on the Mac, sent to the phone whenever it changes.
 public struct SkydiveState: Codable, Equatable, Sendable {
     public var installed: Bool
     public var running: Bool

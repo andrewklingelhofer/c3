@@ -5,35 +5,36 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Otoni: calm, tactile, warm. Colors are sampled from the pebble app icon.
+ * C3 graphite and mint palette.
  */
 :root {
   color-scheme: light;
+  --font-geist-sans: "Geist", system-ui, sans-serif;
 
   /* paper */
-  --paper: #f3eee6;
-  --paper-2: #ebe5db;
-  --paper-3: #e3dcd0;
-  --surface: #f9f6f1;
+  --paper: #f5f9fa;
+  --paper-2: #e9f0f2;
+  --paper-3: #dce8ed;
+  --surface: #f9fcfd;
 
   /* ink: deep green-black */
-  --ink: #1d2520;
-  --ink-2: #545d55;
-  --ink-3: #616960;
+  --ink: #102231;
+  --ink-2: #425965;
+  --ink-3: #526570;
   --line: rgb(29 37 32 / 0.09);
   --line-2: rgb(29 37 32 / 0.15);
 
-  /* pebbles */
-  --mint: #d6dfc9;
-  --mint-hi: #eef2e4;
-  --mint-lo: #a9b59a;
+  /* accents */
+  --mint: #a4eadd;
+  --mint-hi: #e6f8f4;
+  --mint-lo: #79caba;
   --blue: #99abc0;
   --blue-hi: #c9d7e6;
   --blue-lo: #6d8199;
-  --sage: #b7c7a6;
-  --sage-hi: #d3dfc6;
-  --sage-lo: #536a48;
-  --leaf: #5f7d50; /* readable green for accents and dots */
+  --sage: #91d9d0;
+  --sage-hi: #cef7ef;
+  --sage-lo: #14675f;
+  --leaf: #14675f; /* readable green for accents and dots */
 
   --ease: cubic-bezier(0.2, 0.9, 0.25, 1);
   --shadow-soft: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 1px 2px rgb(29 37 32 / 0.05), 0 12px 32px -12px rgb(29 37 32 / 0.14);

@@ -1,22 +1,17 @@
 import SwiftUI
 import UIKit
 
-/// The only artwork: the brand image of stacked matte pebbles (Apps/Shared/Art/brand-pebbles.png).
-/// Its cream background matches the app's, so it blends in.
 enum Brand {
-    @MainActor static let pebbles: UIImage? = UIImage(named: "brand-pebbles")
+    @MainActor static let mark: UIImage? = UIImage(named: "brand-mark")
 }
 
-struct BrandPebbles: View {
+struct BrandMark: View {
     var body: some View {
-        if let img = Brand.pebbles {
+        if let img = Brand.mark {
             Image(uiImage: img)
                 .resizable()
                 .interpolation(.high)
                 .scaledToFit()
-                // Feather the square's edges into the backdrop gradient.
-                .mask(EllipticalGradient(stops: [.init(color: .black, location: 0.6), .init(color: .clear, location: 1)],
-                                         center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5))
                 .accessibilityHidden(true)
         }
     }

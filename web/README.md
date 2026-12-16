@@ -1,12 +1,12 @@
-# Otoni web
+# C3 web
 
 The website and account server: the landing page, the waitlist, and sign-in for the apps. Next.js, Better Auth and Postgres. Use Node.js 24, pnpm 12.18.0 and a local Postgres.
 
-You don't need this to build or hack on the apps. Debug builds of the apps don't use an account at all (see the [main README](../README.md#run-from-source)).
+You don't need this to build or hack on the apps. The apps default to QR pairing without an account (see the [main README](../README.md#run-from-source)).
 
 ```sh
 pnpm install --frozen-lockfile
-createdb otoni_web
+createdb c3_web
 cp -n .env.example .env.local
 ```
 
@@ -25,7 +25,7 @@ All variables are listed in [.env.example](.env.example).
 
 | Variable | Needed for | Notes |
 | --- | --- | --- |
-| `DATABASE_URL` | always | Pooled Postgres URL. Locally `postgresql://localhost/otoni_web` (add `?host=/tmp` for a Homebrew socket). |
+| `DATABASE_URL` | always | Pooled Postgres URL. Locally `postgresql://localhost/c3_web` (add `?host=/tmp` for a Homebrew socket). |
 | `DATABASE_URL_UNPOOLED` | production migrations | Direct URL. Migrations and scripts prefer it; falls back to `DATABASE_URL`. |
 | `BETTER_AUTH_SECRET` | always | `openssl rand -base64 32`. Changing it invalidates existing sign-in cookies. |
 | `BETTER_AUTH_URL` | always | Public origin, e.g. `http://localhost:3000`. OAuth callbacks are built from it. |
@@ -59,7 +59,7 @@ pnpm access-code revoke <id>
 
 ## App sign-in
 
-The apps sign in through `/api/native/start` → provider → `/api/native/finish`, which hands a one-time code back to the custom scheme `otoni-auth`. The app exchanges it at `/api/native/exchange` for a bearer token and checks `/api/native/account`. To point your own app builds at your own server, change `origin` and `callbackScheme` in [AccountStore.swift](../Apps/Shared/Account/AccountStore.swift) and the scheme in [finish/route.ts](src/app/api/native/finish/route.ts) together.
+The apps sign in through `/api/native/start` → provider → `/api/native/finish`, which hands a one-time code back to the custom scheme `c3remote-auth`. The app exchanges it at `/api/native/exchange` for a bearer token and checks `/api/native/account`. To enable your own server, set `OTONI_REQUIRE_ACCOUNT = YES` and `OTONI_ACCOUNT_HOST` to its hostname in Config/Local.xcconfig. Set `NEXT_PUBLIC_SITE_URL` to the full public site URL for canonical links. Update privacy disclosures for your deployment before collecting data.
 
 ## Shipping
 

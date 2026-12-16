@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Otoni</string>
+	<string>C3</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -13,7 +13,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Otoni</string>
+	<string>C3</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -23,17 +23,19 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>Otoni plays your iPhone's voice into the Otoni Microphone so Skydive can hear you.</string>
+	<string>C3 plays your iPhone's voice into the C3 Microphone so Skydive can hear you.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_otoni._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Otoni accepts connections from your paired iPhone on your local network.</string>
+	<string>C3 accepts connections from your paired iPhone on your local network.</string>
 	<key>OtoniICloudEnabled</key>
 	<string>$(OTONI_ICLOUD_ENABLED)</string>
 	<key>OtoniRelayHost</key>
 	<string>$(OTONI_RELAY_HOST)</string>
+	<key>C3AccountHost</key>
+	<string>$(OTONI_ACCOUNT_HOST)</string>
 	<key>OtoniRequireAccount</key>
 	<string>$(OTONI_REQUIRE_ACCOUNT)</string>
 </dict>

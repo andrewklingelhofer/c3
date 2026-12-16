@@ -9,11 +9,11 @@ import AppKit
 import UIKit
 #endif
 
-/// The otoni.app account that gates the app: you must be signed in AND off the waitlist
-/// (status `invited` or `active`) before Otoni does anything.
+/// The optional account that gates the app: you must be signed in AND off the waitlist
+/// (status `invited` or `active`) before C3 does anything.
 ///
-/// Sign-in uses the system web-auth sheet (Apple or Google on otoni.app, PKCE). otoni.app redirects to
-/// `otoni-auth://callback?code=…&state=…`, which the sheet hands straight back to the app.
+/// Sign-in uses the system web-auth sheet (Apple or Google on the account server, PKCE). The account server redirects to
+/// `c3remote-auth://callback?code=…&state=…`, which the sheet hands straight back to the app.
 /// The session token lives in the Keychain. If the server can't be reached, a previously approved account
 /// keeps working for 14 days.
 @MainActor
@@ -27,14 +27,18 @@ final class AccountStore: ObservableObject {
     }
 
     static let shared = AccountStore()
-    static let origin = URL(string: "https://otoni.app")!
-    static let callbackScheme = "otoni-auth"
+    static let origin: URL? = {
+        guard let host = Bundle.main.object(forInfoDictionaryKey: "C3AccountHost") as? String,
+              !host.isEmpty, let url = URL(string: "https://\(host)"), url.host == host else { return nil }
+        return url
+    }()
+    static let callbackScheme = "c3remote-auth"
     /// Keychain service for the session token, scoped to this app's bundle ID.
-    nonisolated static let keychainService = (Bundle.main.bundleIdentifier ?? "otoni") + ".account"
+    nonisolated static let keychainService = (Bundle.main.bundleIdentifier ?? "c3") + ".account"
     private static let offlineGrace: TimeInterval = 14 * 86_400
 
-    /// Whether this build gates the app on an otoni.app account. Set by `OTONI_REQUIRE_ACCOUNT` in
-    /// Config/Project.xcconfig: off in Debug, so local builds run with no sign-in or waitlist, on in Release.
+    /// Whether this build gates the app on a self-hosted account. Set by `OTONI_REQUIRE_ACCOUNT` in
+    /// Config/Project.xcconfig: disabled by default in both configurations.
     nonisolated static let isRequired: Bool = {
         let value = (Bundle.main.object(forInfoDictionaryKey: "OtoniRequireAccount") as? String ?? "YES").uppercased()
         return !["NO", "0", "FALSE"].contains(value)
@@ -116,7 +120,7 @@ final class AccountStore: ObservableObject {
             if let email = UserDefaults.standard.string(forKey: "accountEmail"), cachedApprovalIsFresh {
                 state = .approved(email: email)
             } else {
-                state = .failed("Couldn't read your Otoni sign-in from the Keychain.")
+                state = .failed("Couldn't read your C3 sign-in from the Keychain.")
             }
             return
         }
@@ -147,7 +151,7 @@ final class AccountStore: ObservableObject {
             } else if case .waiting = state {
                 // keep showing the waitlist
             } else {
-                state = .failed("Couldn't reach otoni.app. Check your connection.")
+                state = .failed("Couldn't reach the account server. Check your connection.")
             }
         }
     }
@@ -174,7 +178,8 @@ final class AccountStore: ObservableObject {
             let state = try Self.random()
             let verifier = try Self.random()
             let challenge = Self.base64URL(Data(SHA256.hash(data: Data(verifier.utf8))))
-            let start = Self.origin.appendingPathComponent("api/native/start").appending(queryItems: [
+            guard let origin = Self.origin else { throw Failure.invalid }
+            let start = origin.appendingPathComponent("api/native/start").appending(queryItems: [
                 .init(name: "provider", value: provider), .init(name: "state", value: state),
                 .init(name: "challenge", value: challenge),
             ])
@@ -233,6 +238,7 @@ final class AccountStore: ObservableObject {
     private enum Failure: Error { case invalid, expired, limited, invalidCode }
 
     private static func request(_ path: String, method: String, token: String? = nil, body: [String: String]? = nil) async throws -> Data {
+        guard let origin else { throw Failure.invalid }
         let base = path == "access/redeem" ? "api" : "api/native"
         var request = URLRequest(url: origin.appendingPathComponent("\(base)/\(path)"))
         request.httpMethod = method
@@ -305,7 +311,7 @@ final class AccountStore: ObservableObject {
 }
 
 /// The sign-in + waitlist gate shown before anything else, on both Mac and iPhone.
-/// Calm cream style: pebbles, one title, Apple/Google buttons.
+/// C3 mark, one title, Apple/Google buttons.
 struct AccountGateView: View {
     @ObservedObject var account = AccountStore.shared
     @Environment(\.webAuthenticationSession) private var webAuth
@@ -317,7 +323,7 @@ struct AccountGateView: View {
     var body: some View {
         VStack(spacing: 18) {
             Spacer(minLength: 0)
-            Self.pebbles
+            Self.brandMark
                 .frame(width: 220, height: 180)
             VStack(spacing: 8) {
                 Text(title).font(.system(size: 28, weight: .semibold, design: .rounded)).foregroundStyle(Self.ink)
@@ -330,9 +336,11 @@ struct AccountGateView: View {
             actions
                 .frame(maxWidth: 340)
             HStack(spacing: 18) {
-                Link("Privacy", destination: AccountStore.origin.appendingPathComponent("privacy-policy"))
-                Link("Terms", destination: AccountStore.origin.appendingPathComponent("terms-and-conditions"))
-                Link("Support", destination: AccountStore.origin.appendingPathComponent("support"))
+                if let origin = AccountStore.origin {
+                    Link("Privacy", destination: origin.appendingPathComponent("privacy-policy"))
+                    Link("Terms", destination: origin.appendingPathComponent("terms-and-conditions"))
+                    Link("Support", destination: origin.appendingPathComponent("support"))
+                }
             }
             .font(.footnote)
             .tint(Self.secondary)
@@ -349,8 +357,8 @@ struct AccountGateView: View {
     private var title: String {
         switch account.state {
         case .waiting: "You're on the list"
-        case .checking: "Otoni"
-        default: "Welcome to Otoni"
+        case .checking: "C3"
+        default: "Welcome to C3"
         }
     }
 
@@ -368,7 +376,7 @@ struct AccountGateView: View {
         case .checking:
             ProgressView()
         case .failed where (try? AccountStore.hasStoredSession()) ?? true:
-            // Signed in, but otoni.app (or the Keychain) couldn't be reached: retry, don't ask to sign in again.
+            // Signed in, but the account server (or the Keychain) couldn't be reached: retry, don't ask to sign in again.
             VStack(spacing: 10) {
                 Button { Task { await account.refresh() } } label: {
                     Text("Try again").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 48)
@@ -413,22 +421,18 @@ struct AccountGateView: View {
         }
     }
 
-    /// The brand pebbles (bundled as brand-pebbles.png), feathered into the cream background.
-    @ViewBuilder static var pebbles: some View {
-        if let url = Bundle.main.url(forResource: "brand-pebbles", withExtension: "png"), let data = try? Data(contentsOf: url) {
+    /// C3 artwork shared by both platforms.
+    @ViewBuilder static var brandMark: some View {
+        if let url = Bundle.main.url(forResource: "brand-mark", withExtension: "png"), let data = try? Data(contentsOf: url) {
             #if os(macOS)
-            if let img = NSImage(data: data) { feathered(Image(nsImage: img).resizable().scaledToFit()) }
+            if let img = NSImage(data: data) { Image(nsImage: img).resizable().scaledToFit() }
             #else
-            if let img = UIImage(data: data) { feathered(Image(uiImage: img).resizable().scaledToFit()) }
+            if let img = UIImage(data: data) { Image(uiImage: img).resizable().scaledToFit() }
             #endif
         }
     }
 
-    private static func feathered(_ image: some View) -> some View {
-        image.mask(EllipticalGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.6),
-                                              .init(color: .clear, location: 0.98)],
-                                      center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5))
-    }
+
 }
 
 

@@ -27,7 +27,7 @@ try {
       count(*) FILTER (WHERE status = 'waiting')::int AS waiting,
       count(*) FILTER (WHERE status = 'invited')::int AS invited
     FROM waitlist_entry`);
-  console.log(production ? "Otoni production" : "Otoni configured database");
+  console.log(production ? "C3 production" : "C3 configured database");
   console.table(result.rows);
   const byChannel = await db.query(`
     SELECT coalesce(source, referrer_domain, 'direct / unknown') AS channel,

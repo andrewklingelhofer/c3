@@ -153,8 +153,8 @@ final class TunnelManager: ObservableObject {
     }
 
     /// If the app crashed last time, its cloudflared child may still be running.
-    /// Only kill a cloudflared left behind by a crashed Otoni: one whose parent is gone (reparented to launchd).
-    /// A tunnel owned by another running Otoni instance is left alone.
+    /// Only kill a cloudflared left behind by a crashed C3: one whose parent is gone (reparented to launchd).
+    /// A tunnel owned by another running C3 instance is left alone.
     /// Matches every quick tunnel to this port (any number of earlier crashed copies), not just the last PID.
     private func killOrphan() {
         let needle = "--url http://127.0.0.1:\(localPort)"
@@ -171,7 +171,7 @@ final class TunnelManager: ObservableObject {
                 let parts = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
                 guard parts.count == 3, let pid = pid_t(parts[0]), parts[1] == "1",
                       parts[2].contains("cloudflared tunnel"), parts[2].hasSuffix(needle) else { continue }
-                NSLog("Otoni: stopping leftover tunnel \(pid)")
+                NSLog("C3: stopping leftover tunnel \(pid)")
                 kill(pid, SIGTERM)
             }
         }
@@ -179,7 +179,7 @@ final class TunnelManager: ObservableObject {
 
     static var supportBinDir: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Otoni/bin", isDirectory: true)
+            .appendingPathComponent("C3/bin", isDirectory: true)
     }
 
     static func binaryPath() -> String? {

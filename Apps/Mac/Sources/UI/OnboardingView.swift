@@ -40,7 +40,7 @@ struct OnboardingView: View {
                 footer.frame(maxHeight: .infinity, alignment: .bottom)
             }
         }
-        .otoniWindow()
+        .c3Window()
         .onAppear {
             NSApp.activate()
             // Skydive's default. The ✦ button on the phone presses whatever this is.
@@ -71,11 +71,7 @@ struct OnboardingView: View {
             switch step {
             case .welcome:
                 ArtImage(name: Art.hero, symbol: "iphone.radiowaves.left.and.right", tint: Theme.sage)
-                    .frame(width: 520, height: 310)
-                    // Feather the photo's edges so the pebbles float on the window instead of sitting in a box.
-                    .mask(EllipticalGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.5),
-                                                     .init(color: .clear, location: 0.86)],
-                                             center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5))
+                    .frame(width: 216, height: 216)
                     .padding(.top, 34)
                     .transition(.opacity)
             case .access:
@@ -111,7 +107,7 @@ struct OnboardingView: View {
 
     private var title: String {
         switch step {
-        case .welcome: "Otoni"
+        case .welcome: "C3"
         case .access: "Allow access"
         case .connect: isConnected ? "Connected" : "Scan with your iPhone"
         }
@@ -131,7 +127,7 @@ struct OnboardingView: View {
                 GlassChip(icon: "checkmark", text: "iCloud")
                     .help("iPhones on your Apple ID connect automatically.")
             } else {
-                Text("Use Otoni on your iPhone, or the Camera app.").font(Fonts.subtitle).foregroundStyle(Theme.secondaryText)
+                Text("Use C3 on your iPhone, or the Camera app.").font(Fonts.subtitle).foregroundStyle(Theme.secondaryText)
             }
         }
     }

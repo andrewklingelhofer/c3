@@ -7,8 +7,8 @@ cd "$(dirname "$0")/.."
 out="${1:?Supply a new absolute output directory outside the repo}"
 [[ "$out" == /* && ! -e "$out" && "$out/" != "$PWD/"* ]] || exit 2
 mkdir -p "$out"
-archive="$out/Otoni.xcarchive"
-xcodebuild -project Otoni.xcodeproj -scheme OtoniMac -configuration Release \
+archive="$out/C3.xcarchive"
+xcodebuild -project C3.xcodeproj -scheme C3Mac -configuration Release \
   -destination 'generic/platform=macOS' -archivePath "$archive" -allowProvisioningUpdates archive
 # Use the team that signed this archive for both notarization and verification.
 team="$(plutil -extract ApplicationProperties.Team raw -o - "$archive/Info.plist")"
@@ -28,7 +28,7 @@ xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$out/opti
 # Apple's upload and ticket availability are separate. Never distribute the archive itself.
 for attempt in {1..30}; do
   if xcodebuild -exportNotarizedApp -archivePath "$archive" -exportPath "$out/verified-$attempt" -allowProvisioningUpdates; then
-    app="$out/verified-$attempt/Otoni.app"
+    app="$out/verified-$attempt/C3.app"
     break
   fi
   sleep 20
@@ -42,8 +42,8 @@ xcrun stapler validate "$app"
 syspolicy_check distribution "$app"
 ditto -c -k --keepParent --sequesterRsrc "$app" "$out/check.zip"
 ditto -x -k "$out/check.zip" "$out/check"
-codesign --verify --strict --deep "$out/check/Otoni.app"
-xcrun stapler validate "$out/check/Otoni.app"
-spctl -a -vv -t exec "$out/check/Otoni.app"
-mv "$out/check.zip" "$out/Otoni-Mac.zip"
-shasum -a 256 "$out/Otoni-Mac.zip"
+codesign --verify --strict --deep "$out/check/C3.app"
+xcrun stapler validate "$out/check/C3.app"
+spctl -a -vv -t exec "$out/check/C3.app"
+mv "$out/check.zip" "$out/C3-Mac.zip"
+shasum -a 256 "$out/C3-Mac.zip"

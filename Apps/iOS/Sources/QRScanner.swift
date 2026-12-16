@@ -1,7 +1,8 @@
 import SwiftUI
 import VisionKit
+import OtoniCore
 
-/// Scans the pairing QR code shown by Otoni on the Mac, inside the app. The link never leaves Otoni,
+/// Scans the pairing QR code shown by C3 on the Mac, inside the app. The link never leaves C3,
 /// so no other app can intercept it and no extra confirmation is needed.
 struct QRScannerSheet: View {
     @Environment(\.dismiss) private var dismiss
@@ -81,9 +82,9 @@ private struct ScannerView: UIViewControllerRepresentable {
         func dataScanner(_ scanner: DataScannerViewController, didAdd items: [RecognizedItem], allItems: [RecognizedItem]) {
             guard !done else { return }
             for case .barcode(let code) in items {
-                // Only Otoni pairing codes; anything else is ignored and scanning continues.
+                // Only C3 pairing codes; anything else is ignored and scanning continues.
                 guard let text = code.payloadStringValue, let url = URL(string: text),
-                      url.scheme == "otoni", url.host == "pair" else { continue }
+                      PairingInvite(url: url) != nil else { continue }
                 done = true
                 scanner.stopScanning()
                 onScan(url)

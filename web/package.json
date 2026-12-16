@@ -1,5 +1,5 @@
 {
-  "name": "otoni-web",
+  "name": "c3-web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -20,6 +20,7 @@
     "access-code": "tsx scripts/access-code.mts"
   },
   "dependencies": {
+    "@fontsource/geist": "^5.3.1",
     "@vercel/functions": "^4.0.0",
     "better-auth": "1.7.30",
     "class-variance-authority": "^0.7.1",

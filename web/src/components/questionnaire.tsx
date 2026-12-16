@@ -70,7 +70,7 @@ export function Questionnaire({ email, defaults, onSaved }: Props) {
         </div>
       </Field>
 
-      <Field id="useCase" label="What would you use Otoni for?" hint="Optional" error={e.useCase}>
+      <Field id="useCase" label="What would you use C3 for?" hint="Optional" error={e.useCase}>
         <Textarea id="useCase" name="useCase" rows={4} aria-invalid={Boolean(e.useCase)} className="resize-none" />
       </Field>
 

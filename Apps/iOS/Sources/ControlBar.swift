@@ -4,7 +4,7 @@ import OtoniCore
 
 /// Bottom controls (voice only): a Stop chip while Skydive works, a tiny status line, and the voice
 /// bar. Collapsed it's a small "Talk" pill (nothing is sent); it expands into a wide live waveform
-/// while you talk. Tap to expand / collapse. Macs without Otoni Microphone get an update note.
+/// while you talk. Tap to expand / collapse. Macs without C3 Microphone get an update note.
 struct ControlBar: View {
     @ObservedObject var connection: HostConnection
     @ObservedObject var audio: SessionAudio
@@ -14,7 +14,7 @@ struct ControlBar: View {
 
     private var connected: Bool { preview || connection.phase == .streaming }
     private var canTalk: Bool { preview || (connected && connection.voice?.available == true) }
-    /// Connected to a Mac whose Otoni can't take live voice (too old).
+    /// Connected to a Mac whose C3 can't take live voice (too old).
     private var needsUpdate: Bool { !preview && connection.phase == .streaming && connection.voice?.available != true }
     private var expanded: Bool { PreviewState.current.expandedVoice || audio.expanded }
     private var working: Bool { connection.skydive?.isWorking == true || PreviewState.current == .working }
@@ -61,7 +61,7 @@ struct ControlBar: View {
             }
 
             if needsUpdate {
-                Label("Update Otoni on your Mac", systemImage: "arrow.down.circle")
+                Label("Update C3 on your Mac", systemImage: "arrow.down.circle")
                     .font(.rounded(.subheadline, .medium))
                     .foregroundStyle(Palette.secondary)
                     .padding(.horizontal, 18)

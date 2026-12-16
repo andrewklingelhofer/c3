@@ -3,19 +3,19 @@ import CoreAudio
 import Foundation
 import OtoniCore
 
-/// "Otoni Microphone": a system-wide virtual input device with no driver install.
+/// "C3 Microphone": a system-wide virtual input device with no driver install.
 ///
 /// How it works (macOS 14.2+ Core Audio taps):
-/// 1. Otoni plays the phone's voice through its own AVAudioEngine.
-/// 2. A public, *muted* process tap captures Otoni's own audio output (so nothing comes out of the speakers).
+/// 1. C3 plays the phone's voice through its own AVAudioEngine.
+/// 2. A public, *muted* process tap captures C3's own audio output (so nothing comes out of the speakers).
 /// 3. A public aggregate device that contains only that tap shows up to every app as an input device,
-///    "Otoni Microphone".
+///    "C3 Microphone".
 /// 4. While your phone is talking to the Mac, it's made the default input, so Skydive (which records
 ///    from the default microphone) hears your phone. The previous input is restored afterwards, and
-///    on next launch if Otoni crashed.
+///    on next launch if C3 crashed.
 final class VirtualMicrophone {
-    static let deviceUID = (Bundle.main.bundleIdentifier ?? "otoni") + ".microphone"
-    static let deviceName = "Otoni Microphone"
+    static let deviceUID = (Bundle.main.bundleIdentifier ?? "c3") + ".microphone"
+    static let deviceName = "C3 Microphone"
     static let sampleRate = 16_000.0
 
     private let engine = AVAudioEngine()
@@ -23,7 +23,7 @@ final class VirtualMicrophone {
     private let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false)!
     private var tapID = AudioObjectID(kAudioObjectUnknown)
     private var aggregateID = AudioObjectID(kAudioObjectUnknown)
-    private let queue = DispatchQueue(label: "otoni.vmic")
+    private let queue = DispatchQueue(label: "c3.vmic")
     /// Only touched on `queue`.
     private var isActive = false
     private var lastError: String?
@@ -50,7 +50,7 @@ final class VirtualMicrophone {
             guard let self else { return }
             self.queue.async {
                 guard self.isActive, !self.engine.isRunning else { return }
-                NSLog("Otoni: audio configuration changed; restarting the voice engine")
+                NSLog("C3: audio configuration changed; restarting the voice engine")
                 do { try self.startEngine() } catch {
                     self.lastError = "Voice stopped after an audio device change: \(error.localizedDescription)"
                     self.report()
@@ -59,7 +59,7 @@ final class VirtualMicrophone {
         }
     }
 
-    /// Synchronous cleanup for app quit: put the real mic back and remove Otoni Microphone.
+    /// Synchronous cleanup for app quit: put the real mic back and remove C3 Microphone.
     func shutdownNow() {
         let done = DispatchSemaphore(value: 0)
         queue.async { [self] in
@@ -89,7 +89,7 @@ final class VirtualMicrophone {
                 lastError = nil
             } catch {
                 lastError = error.localizedDescription
-                NSLog("Otoni: virtual mic failed: \(error)")
+                NSLog("C3: virtual mic failed: \(error)")
                 teardownDevice()
             }
             report()
@@ -135,7 +135,7 @@ final class VirtualMicrophone {
 
     private let synth = AVSpeechSynthesizer()
 
-    /// Speaks `text` into Otoni Microphone with on-device text-to-speech (typed text from the phone
+    /// Speaks `text` into C3 Microphone with on-device text-to-speech (typed text from the phone
     /// reaches Skydive as voice). Activates the microphone if needed.
     func speak(_ text: String) {
         activate()
@@ -164,7 +164,7 @@ final class VirtualMicrophone {
         }
     }
 
-    /// Call at launch: if Otoni quit while the virtual mic was the default input, put the real one back.
+    /// Call at launch: if C3 quit while the virtual mic was the default input, put the real one back.
     static func restoreAfterCrash() {
         guard let saved = UserDefaults.standard.string(forKey: "previousDefaultInputUID") else { return }
         let current = CoreAudio.defaultInputDevice().flatMap { CoreAudio.uid(of: $0) }
@@ -197,15 +197,15 @@ final class VirtualMicrophone {
             if process != kAudioObjectUnknown { break }
             usleep(50_000)
         }
-        guard process != kAudioObjectUnknown else { throw MicError("Couldn't find Otoni's audio process.") }
+        guard process != kAudioObjectUnknown else { throw MicError("Couldn't find C3's audio process.") }
 
         let tap = CATapDescription(monoMixdownOfProcesses: [process])
-        tap.name = "Otoni Voice"
+        tap.name = "C3 Voice"
         tap.isPrivate = false
         tap.muteBehavior = .muted
         var newTap = AudioObjectID(kAudioObjectUnknown)
         var st = AudioHardwareCreateProcessTap(tap, &newTap)
-        guard st == noErr else { throw MicError("Couldn't create audio tap (\(st)). Allow System Audio Recording for Otoni.") }
+        guard st == noErr else { throw MicError("Couldn't create audio tap (\(st)). Allow System Audio Recording for C3.") }
         tapID = newTap
 
         // macOS only lets an aggregate be the *default* input if it contains a real input device, so the
@@ -225,7 +225,7 @@ final class VirtualMicrophone {
         }
         var agg = AudioObjectID(kAudioObjectUnknown)
         st = AudioHardwareCreateAggregateDevice(desc as CFDictionary, &agg)
-        guard st == noErr else { throw MicError("Couldn't create Otoni Microphone (\(st)).") }
+        guard st == noErr else { throw MicError("Couldn't create C3 Microphone (\(st)).") }
         aggregateID = agg
     }
 
@@ -239,10 +239,10 @@ final class VirtualMicrophone {
             if let id = CoreAudio.device(withUID: Self.deviceUID), CoreAudio.setDefaultInputDevice(id) { return }
             usleep(50_000)
         }
-        throw MicError("Couldn't make Otoni Microphone the default input.")
+        throw MicError("Couldn't make C3 Microphone the default input.")
     }
 
-    /// Puts the previous input back, but only if Otoni Microphone is still the default: if the user picked
+    /// Puts the previous input back, but only if C3 Microphone is still the default: if the user picked
     /// another mic meanwhile (say, for a FaceTime call), leave their choice alone.
     private func restoreDefaultInput() {
         let current = CoreAudio.defaultInputDevice().flatMap { CoreAudio.uid(of: $0) }

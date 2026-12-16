@@ -1,6 +1,6 @@
-name: Otoni
+name: C3
 options:
-  bundleIdPrefix: com.example.otoni
+  bundleIdPrefix: com.creedants.c3
   deploymentTarget:
     macOS: "26.0"
     iOS: "26.0"
@@ -22,7 +22,7 @@ packages:
     path: Packages/OtoniKit
 
 targets:
-  OtoniMac:
+  C3Mac:
     type: application
     platform: macOS
     sources:
@@ -40,25 +40,26 @@ targets:
     info:
       path: Apps/Mac/Info.plist
       properties:
-        CFBundleDisplayName: Otoni
-        CFBundleName: Otoni
+        CFBundleDisplayName: C3
+        CFBundleName: C3
         OtoniICloudEnabled: $(OTONI_ICLOUD_ENABLED)
+        C3AccountHost: $(OTONI_ACCOUNT_HOST)
         OtoniRequireAccount: $(OTONI_REQUIRE_ACCOUNT)
         OtoniRelayHost: $(OTONI_RELAY_HOST)
         LSApplicationCategoryType: public.app-category.utilities
-        NSLocalNetworkUsageDescription: Otoni accepts connections from your paired iPhone on your local network.
-        NSAudioCaptureUsageDescription: Otoni plays your iPhone's voice into the Otoni Microphone so Skydive can hear you.
+        NSLocalNetworkUsageDescription: C3 accepts connections from your paired iPhone on your local network.
+        NSAudioCaptureUsageDescription: C3 plays your iPhone's voice into the C3 Microphone so Skydive can hear you.
         NSBonjourServices: [_otoni._tcp]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(OTONI_BUNDLE_PREFIX).mac
-        CODE_SIGN_ENTITLEMENTS: Apps/Mac/OtoniMac$(OTONI_ICLOUD_SUFFIX).entitlements
-        PRODUCT_NAME: Otoni
+        CODE_SIGN_ENTITLEMENTS: Apps/Mac/C3Mac$(OTONI_ICLOUD_SUFFIX).entitlements
+        PRODUCT_NAME: C3
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_HARDENED_RUNTIME: YES
         GENERATE_INFOPLIST_FILE: NO
 
-  OtoniIOS:
+  C3IOS:
     type: application
     platform: iOS
     sources:
@@ -78,10 +79,11 @@ targets:
     info:
       path: Apps/iOS/Info.plist
       properties:
-        CFBundleDisplayName: Otoni
+        CFBundleDisplayName: C3
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         OtoniICloudEnabled: $(OTONI_ICLOUD_ENABLED)
+        C3AccountHost: $(OTONI_ACCOUNT_HOST)
         OtoniRequireAccount: $(OTONI_REQUIRE_ACCOUNT)
         UILaunchScreen: {}
         UIApplicationSceneManifest:
@@ -89,21 +91,21 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         CFBundleURLTypes:
-          - CFBundleURLName: dev.otoni.pair
-            CFBundleURLSchemes: [otoni]
-        NSLocalNetworkUsageDescription: Otoni connects to your Mac on your local network.
+          - CFBundleURLName: com.creedants.c3.pair
+            CFBundleURLSchemes: [c3remote]
+        NSLocalNetworkUsageDescription: C3 connects to your Mac on your local network.
         # WebRTC links camera APIs even though pairing currently uses the system Camera app.
-        NSCameraUsageDescription: Scan the QR code displayed by Otoni on your Mac to pair this device. Otoni does not record or upload camera video.
+        NSCameraUsageDescription: Scan the QR code displayed by C3 on your Mac to pair this device. C3 does not record or upload camera video.
         NSBonjourServices: [_otoni._tcp]
-        NSMicrophoneUsageDescription: Otoni sends your voice to your Mac so Skydive can hear you.
+        NSMicrophoneUsageDescription: C3 sends your voice to your Mac so Skydive can hear you.
         ITSAppUsesNonExemptEncryption: false
     settings:
       base:
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "3"
         PRODUCT_BUNDLE_IDENTIFIER: $(OTONI_BUNDLE_PREFIX).ios
-        CODE_SIGN_ENTITLEMENTS: Apps/iOS/OtoniIOS$(OTONI_ICLOUD_SUFFIX).entitlements
-        PRODUCT_NAME: Otoni
+        CODE_SIGN_ENTITLEMENTS: Apps/iOS/C3IOS$(OTONI_ICLOUD_SUFFIX).entitlements
+        PRODUCT_NAME: C3
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO

@@ -1,4 +1,4 @@
-# Otoni relay
+# C3 relay (Otoni protocol)
 
 A Cloudflare Worker forwards end-to-end encrypted traffic between a Mac and its paired phones when they can't reach each other directly. Each Mac gets one Durable Object for its connections. The relay never sees plaintext and has no accounts: a Mac is identified by its signing key. The wire format and auth are in [PROTOCOL.md](PROTOCOL.md).
 
@@ -11,7 +11,7 @@ pnpm test        # starts an isolated local Worker; no Cloudflare account needed
 pnpm dev         # http://127.0.0.1:8787
 ```
 
-To use your local relay, open the Otoni Mac app and set the relay URL to `http://127.0.0.1:8787`. Clear the field to turn the relay off. Paired phones pick up the new address the next time they connect to the Mac.
+To use your local relay, open the C3 Mac app and set the relay URL to `http://127.0.0.1:8787`. Clear the field to turn the relay off. Paired phones pick up the new address the next time they connect to the Mac.
 
 ## Deploy your own
 

@@ -1,6 +1,6 @@
 import Foundation
 
-/// DEBUG-only screenshots without a Mac: launch with `-OtoniPreview empty|session|listening|connecting|working|fullscreen`.
+/// DEBUG-only screenshots without a Mac: launch with `-C3Preview empty|session|listening|connecting|working|fullscreen`.
 /// Release builds always report `.off`.
 enum PreviewState: String {
     case off, empty, session, listening, connecting, working, fullscreen
@@ -8,16 +8,16 @@ enum PreviewState: String {
     static let current: PreviewState = {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
-        if let i = args.firstIndex(of: "-OtoniPreview"), i + 1 < args.count, let p = PreviewState(rawValue: args[i + 1]) { return p }
+        if let i = args.firstIndex(of: "-C3Preview"), i + 1 < args.count, let p = PreviewState(rawValue: args[i + 1]) { return p }
         #endif
         return .off
     }()
 
-    /// `-OtoniOnboarding 1|2|connected` forces onboarding at that step (1 = mic, 2 = connect; DEBUG only).
+    /// `-C3Onboarding 1|2|connected` forces onboarding at that step (1 = mic, 2 = connect; DEBUG only).
     static let onboardingArg: String? = {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
-        if let i = args.firstIndex(of: "-OtoniOnboarding"), i + 1 < args.count { return args[i + 1] }
+        if let i = args.firstIndex(of: "-C3Onboarding"), i + 1 < args.count { return args[i + 1] }
         #endif
         return nil
     }()

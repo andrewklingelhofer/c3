@@ -1,29 +1,22 @@
 <div align="center">
 
-<a href="https://otoni.app"><img src="docs/brand/otoni-icon-1024.png" alt="Otoni" width="112" height="112"></a>
+<img src="docs/brand/c3.svg" alt="C3" width="112" height="112">
 
-# Otoni
+# C3
 
-**Run your Mac from your pocket.**
+**Control your Mac from your iPhone or iPad.**
 
-Say what you need on your iPhone. Skydive by OpenAI takes over your Mac, clicking, typing and switching apps until it’s done.
+Use a trackpad, type, switch displays or talk to Skydive while you watch your Mac’s screen.
 
-[![Website](https://img.shields.io/badge/otoni.app-1d2520?style=flat-square&logo=safari&logoColor=white)](https://otoni.app)
-[![Join the beta](https://img.shields.io/badge/join_the_beta-536a48?style=flat-square)](https://otoni.app/?waitlist=1)
-[![macOS 26+](https://img.shields.io/badge/macOS-26%2B-545d55?style=flat-square&logo=apple&logoColor=white)](#try-it)
-[![iOS 26+](https://img.shields.io/badge/iOS-26%2B-545d55?style=flat-square&logo=apple&logoColor=white)](#try-it)
-[![Tests](https://github.com/creedants/otoni/actions/workflows/checks.yml/badge.svg)](https://github.com/creedants/otoni/actions/workflows/checks.yml)
-[![MIT license](https://img.shields.io/badge/license-MIT-545d55?style=flat-square)](LICENSE)
-
-<br>
-
-<img src="docs/brand/hero.png" alt="Otoni on an iPhone, showing a live view of a Mac where Skydive is booking a train ticket." width="720">
+[Build from source](#run-from-source) · [Performance](docs/PERFORMANCE.md) · [MIT license](LICENSE)
 
 </div>
 
+C3 is an independent fork by **Marcus Gibson**, based on [Otoni](https://github.com/ayush-goyal/otoni) by **Ayush Goyal and the Otoni contributors**. The original MIT copyright notice and Git history are preserved.
+
 ## What changed in this fork
 
-This fork of [Otoni](https://github.com/ayush-goyal/otoni) adds one-handed Mac controls and improves microphone handling on iPhone and iPad. The website and beta links above still point to the original project. [Build from source](#run-from-source) to try these changes.
+C3 adds one-handed Mac controls and improves microphone handling on iPhone and iPad.
 
 - The Mac starts its voice session only after the phone has permission and the microphone starts. Stopping or switching Macs cancels a pending request.
 - A call or Siri interruption ends the voice session. Tap the mic to start again. If access is denied, the mic control opens Settings.
@@ -66,39 +59,43 @@ Tap the Mac name, then **Connection & Controls**. See authentication and first-f
 
 ## Try it
 
-Sign in with Apple or Google on both devices. Pair through iCloud or scan the QR code on your Mac. You’ll need macOS 26 and iOS or iPadOS 26 or later. The hosted beta requires an invitation.
+Start with both devices on the same Wi-Fi network. C3 runs on macOS 26 and iOS or iPadOS 26 or later. This fork is distributed as source code. No beta invitation or hosted account is required.
 
 ## Run from source
 
 You need a Mac with macOS 26 and Xcode 26 or later. Node.js 24 and pnpm 12.18.0 are only needed for the [relay](server/README.md) and the [website](web/README.md).
 
 ```sh
-git clone https://github.com/creedants/otoni.git && cd otoni
+git clone https://github.com/creedants/c3.git && cd c3
 swift test --package-path Packages/OtoniKit
-open Otoni.xcodeproj
+open C3.xcodeproj
 ```
 
-Choose `OtoniMac` for your Mac or `OtoniIOS` for iPhone and iPad. Out of the box the apps build unsigned, with QR pairing only.
+1. Copy [the local config example](Config/Local.xcconfig.example) to `Config/Local.xcconfig`. Set `DEVELOPMENT_TEAM` to your Apple team ID and `OTONI_BUNDLE_PREFIX` to a unique reverse-domain prefix. Leave iCloud off for QR pairing.
+2. In Xcode, select **C3Mac** and **My Mac**, then Run. Follow the setup prompts to grant screen recording and Accessibility access.
+3. Connect your iPhone to the Mac, trust the computer and enable Developer Mode if prompted. Select **C3IOS** and your iPhone in Xcode, then Run.
+4. Scan the Mac’s pairing QR code in C3 on the phone. Allow local network access and approve the pairing on the Mac. For voice, set up **C3 Microphone** on the Mac and allow microphone access on the phone.
 
-- **No account in Debug.** Release builds require an invited otoni.app account. Debug builds skip the sign-in and waitlist, controlled by `OTONI_REQUIRE_ACCOUNT` in [Project.xcconfig](Config/Project.xcconfig). To test the real flow locally, set `OTONI_REQUIRE_ACCOUNT[config=Debug] = YES` in your `Config/Local.xcconfig`.
-- **Preview without a Mac.** Run `OtoniIOS` in Simulator with the launch argument `-OtoniPreview working`. Other states: `empty`, `session`, `listening`, `connecting`, `fullscreen`.
-- **Run on your devices.** Copy [the local config example](Config/Local.xcconfig.example) to `Config/Local.xcconfig` (gitignored) and set your own team and a unique bundle prefix. Turn on iCloud there only if your team has the iCloud container set up.
+C3 has separate bundle IDs and keychain entries. Pair again if you previously used Otoni. The in-app scanner also reads legacy Otoni codes. New codes use `c3remote://`. C3 keeps the Otoni wire protocol, package names and build variable names for compatibility.
+
+- **Optional accounts.** Both Debug and Release default to local pairing. See [web setup](web/README.md) for self-hosted sign-in.
+- **Preview without a Mac.** Run `C3IOS` in Simulator with the launch argument `-C3Preview working`. Other states: `empty`, `session`, `listening`, `connecting`, `fullscreen`.
 - **Use your own relay.** Builds from source have no relay set, so the phone reaches the Mac over the same Wi‑Fi or Tailscale. Run [server/](server/README.md) locally or deploy your own, then set `OTONI_RELAY_HOST` in `Config/Local.xcconfig` or enter its URL in the Mac app's relay setting.
-- **Project file.** `Otoni.xcodeproj` is generated from [project.yml](project.yml). If you add files or change settings there, run `xcodegen generate` and commit both.
+- **Project file.** `C3.xcodeproj` is generated from [project.yml](project.yml). If you add files or change settings there, run `xcodegen generate` and commit both.
 
 | Path | What it is |
 | --- | --- |
 | `Apps/Mac`, `Apps/iOS`, `Apps/Shared` | The Mac host and the iPhone/iPad client |
 | `Packages/OtoniKit` | Wire protocol, pairing crypto and WebRTC helpers, with tests and a headless `otoni-cli` |
 | `server/` | The relay: a Cloudflare Worker with one Durable Object per Mac |
-| `web/` | otoni.app: landing page, waitlist and account sign-in |
+| `web/` | C3 website and optional self-hosted account service |
 
 ## Contributing
 
-Small pull requests are welcome. Include a test or a screenshot with sample data. [Report security issues privately](mailto:help@otoni.app) and keep pairing links, credentials and invite codes out of Git.
+Small pull requests are welcome. Include a test or a screenshot with sample data. Keep pairing links, credentials and invite codes out of Git.
 
 ## License
 
 The code is under the [MIT license](LICENSE). The Otoni name, logo and app icons are not covered by it; please use your own name and artwork if you ship a fork.
 
-Otoni is not affiliated with or endorsed by OpenAI. Skydive and ChatGPT are trademarks of OpenAI.
+C3 is not affiliated with or endorsed by OpenAI. Skydive and ChatGPT are trademarks of OpenAI.

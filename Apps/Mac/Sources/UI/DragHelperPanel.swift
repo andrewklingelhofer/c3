@@ -2,10 +2,10 @@ import AppKit
 import ApplicationServices
 import SwiftUI
 
-/// The "Drag Otoni into the list above" helper that appears over System Settings' Accessibility pane.
+/// The "Drag C3 into the list above" helper that appears over System Settings' Accessibility pane.
 ///
 /// - Sits over the bottom edge of the System Settings window (follows it if it moves).
-/// - The row is a real AppKit drag source that puts Otoni.app's *file URL* on the pasteboard, exactly like
+/// - The row is a real AppKit drag source that puts C3.app's *file URL* on the pasteboard, exactly like
 ///   dragging the app from Finder, which is what System Settings' privacy list accepts.
 /// - Non-activating, so System Settings stays focused while you drag.
 /// - Closes itself with a ✓ as soon as macOS reports the permission is granted.
@@ -135,9 +135,9 @@ struct DragHelperView: View {
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(model.granted ? Color.green : Color.accentColor)
                 if model.granted {
-                    Text("Otoni can now control this Mac").font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
+                    Text("C3 can now control this Mac").font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
                 } else {
-                    (Text("Drag ") + Text("Otoni").bold().foregroundStyle(.white) + Text(" into the list above"))
+                    (Text("Drag ") + Text("C3").bold().foregroundStyle(.white) + Text(" into the list above"))
                         .font(.system(size: 13))
                         .foregroundStyle(.white.opacity(0.75))
                 }
@@ -154,7 +154,7 @@ struct DragHelperView: View {
             ZStack {
                 HStack(spacing: 12) {
                     AppIconView(size: 30)
-                    Text("Otoni").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                    Text("C3").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
                     Spacer()
                     Image(systemName: "line.3.horizontal").foregroundStyle(.white.opacity(0.35))
                 }
@@ -181,7 +181,7 @@ struct DragHelperView: View {
     }
 }
 
-/// Transparent AppKit view that starts a real file drag of Otoni.app (same pasteboard contents as Finder).
+/// Transparent AppKit view that starts a real file drag of C3.app (same pasteboard contents as Finder).
 struct AppDragSource: NSViewRepresentable {
     func makeNSView(context: Context) -> DragSourceView { DragSourceView() }
     func updateNSView(_ nsView: DragSourceView, context: Context) {}
@@ -191,7 +191,7 @@ final class DragSourceView: NSView, NSDraggingSource {
     private var downEvent: NSEvent?
 
     override var mouseDownCanMoveWindow: Bool { false }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true } // works without activating Otoni
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true } // works without activating C3
 
     override func resetCursorRects() {
         addCursorRect(bounds, cursor: .openHand)
@@ -222,7 +222,7 @@ final class DragSourceView: NSView, NSDraggingSource {
 
     func ignoreModifierKeys(for session: NSDraggingSession) -> Bool { true }
 
-    /// Otoni's icon for the drag preview (3D app icon render when bundled, otherwise the system icon).
+    /// C3's icon for the drag preview (3D app icon render when bundled, otherwise the system icon).
     @MainActor static func dragIcon() -> NSImage {
         let img = Art.cgImage(Art.appIcon).map { NSImage(cgImage: $0, size: NSSize(width: 48, height: 48)) }
             ?? NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)

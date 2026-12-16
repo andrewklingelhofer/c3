@@ -2,20 +2,20 @@ import type { Metadata } from "next";
 import { FAQ } from "@/lib/content";
 
 // Keep preview and campaign URLs out of the search index.
-export const publicOrigin = "https://otoni.app";
+export const publicOrigin = new URL(process.env.NEXT_PUBLIC_SITE_URL || process.env.BETTER_AUTH_URL || "http://localhost:3000").origin;
 const home = `${publicOrigin}/`;
-export const title = "Otoni · Control your Mac by voice from your iPhone";
+export const title = "C3 · Control your Mac from your iPhone";
 export const description =
-  "Speak into your iPhone to type on your Mac, direct AI agents and control your screen from anywhere. Join the Otoni private beta for iPhone and Mac.";
+  "Control your Mac with a trackpad, keyboard and voice from your iPhone or iPad. Build C3 from source and pair by QR code.";
 
 export const siteMetadata: Metadata = {
   metadataBase: new URL(home),
-  applicationName: "Otoni",
-  title: { default: title, template: "%s · Otoni" },
+  applicationName: "C3",
+  title: { default: title, template: "%s · C3" },
   description,
   alternates: { canonical: home, types: { "text/markdown": "/llms.txt" } },
   robots: process.env.VERCEL_ENV === "preview" ? { index: false, follow: false } : undefined,
-  openGraph: { type: "website", url: home, siteName: "Otoni", title, description },
+  openGraph: { type: "website", url: home, siteName: "C3", title, description },
   twitter: { card: "summary_large_image", title, description },
 };
 
@@ -24,7 +24,7 @@ export const structuredData = {
   "@graph": [
     {
       "@type": "WebSite",
-      name: "Otoni",
+      name: "C3",
       url: home,
       inLanguage: "en",
       about: { "@id": `${home}#app` },
@@ -32,22 +32,12 @@ export const structuredData = {
     {
       "@type": "SoftwareApplication",
       "@id": `${home}#app`,
-      name: "Otoni",
+      name: "C3",
       url: home,
       description,
       applicationCategory: "UtilitiesApplication",
       operatingSystem: ["iOS 26 or later", "macOS 26 or later"],
-      publisher: {
-        "@type": "Organization",
-        name: "Otoni",
-        url: home,
-        contactPoint: {
-          "@type": "ContactPoint",
-          contactType: "customer support",
-          email: "help@otoni.app",
-          url: `${home}#faq`,
-        },
-      },
+      author: { "@type": "Person", name: "Marcus Gibson" },
     },
     {
       "@type": "FAQPage",

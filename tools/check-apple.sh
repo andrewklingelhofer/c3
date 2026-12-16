@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 swift test --package-path Packages/OtoniKit
-xcodebuild -project Otoni.xcodeproj -scheme OtoniMac -configuration Debug \
+xcodebuild -project C3.xcodeproj -scheme C3Mac -configuration Debug \
     -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
-xcodebuild -project Otoni.xcodeproj -scheme OtoniIOS -configuration Debug \
+xcodebuild -project C3.xcodeproj -scheme C3IOS -configuration Debug \
     -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

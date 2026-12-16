@@ -4,7 +4,7 @@ import Network
 import Security
 import OtoniCore
 
-/// Anything ClientSession can run the Otoni handshake over: a direct WebSocket or a relayed phone.
+/// Anything ClientSession can run the C3 handshake over: a direct WebSocket or a relayed phone.
 protocol SignalingChannel: AnyObject {
     var onState: ((WebSocketChannel.State) -> Void)? { get set }
     var onMessage: ((WireMessage) -> Void)? { get set }
@@ -22,7 +22,7 @@ extension WebSocketChannel: SignalingChannel {
     }
 }
 
-/// The Mac's persistent connection to the Otoni relay (Cloudflare Worker + Durable Object, see server/PROTOCOL.md).
+/// The Mac's persistent connection to the C3 relay (Cloudflare Worker + Durable Object, see server/PROTOCOL.md).
 /// Each phone that connects through the relay shows up as a `RelayChannel`.
 @MainActor
 final class RelayClient: ObservableObject {
@@ -144,7 +144,7 @@ final class RelayClient: ObservableObject {
                 switch result {
                 case .failure(let e):
                     if t.closeCode.rawValue == 4000 {
-                        // The relay keeps one connection per Mac identity; another copy of Otoni (a second build,
+                        // The relay keeps one connection per Mac identity; another copy of C3 (a second build,
                         // or this Mac's identity on another Mac) just took over. Don't fight it every 2 s.
                         self.replaced()
                     } else {
@@ -188,7 +188,7 @@ final class RelayClient: ObservableObject {
         pingTimer?.invalidate()
         channels.values.forEach { $0.remoteClosed() }
         channels.removeAll()
-        status = .failed("Another copy of Otoni is using the relay. Retrying in 5 min…")
+        status = .failed("Another copy of C3 is using the relay. Retrying in 5 min…")
         let gen = generation
         DispatchQueue.main.asyncAfter(deadline: .now() + 300) { [weak self] in
             guard let self, gen == self.generation else { return }
@@ -212,7 +212,7 @@ final class RelayClient: ObservableObject {
     }
 
     private static func loadOrCreateSigningKey() -> Curve25519.Signing.PrivateKey {
-        let data = KeychainKey.loadOrCreate(service: "dev.otoni.host-signing-key", account: "ed25519", label: "Otoni relay identity") {
+        let data = KeychainKey.loadOrCreate(service: "com.creedants.c3.host-signing-key", account: "ed25519", label: "C3 relay identity") {
             Curve25519.Signing.PrivateKey().rawRepresentation
         }
         return (try? Curve25519.Signing.PrivateKey(rawRepresentation: data)) ?? Curve25519.Signing.PrivateKey()

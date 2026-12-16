@@ -2,7 +2,7 @@ import SwiftUI
 import OtoniCore
 
 @main
-struct OtoniApp: App {
+struct C3App: App {
     @StateObject private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -31,7 +31,7 @@ struct OtoniApp: App {
                     Button("Pair") { model.confirmPendingInvite() }
                     Button("Cancel", role: .cancel) { model.pendingInvite = nil }
                 } message: {
-                    Text("Only pair if you just scanned the code shown by Otoni on your own Mac.")
+                    Text("Only pair if you just scanned the code shown by C3 on your own Mac.")
                 }
         }
     }

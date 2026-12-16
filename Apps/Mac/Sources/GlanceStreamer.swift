@@ -18,7 +18,7 @@ final class GlanceStreamer {
     private var pacing: RelayPacing
     private var sentAt: [UInt64] = []
     private let capturer = ScreenCapturer(repeatIdleFrames: false)
-    private let queue = DispatchQueue(label: "otoni.glance", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "c3.glance", qos: .userInitiated)
     private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
     private var latest: CVPixelBuffer?
     private var latestTime: Int64 = 0

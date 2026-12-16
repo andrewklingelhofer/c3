@@ -112,13 +112,13 @@ final class HostIdentity: HostTrustStore {
 
     /// Pinned device keys decide who may control this Mac, so they live in the login Keychain rather than a
     /// file any process running as this user could rewrite.
-    private static let devicesService = "dev.otoni.paired-devices"
+    private static let devicesService = "com.creedants.c3.paired-devices"
     private static let devicesAccount = "devices"
 
     /// Where builds before the Keychain move kept the list. Migrated once, then deleted.
     private static var legacyDevicesURL: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Otoni", isDirectory: true)
+            .appendingPathComponent("C3", isDirectory: true)
             .appendingPathComponent("paired-devices.json")
     }
 
@@ -128,14 +128,14 @@ final class HostIdentity: HostTrustStore {
         switch KeychainKey.read(service: devicesService, account: devicesAccount) {
         case .found(let data):
             guard let decoded = try? JSONDecoder().decode([PairedDevice].self, from: data) else {
-                NSLog("Otoni: the paired-devices list in the Keychain is unreadable; starting empty")
+                NSLog("C3: the paired-devices list in the Keychain is unreadable; starting empty")
                 return [:]
             }
             list = decoded
         case .notFound:
             list = migrateLegacyDevices()
         case .failed(let status):
-            NSLog("Otoni: couldn't read paired devices from the Keychain (\(status)); not saving changes this launch")
+            NSLog("C3: couldn't read paired devices from the Keychain (\(status)); not saving changes this launch")
             return nil
         }
         return Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -146,7 +146,7 @@ final class HostIdentity: HostTrustStore {
         let url = legacyDevicesURL
         guard let data = try? Data(contentsOf: url) else { return [] }
         guard let list = try? JSONDecoder().decode([PairedDevice].self, from: data) else { return [] }
-        if KeychainKey.write(data, service: devicesService, account: devicesAccount, label: "Otoni paired devices") {
+        if KeychainKey.write(data, service: devicesService, account: devicesAccount, label: "C3 paired devices") {
             try? FileManager.default.removeItem(at: url)
         }
         return list
@@ -156,7 +156,7 @@ final class HostIdentity: HostTrustStore {
         if canPersist {
             let list = lock.withLock { Array(devices.values) }
             if let data = try? JSONEncoder().encode(list) {
-                KeychainKey.write(data, service: Self.devicesService, account: Self.devicesAccount, label: "Otoni paired devices")
+                KeychainKey.write(data, service: Self.devicesService, account: Self.devicesAccount, label: "C3 paired devices")
             }
         }
         DispatchQueue.main.async { self.onDevicesChanged?() }
@@ -164,7 +164,7 @@ final class HostIdentity: HostTrustStore {
 
     /// Private key lives in the login Keychain.
     private static func loadOrCreateKey() -> Curve25519.KeyAgreement.PrivateKey {
-        let data = KeychainKey.loadOrCreate(service: "dev.otoni.host-key", account: "x25519", label: "Otoni host identity") {
+        let data = KeychainKey.loadOrCreate(service: "com.creedants.c3.host-key", account: "x25519", label: "C3 host identity") {
             Curve25519.KeyAgreement.PrivateKey().rawRepresentation
         }
         return (try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: data)) ?? Curve25519.KeyAgreement.PrivateKey()
@@ -175,7 +175,7 @@ final class HostIdentity: HostTrustStore {
 ///
 /// A new key is created *only* when none exists. Any other Keychain error (a denied access prompt after
 /// a re-signed build, a locked keychain) must never replace the stored key: that would unpair every phone
-/// and invalidate every relay ticket. In that case Otoni retries, then runs this launch with a temporary
+/// and invalidate every relay ticket. In that case C3 retries, then runs this launch with a temporary
 /// key and leaves the real one alone, so the next launch picks it up again.
 enum KeychainKey {
     static func loadOrCreate(service: String, account: String, label: String, make: () -> Data) -> Data {
@@ -196,7 +196,7 @@ enum KeychainKey {
         }
         let fresh = make()
         guard status == errSecItemNotFound else {
-            NSLog("Otoni: couldn't read \(label) from the Keychain (\(status)); using a temporary key this launch")
+            NSLog("C3: couldn't read \(label) from the Keychain (\(status)); using a temporary key this launch")
             return fresh
         }
         var add = base
@@ -204,7 +204,7 @@ enum KeychainKey {
         add[kSecAttrLabel as String] = label
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
         let st = SecItemAdd(add as CFDictionary, nil)
-        if st != errSecSuccess { NSLog("Otoni: couldn't save \(label) to the Keychain (\(st))") }
+        if st != errSecSuccess { NSLog("C3: couldn't save \(label) to the Keychain (\(st))") }
         return fresh
     }
 
@@ -249,7 +249,7 @@ enum KeychainKey {
             add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
             status = SecItemAdd(add as CFDictionary, nil)
         }
-        if status != errSecSuccess { NSLog("Otoni: couldn't save \(label) to the Keychain (\(status))") }
+        if status != errSecSuccess { NSLog("C3: couldn't save \(label) to the Keychain (\(status))") }
         return status == errSecSuccess
     }
 }

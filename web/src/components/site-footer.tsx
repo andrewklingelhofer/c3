@@ -9,15 +9,13 @@ export function SiteFooter() {
         aria-label="Footer"
         className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-5 px-4 py-3 text-[13px] text-ink-2 sm:px-6"
       >
-        <span className="mr-auto flex min-h-11 items-center">© 2026 Otoni</span>
-        <a className={link} href="mailto:help@otoni.app">
-          Contact
-        </a>
+        <span className="mr-auto flex min-h-11 items-center">C3 by Marcus Gibson</span>
+        <a className={link} href="https://github.com/ayush-goyal/otoni">Based on Otoni by Ayush Goyal and the Otoni contributors</a>
         <Link className={link} href="/privacy-policy">
           Privacy
         </Link>
         <Link className={link} href="/terms-and-conditions">
-          Terms
+          License
         </Link>
       </nav>
     </footer>

@@ -22,7 +22,7 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     #endif
     /// Called on the capture queue with each new frame and its timestamp in nanoseconds.
     var onFrame: ((CVPixelBuffer, Int64) -> Void)?
-    private let queue = DispatchQueue(label: "otoni.capture", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "c3.capture", qos: .userInteractive)
     private var stream: SCStream?
     private var lastBuffer: CVPixelBuffer?
     private var lastFrameAt: UInt64 = 0
@@ -43,7 +43,7 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let mainID = CGMainDisplayID()
         guard let display = content.displays.first(where: { $0.displayID == (requested ?? mainID) }) ?? (requested == nil ? content.displays.first : nil) else {
-            throw NSError(domain: "Otoni", code: 1, userInfo: [NSLocalizedDescriptionKey: "No display available to capture"])
+            throw NSError(domain: "C3", code: 1, userInfo: [NSLocalizedDescriptionKey: "No display available to capture"])
         }
 
         let mode = CGDisplayCopyDisplayMode(display.displayID)
@@ -149,7 +149,7 @@ final class Synthetic {
     private var pool: CVPixelBufferPool?
     private let context = CIContext()
     private var offset: CGFloat = 0
-    private let queue = DispatchQueue(label: "otoni.synthetic")
+    private let queue = DispatchQueue(label: "c3.synthetic")
 
     func feed(_ first: CVPixelBuffer, fps: Int, emit: @escaping (CVPixelBuffer) -> Void) {
         guard base == nil else { return }

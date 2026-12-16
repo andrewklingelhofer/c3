@@ -2,17 +2,17 @@ import AuthenticationServices
 import SwiftUI
 
 /// What the iPhone UI should treat as the account state: the real `AccountStore` state, or (DEBUG only)
-/// `-OtoniAccount checking|signedOut|waiting|approved|failed` for screenshots. AccountStore itself is untouched.
+/// `-C3Account checking|signedOut|waiting|approved|failed` for screenshots. AccountStore itself is untouched.
 enum AccountPreview {
     static let override: AccountStore.State? = {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
-        if let i = args.firstIndex(of: "-OtoniAccount"), i + 1 < args.count {
+        if let i = args.firstIndex(of: "-C3Account"), i + 1 < args.count {
             switch args[i + 1] {
             case "checking": return .checking
             case "signedOut": return .signedOut
             case "waiting": return .waiting(email: "you@example.com")
-            case "failed": return .failed("Couldn't reach otoni.app. Check your connection.")
+            case "failed": return .failed("Couldn't reach the account server. Check your connection.")
             default: return .approved(email: "you@example.com")
             }
         }
@@ -56,7 +56,7 @@ struct AccountGate: View {
     private var content: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            AccountGateView.pebbles
+            AccountGateView.brandMark
                 .frame(width: 240, height: 200)
             VStack(spacing: 10) {
                 Text(title)
@@ -80,9 +80,11 @@ struct AccountGate: View {
                 .disabled(account.busy)
 
             HStack(spacing: 20) {
-                Link("Privacy", destination: AccountStore.origin.appendingPathComponent("privacy-policy"))
-                Link("Terms", destination: AccountStore.origin.appendingPathComponent("terms-and-conditions"))
-                Link("Support", destination: AccountStore.origin.appendingPathComponent("support"))
+                if let origin = AccountStore.origin {
+                    Link("Privacy", destination: origin.appendingPathComponent("privacy-policy"))
+                    Link("Terms", destination: origin.appendingPathComponent("terms-and-conditions"))
+                    Link("Support", destination: origin.appendingPathComponent("support"))
+                }
             }
             .font(.footnote)
             .tint(Palette.secondary)
@@ -97,8 +99,8 @@ struct AccountGate: View {
     private var title: String {
         switch state {
         case .waiting: "You're on the list"
-        case .checking: "Otoni"
-        default: "Welcome to Otoni"
+        case .checking: "C3"
+        default: "Welcome to C3"
         }
     }
 

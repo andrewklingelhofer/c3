@@ -4,7 +4,7 @@ import Security
 import SwiftUI
 
 // The account identifies the waitlist member. It grants no access to a paired computer.
-struct OtoniAccountView: View {
+struct C3AccountView: View {
     @Environment(\.webAuthenticationSession) private var browser
     @Environment(\.dismiss) private var dismiss
     @State private var account: Account?
@@ -25,7 +25,7 @@ struct OtoniAccountView: View {
     var body: some View {
         VStack(spacing: 18) {
             HStack {
-                Text("Otoni account").font(.title2.bold())
+                Text("C3 account").font(.title2.bold())
                 Spacer()
                 Button("Done") { dismiss() }
             }
@@ -66,9 +66,11 @@ struct OtoniAccountView: View {
             if busy { ProgressView().controlSize(.small) }
             if let message { Text(message).font(.callout).foregroundStyle(.secondary) }
             HStack(spacing: 18) {
-                Link("Privacy", destination: Self.origin.appendingPathComponent("privacy-policy"))
-                Link("Terms", destination: Self.origin.appendingPathComponent("terms-and-conditions"))
-                Link("Support", destination: Self.origin.appendingPathComponent("support"))
+                if let origin = Self.origin {
+                    Link("Privacy", destination: origin.appendingPathComponent("privacy-policy"))
+                    Link("Terms", destination: origin.appendingPathComponent("terms-and-conditions"))
+                    Link("Support", destination: origin.appendingPathComponent("support"))
+                }
             }
             .font(.callout)
         }
@@ -86,7 +88,8 @@ struct OtoniAccountView: View {
             let state = try Self.random()
             let verifier = try Self.random()
             let challenge = Self.base64URL(Data(SHA256.hash(data: Data(verifier.utf8))))
-            let start = Self.origin.appendingPathComponent("api/native/start").appending(queryItems: [
+            guard let origin = Self.origin else { throw AuthError.invalid }
+            let start = origin.appendingPathComponent("api/native/start").appending(queryItems: [
                 .init(name: "provider", value: provider), .init(name: "state", value: state),
                 .init(name: "challenge", value: challenge)
             ])
@@ -130,7 +133,7 @@ struct OtoniAccountView: View {
         }
     }
 
-    /// One sign-out for the whole app: AccountStore drops the local session even if otoni.app can't be reached.
+    /// One sign-out for the whole app: AccountStore drops the local session even if the account server can't be reached.
     private func signOut() async {
         guard !busy else { return }
         busy = true
@@ -143,6 +146,7 @@ struct OtoniAccountView: View {
 
     private static func request(_ path: String, method: String, token: String? = nil,
                                 body: [String: String]? = nil) async throws -> Data {
+        guard let origin else { throw AuthError.invalid }
         var request = URLRequest(url: origin.appendingPathComponent("api/native/\(path)"))
         request.httpMethod = method
         request.httpShouldHandleCookies = false

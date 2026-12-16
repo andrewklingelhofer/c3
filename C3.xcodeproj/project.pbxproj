@@ -13,7 +13,7 @@
 		1306040C23C41961A341E846 /* AccountStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61A4105C7C7630F410353C94 /* AccountStore.swift */; };
 		1A19BF4C3D4D92A067621A95 /* VoiceStreamer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4B0FF69CA5787EDF6A39D28 /* VoiceStreamer.swift */; };
 		1D638D29E27AFC6E542FB8D8 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FE7543C5147CD208DF4A1CE /* OnboardingView.swift */; };
-		1FC933CDC1BD15953489AF0D /* brand-pebbles.png in Resources */ = {isa = PBXBuildFile; fileRef = 87A21F11F549A4FE2546869C /* brand-pebbles.png */; };
+		1FC933CDC1BD15953489AF0D /* brand-mark.png in Resources */ = {isa = PBXBuildFile; fileRef = 87A21F11F549A4FE2546869C /* brand-mark.png */; };
 		2DD0F975941837CFCF9847DF /* TunnelManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A68F7F24ADB6174BE64D5E8 /* TunnelManager.swift */; };
 		2E1909BBBFEEEB87768B55B5 /* ClientPeer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F845418905A67B3BD5938CB2 /* ClientPeer.swift */; };
 		3194B542AB350BE53F41B66C /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAD1D5E2C6F41AABF93E1143 /* Theme.swift */; };
@@ -31,8 +31,8 @@
 		51D4F22B33CF18DCCEBADD0D /* Gate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDBC9286729F45AF1672B38 /* Gate.swift */; };
 		5395B58F7A9A7EA1B5D6DB4C /* AccountStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61A4105C7C7630F410353C94 /* AccountStore.swift */; };
 		5865E3CF4DEF866E0FA06EBD /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C375899498951AF748CD79B0 /* Assets.xcassets */; };
-		58B46EF9FCA92B94726CDE5D /* OtoniHostApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 728D4274BD9A1A7D3CE8D804 /* OtoniHostApp.swift */; };
-		5C2D9A51C0CBA5F9DBB193B9 /* brand-pebbles.png in Resources */ = {isa = PBXBuildFile; fileRef = 87A21F11F549A4FE2546869C /* brand-pebbles.png */; };
+		58B46EF9FCA92B94726CDE5D /* C3HostApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 728D4274BD9A1A7D3CE8D804 /* C3HostApp.swift */; };
+		5C2D9A51C0CBA5F9DBB193B9 /* brand-mark.png in Resources */ = {isa = PBXBuildFile; fileRef = 87A21F11F549A4FE2546869C /* brand-mark.png */; };
 		5EE771425474971A91F5AC2F /* MenuBarIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AA3894F9BAB2531C7FD63A /* MenuBarIcon.swift */; };
 		6343AA27DFEECB1F34160730 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E11C270135476FB09D1CCCA9 /* HomeView.swift */; };
 		6C1ED3B1D268C740AD652408 /* VideoSink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E4F975B80789644877C305B /* VideoSink.swift */; };
@@ -40,7 +40,7 @@
 		7A4C6C66A6AD4E017172835F /* OtoniRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 8EED0FA3FA619AC690BF7DA8 /* OtoniRTC */; };
 		80991677363AE64DA09FA02A /* OtoniCore in Frameworks */ = {isa = PBXBuildFile; productRef = FB0DCCC3ABE0B94E99B58E02 /* OtoniCore */; };
 		88956FEF8CD5098C5ABEEE2C /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA4619E113AFFE643BE9E23E /* AppModel.swift */; };
-		8D6025C0F484E42DEC3EF184 /* OtoniApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C5BFE62602055FDBB66CCD0 /* OtoniApp.swift */; };
+		8D6025C0F484E42DEC3EF184 /* C3App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C5BFE62602055FDBB66CCD0 /* C3App.swift */; };
 		9509863D246044F404EE6250 /* VoiceSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F4F45755BFFCBDDEAED689A /* VoiceSession.swift */; };
 		991A58A23032B2D46E147C47 /* google-g.png in Resources */ = {isa = PBXBuildFile; fileRef = 7F43A69982F296381FF2C2A7 /* google-g.png */; };
 		9984F6AF57C6ED13FC45B5A9 /* RelayClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 634087DA959B4E79ACBC6A96 /* RelayClient.swift */; };
@@ -56,14 +56,14 @@
 		C7ED3D878BD47C2ADF7F430D /* Art.swift in Sources */ = {isa = PBXBuildFile; fileRef = E058E29A1A767B86885A47B5 /* Art.swift */; };
 		CE14164A9C35AB426001A562 /* ScreenCapturer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 953BBDD41C8AFBF58D844550 /* ScreenCapturer.swift */; };
 		CE627A2B6E5CCD142BF722B0 /* AccountGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F4F886F6C270D166C047EB8 /* AccountGate.swift */; };
-		D0722CD288CDC5C5E4C74C88 /* OtoniAccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBC3BC8FAD4B31FA7ABDD272 /* OtoniAccountView.swift */; };
+		D0722CD288CDC5C5E4C74C88 /* C3AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBC3BC8FAD4B31FA7ABDD272 /* C3AccountView.swift */; };
 		D5F11CBB6301E0A58DF88059 /* InviteCodeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87CEAA2A5DDC91C8B8CBD188 /* InviteCodeView.swift */; };
 		DD76E5189938518A54C1808E /* HostController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5E527EA162F2E27FE26D65D /* HostController.swift */; };
 		E66F5F41CF2B282C698C46DA /* SystemSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3D910CE9320A52256CC883B /* SystemSupport.swift */; };
 		E6E9C99A101FEBD8EDABA91B /* InviteCodeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87CEAA2A5DDC91C8B8CBD188 /* InviteCodeView.swift */; };
 		EBE9149F2B51008C9B90E179 /* ControlBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1843FC512F3B37771B1C792 /* ControlBar.swift */; };
 		EC9DF9AF60668FD4C3043BC6 /* QRScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14D102F9440AFD069F964E8E /* QRScanner.swift */; };
-		EEC8B7629A05F2407110B15C /* OtoniAccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBC3BC8FAD4B31FA7ABDD272 /* OtoniAccountView.swift */; };
+		EEC8B7629A05F2407110B15C /* C3AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBC3BC8FAD4B31FA7ABDD272 /* C3AccountView.swift */; };
 		F82FCA9FE18DBDBCE042E2CB /* SkydiveBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA24442EA0792F462FD36F93 /* SkydiveBridge.swift */; };
 		F8EBE0C328F3E15098A73DFC /* OtoniRTC in Frameworks */ = {isa = PBXBuildFile; productRef = FDF9DCC98BB19EF8496E1D12 /* OtoniRTC */; };
 /* End PBXBuildFile section */
@@ -78,19 +78,19 @@
 		1A68F7F24ADB6174BE64D5E8 /* TunnelManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelManager.swift; sourceTree = "<group>"; };
 		26ABB456FA04B6481022D193 /* FullscreenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullscreenView.swift; sourceTree = "<group>"; };
 		3A406706EE2C3671D597ED44 /* Art.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Art.swift; sourceTree = "<group>"; };
-		4C5BFE62602055FDBB66CCD0 /* OtoniApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OtoniApp.swift; sourceTree = "<group>"; };
-		54766AD426EA072D9CD0139A /* OtoniIOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OtoniIOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4C5BFE62602055FDBB66CCD0 /* C3App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = C3App.swift; sourceTree = "<group>"; };
+		54766AD426EA072D9CD0139A /* C3IOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = C3IOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5FDBC9286729F45AF1672B38 /* Gate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gate.swift; sourceTree = "<group>"; };
 		61A4105C7C7630F410353C94 /* AccountStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountStore.swift; sourceTree = "<group>"; };
 		634087DA959B4E79ACBC6A96 /* RelayClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayClient.swift; sourceTree = "<group>"; };
 		64606A12DBBCACDC2C64F23D /* ClientSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientSession.swift; sourceTree = "<group>"; };
 		6713B8C512AB3F831D7B7F96 /* InputInjector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputInjector.swift; sourceTree = "<group>"; };
 		71CAB091E31382A9655025F7 /* DragHelperPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DragHelperPanel.swift; sourceTree = "<group>"; };
-		728D4274BD9A1A7D3CE8D804 /* OtoniHostApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OtoniHostApp.swift; sourceTree = "<group>"; };
+		728D4274BD9A1A7D3CE8D804 /* C3HostApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = C3HostApp.swift; sourceTree = "<group>"; };
 		74CAFE4F867FBB53D5C96214 /* VoiceMeter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceMeter.swift; sourceTree = "<group>"; };
 		7F05CB32AB09F6E3629921F6 /* GlanceStreamer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlanceStreamer.swift; sourceTree = "<group>"; };
 		7F43A69982F296381FF2C2A7 /* google-g.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "google-g.png"; sourceTree = "<group>"; };
-		87A21F11F549A4FE2546869C /* brand-pebbles.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "brand-pebbles.png"; sourceTree = "<group>"; };
+		87A21F11F549A4FE2546869C /* brand-mark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "brand-mark.png"; sourceTree = "<group>"; };
 		87CEAA2A5DDC91C8B8CBD188 /* InviteCodeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InviteCodeView.swift; sourceTree = "<group>"; };
 		8ABF15B9C5F21E810D303E86 /* ClientIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientIdentity.swift; sourceTree = "<group>"; };
 		8F4F45755BFFCBDDEAED689A /* VoiceSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceSession.swift; sourceTree = "<group>"; };
@@ -109,13 +109,13 @@
 		CFBEE056669141E11161D4DD /* Project.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Project.xcconfig; sourceTree = "<group>"; };
 		D2DEB059882DF934528F12E4 /* HostIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostIdentity.swift; sourceTree = "<group>"; };
 		D3D910CE9320A52256CC883B /* SystemSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemSupport.swift; sourceTree = "<group>"; };
-		DF20B68387B71E7176B8107A /* OtoniMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OtoniMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DF20B68387B71E7176B8107A /* C3Mac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = C3Mac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E058E29A1A767B86885A47B5 /* Art.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Art.swift; sourceTree = "<group>"; };
 		E11C270135476FB09D1CCCA9 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		E5D26B72A81FED4A212B381F /* HostPeer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostPeer.swift; sourceTree = "<group>"; };
 		E8F961CA4C73FE9647907CFE /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
 		EAD1D5E2C6F41AABF93E1143 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
-		EBC3BC8FAD4B31FA7ABDD272 /* OtoniAccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OtoniAccountView.swift; sourceTree = "<group>"; };
+		EBC3BC8FAD4B31FA7ABDD272 /* C3AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = C3AccountView.swift; sourceTree = "<group>"; };
 		EE917388713A038794EC2ED1 /* HostConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostConnection.swift; sourceTree = "<group>"; };
 		F1831E60CE786F280D26743D /* RemoteScreenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteScreenView.swift; sourceTree = "<group>"; };
 		F363EAB9B9DE55BC0818EC76 /* PreviewState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewState.swift; sourceTree = "<group>"; };
@@ -199,7 +199,7 @@
 				D2DEB059882DF934528F12E4 /* HostIdentity.swift */,
 				E5D26B72A81FED4A212B381F /* HostPeer.swift */,
 				6713B8C512AB3F831D7B7F96 /* InputInjector.swift */,
-				728D4274BD9A1A7D3CE8D804 /* OtoniHostApp.swift */,
+				728D4274BD9A1A7D3CE8D804 /* C3HostApp.swift */,
 				8F5D564206680A9337CFCD2A /* PairingApproval.swift */,
 				0FDBDD65A924A524321EF155 /* Perf.swift */,
 				634087DA959B4E79ACBC6A96 /* RelayClient.swift */,
@@ -237,7 +237,7 @@
 			children = (
 				61A4105C7C7630F410353C94 /* AccountStore.swift */,
 				87CEAA2A5DDC91C8B8CBD188 /* InviteCodeView.swift */,
-				EBC3BC8FAD4B31FA7ABDD272 /* OtoniAccountView.swift */,
+				EBC3BC8FAD4B31FA7ABDD272 /* C3AccountView.swift */,
 			);
 			path = Account;
 			sourceTree = "<group>";
@@ -255,7 +255,7 @@
 				E11C270135476FB09D1CCCA9 /* HomeView.swift */,
 				EE917388713A038794EC2ED1 /* HostConnection.swift */,
 				AF3010A72B3BA8BA6504DCFF /* Onboarding.swift */,
-				4C5BFE62602055FDBB66CCD0 /* OtoniApp.swift */,
+				4C5BFE62602055FDBB66CCD0 /* C3App.swift */,
 				F363EAB9B9DE55BC0818EC76 /* PreviewState.swift */,
 				14D102F9440AFD069F964E8E /* QRScanner.swift */,
 				F1831E60CE786F280D26743D /* RemoteScreenView.swift */,
@@ -280,8 +280,8 @@
 		D3236BCD77EF3EC4C2509F1E /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				54766AD426EA072D9CD0139A /* OtoniIOS.app */,
-				DF20B68387B71E7176B8107A /* OtoniMac.app */,
+				54766AD426EA072D9CD0139A /* C3IOS.app */,
+				DF20B68387B71E7176B8107A /* C3Mac.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -297,7 +297,7 @@
 		F54331FBEA702A8B92704837 /* Art */ = {
 			isa = PBXGroup;
 			children = (
-				87A21F11F549A4FE2546869C /* brand-pebbles.png */,
+				87A21F11F549A4FE2546869C /* brand-mark.png */,
 				7F43A69982F296381FF2C2A7 /* google-g.png */,
 			);
 			path = Art;
@@ -306,9 +306,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		1025910B5CA820954A8E8CBC /* OtoniIOS */ = {
+		1025910B5CA820954A8E8CBC /* C3IOS */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = FF279CE3C43CCFD42EBEF81E /* Build configuration list for PBXNativeTarget "OtoniIOS" */;
+			buildConfigurationList = FF279CE3C43CCFD42EBEF81E /* Build configuration list for PBXNativeTarget "C3IOS" */;
 			buildPhases = (
 				19F747C7D2E74690470D33AB /* Sources */,
 				63B4A4390E8D68799D7B89F8 /* Resources */,
@@ -318,18 +318,18 @@
 			);
 			dependencies = (
 			);
-			name = OtoniIOS;
+			name = C3IOS;
 			packageProductDependencies = (
 				FB0DCCC3ABE0B94E99B58E02 /* OtoniCore */,
 				8EED0FA3FA619AC690BF7DA8 /* OtoniRTC */,
 			);
-			productName = OtoniIOS;
-			productReference = 54766AD426EA072D9CD0139A /* OtoniIOS.app */;
+			productName = C3IOS;
+			productReference = 54766AD426EA072D9CD0139A /* C3IOS.app */;
 			productType = "com.apple.product-type.application";
 		};
-		62F3D80BFB9638F32A088567 /* OtoniMac */ = {
+		62F3D80BFB9638F32A088567 /* C3Mac */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 5AFBBC733385FFB2A61C46E1 /* Build configuration list for PBXNativeTarget "OtoniMac" */;
+			buildConfigurationList = 5AFBBC733385FFB2A61C46E1 /* Build configuration list for PBXNativeTarget "C3Mac" */;
 			buildPhases = (
 				DD263759378B00590571FF74 /* Sources */,
 				ADBD9020F957BC0B448610D0 /* Resources */,
@@ -339,13 +339,13 @@
 			);
 			dependencies = (
 			);
-			name = OtoniMac;
+			name = C3Mac;
 			packageProductDependencies = (
 				99473C6FB3981B73BE857028 /* OtoniCore */,
 				FDF9DCC98BB19EF8496E1D12 /* OtoniRTC */,
 			);
-			productName = OtoniMac;
-			productReference = DF20B68387B71E7176B8107A /* OtoniMac.app */;
+			productName = C3Mac;
+			productReference = DF20B68387B71E7176B8107A /* C3Mac.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -367,7 +367,7 @@
 					};
 				};
 			};
-			buildConfigurationList = FF865642E44CE4172B4E1BD0 /* Build configuration list for PBXProject "Otoni" */;
+			buildConfigurationList = FF865642E44CE4172B4E1BD0 /* Build configuration list for PBXProject "C3" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -384,8 +384,8 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				62F3D80BFB9638F32A088567 /* OtoniMac */,
-				1025910B5CA820954A8E8CBC /* OtoniIOS */,
+				62F3D80BFB9638F32A088567 /* C3Mac */,
+				1025910B5CA820954A8E8CBC /* C3IOS */,
 			);
 		};
 /* End PBXProject section */
@@ -397,7 +397,7 @@
 			files = (
 				5865E3CF4DEF866E0FA06EBD /* Assets.xcassets in Resources */,
 				3D3BE5AC8DA4A957B713629A /* PrivacyInfo.xcprivacy in Resources */,
-				5C2D9A51C0CBA5F9DBB193B9 /* brand-pebbles.png in Resources */,
+				5C2D9A51C0CBA5F9DBB193B9 /* brand-mark.png in Resources */,
 				3E55D8CA4B3EA756EE623DB6 /* google-g.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -407,7 +407,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				74F9466FDB6D06AE144F0AB9 /* Assets.xcassets in Resources */,
-				1FC933CDC1BD15953489AF0D /* brand-pebbles.png in Resources */,
+				1FC933CDC1BD15953489AF0D /* brand-mark.png in Resources */,
 				991A58A23032B2D46E147C47 /* google-g.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -431,8 +431,8 @@
 				C7758FCBBB24F79882616F74 /* HostConnection.swift in Sources */,
 				E6E9C99A101FEBD8EDABA91B /* InviteCodeView.swift in Sources */,
 				A8ED9706E7949A274170DFEA /* Onboarding.swift in Sources */,
-				D0722CD288CDC5C5E4C74C88 /* OtoniAccountView.swift in Sources */,
-				8D6025C0F484E42DEC3EF184 /* OtoniApp.swift in Sources */,
+				D0722CD288CDC5C5E4C74C88 /* C3AccountView.swift in Sources */,
+				8D6025C0F484E42DEC3EF184 /* C3App.swift in Sources */,
 				B3EBE7DA385FEB68C9E7933B /* PreviewState.swift in Sources */,
 				EC9DF9AF60668FD4C3043BC6 /* QRScanner.swift in Sources */,
 				51B16FE1E13F208DC20EA154 /* RemoteScreenView.swift in Sources */,
@@ -462,8 +462,8 @@
 				3A1559CA32E411BB250A4E5B /* MainView.swift in Sources */,
 				5EE771425474971A91F5AC2F /* MenuBarIcon.swift in Sources */,
 				1D638D29E27AFC6E542FB8D8 /* OnboardingView.swift in Sources */,
-				EEC8B7629A05F2407110B15C /* OtoniAccountView.swift in Sources */,
-				58B46EF9FCA92B94726CDE5D /* OtoniHostApp.swift in Sources */,
+				EEC8B7629A05F2407110B15C /* C3AccountView.swift in Sources */,
+				58B46EF9FCA92B94726CDE5D /* C3HostApp.swift in Sources */,
 				492668F75AACAF66DF0210D7 /* PairingApproval.swift in Sources */,
 				0132DF67A1D16E626CFF03C6 /* Perf.swift in Sources */,
 				9984F6AF57C6ED13FC45B5A9 /* RelayClient.swift in Sources */,
@@ -553,7 +553,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = "Apps/Mac/OtoniMac$(OTONI_ICLOUD_SUFFIX).entitlements";
+				CODE_SIGN_ENTITLEMENTS = "Apps/Mac/C3Mac$(OTONI_ICLOUD_SUFFIX).entitlements";
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -563,7 +563,7 @@
 					"@executable_path/../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "$(OTONI_BUNDLE_PREFIX).mac";
-				PRODUCT_NAME = Otoni;
+				PRODUCT_NAME = C3;
 				SDKROOT = macosx;
 			};
 			name = Release;
@@ -572,7 +572,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = "Apps/iOS/OtoniIOS$(OTONI_ICLOUD_SUFFIX).entitlements";
+				CODE_SIGN_ENTITLEMENTS = "Apps/iOS/C3IOS$(OTONI_ICLOUD_SUFFIX).entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -583,7 +583,7 @@
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(OTONI_BUNDLE_PREFIX).ios";
-				PRODUCT_NAME = Otoni;
+				PRODUCT_NAME = C3;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -593,7 +593,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = "Apps/iOS/OtoniIOS$(OTONI_ICLOUD_SUFFIX).entitlements";
+				CODE_SIGN_ENTITLEMENTS = "Apps/iOS/C3IOS$(OTONI_ICLOUD_SUFFIX).entitlements";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 3;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -604,7 +604,7 @@
 				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(OTONI_BUNDLE_PREFIX).ios";
-				PRODUCT_NAME = Otoni;
+				PRODUCT_NAME = C3;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -676,7 +676,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = "Apps/Mac/OtoniMac$(OTONI_ICLOUD_SUFFIX).entitlements";
+				CODE_SIGN_ENTITLEMENTS = "Apps/Mac/C3Mac$(OTONI_ICLOUD_SUFFIX).entitlements";
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -686,7 +686,7 @@
 					"@executable_path/../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "$(OTONI_BUNDLE_PREFIX).mac";
-				PRODUCT_NAME = Otoni;
+				PRODUCT_NAME = C3;
 				SDKROOT = macosx;
 			};
 			name = Debug;
@@ -694,7 +694,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		5AFBBC733385FFB2A61C46E1 /* Build configuration list for PBXNativeTarget "OtoniMac" */ = {
+		5AFBBC733385FFB2A61C46E1 /* Build configuration list for PBXNativeTarget "C3Mac" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				F5E7659FAC71C89C2474B804 /* Debug */,
@@ -703,7 +703,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		FF279CE3C43CCFD42EBEF81E /* Build configuration list for PBXNativeTarget "OtoniIOS" */ = {
+		FF279CE3C43CCFD42EBEF81E /* Build configuration list for PBXNativeTarget "C3IOS" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				D27A05BB83AFE205F4A11176 /* Debug */,
@@ -712,7 +712,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		FF865642E44CE4172B4E1BD0 /* Build configuration list for PBXProject "Otoni" */ = {
+		FF865642E44CE4172B4E1BD0 /* Build configuration list for PBXProject "C3" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				29237C4515CBD72E15663719 /* Debug */,

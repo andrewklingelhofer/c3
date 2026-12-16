@@ -10,7 +10,7 @@ import OtoniCore
 /// Note for Skydive: Skydive stops when the mouse moves. The iOS app suppresses
 /// pointer events so you can talk to Skydive without accidentally interrupting it.
 final class InputInjector {
-    private let queue = DispatchQueue(label: "otoni.input", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "c3.input", qos: .userInteractive)
     private let source = CGEventSource(stateID: .hidSystemState)
     private var bounds: CGRect = CGDisplayBounds(CGMainDisplayID())
     private var buttonsDown = Set<MouseButton>()
@@ -21,7 +21,7 @@ final class InputInjector {
     var onNotice: ((String) -> Void)?
     var skydive: SkydiveBridge? {
         didSet {
-            // Skydive's session ended (Otoni pressed Stop after the reply): give the Mac its real mic back,
+            // Skydive's session ended (C3 pressed Stop after the reply): give the Mac its real mic back,
             // unless the phone has started talking again.
             skydive?.onVoiceSessionEnded = { [weak self] in
                 self?.queue.async { self?.releaseMicIfIdle() }
@@ -44,7 +44,7 @@ final class InputInjector {
         case .unicode(let units):
             guard AXIsProcessTrusted() else {
                 self.sequencer.reset()
-                self.onNotice?("Otoni needs Accessibility permission on the Mac to type.")
+                self.onNotice?("C3 needs Accessibility permission on the Mac to type.")
                 return
             }
             self.typeChunk(units)
@@ -75,7 +75,7 @@ final class InputInjector {
     // MARK: - Dispatch
 
     /// Called when the phone disconnects: give the Mac its real mic back and end the Skydive voice
-    /// session Otoni started (gracefully, if Skydive is mid-task), so it doesn't burn usage.
+    /// session C3 started (gracefully, if Skydive is mid-task), so it doesn't burn usage.
     func endVoiceSession(reason: String = "phone disconnected") {
         queue.async {
             self.pressedSpeak = false
@@ -122,7 +122,7 @@ final class InputInjector {
     private var voiceLive = false
     private var pausedForIdle = false
     /// Skydive takes ~8 s to (re)open its voice session. Audio that arrives meanwhile is held here and
-    /// played into Otoni Microphone as soon as Skydive is listening, so the user's first words aren't lost.
+    /// played into C3 Microphone as soon as Skydive is listening, so the user's first words aren't lost.
     private var preroll = VoicePreroll()
     private var holdStarted = Date.distantPast
     private var lastAudioAt = Date.distantPast
@@ -144,13 +144,13 @@ final class InputInjector {
         let now = Date()
         let working = skydive?.currentState.isWorking ?? false
         if now.timeIntervalSince(lastAudioAt) > Self.noAudioTimeout {
-            NSLog("Otoni: no audio from phone for \(Int(Self.noAudioTimeout)) s, ending voice session")
+            NSLog("C3: no audio from phone for \(Int(Self.noAudioTimeout)) s, ending voice session")
             voiceLive = false
             preroll.cancel()
             microphone?.deactivate()
             skydive?.endVoiceSessionGracefully(reason: "no audio from phone")
         } else if !working, now.timeIntervalSince(lastSpeechAt) > Self.silenceTimeout {
-            NSLog("Otoni: long silence, pausing voice session to save usage")
+            NSLog("C3: long silence, pausing voice session to save usage")
             voiceLive = false
             preroll.cancel()
             microphone?.discardAudio()
@@ -192,7 +192,7 @@ final class InputInjector {
         if case .voice(let v) = event {
             switch v {
             case .begin:
-                // Otoni Microphone first, so Skydive opens *our* mic; then make sure Skydive is listening.
+                // C3 Microphone first, so Skydive opens *our* mic; then make sure Skydive is listening.
                 preroll.cancel()
                 microphone?.discardAudio()
                 voiceLive = true
@@ -229,10 +229,10 @@ final class InputInjector {
                 // Stop talking on the phone = stop Skydive: immediately if it's idle/listening; if it's mid-request,
                 // mute its mic now (no more listening time) and press Stop as soon as it finishes (≤2 min).
                 skydive?.endVoiceSessionGracefully(reason: "phone stopped talking")
-                // Keep Otoni Microphone in place while Skydive finishes: rebuilding it mid-session gives it a new
+                // Keep C3 Microphone in place while Skydive finishes: rebuilding it mid-session gives it a new
                 // device ID and Skydive would keep listening to the old one. The real mic comes back once
                 // Skydive's session ends (onVoiceSessionEnded), or after 2.5 min at the latest (say, the
-                // session wasn't Otoni's to end), or when the phone disconnects.
+                // session wasn't C3's to end), or when the phone disconnects.
                 micRelease?.cancel()
                 let release = DispatchWorkItem { [weak self] in self?.releaseMicIfIdle() }
                 micRelease = release
@@ -241,7 +241,7 @@ final class InputInjector {
             return
         }
         guard AXIsProcessTrusted() else {
-            onNotice?("Otoni needs Accessibility permission on the Mac to control it.")
+            onNotice?("C3 needs Accessibility permission on the Mac to control it.")
             return
         }
         switch event {
@@ -390,7 +390,7 @@ final class InputInjector {
             }
         case .skydiveShortcut:
             guard let (key, mods) = Self.parseShortcut(skydiveShortcut()) else {
-                onNotice?("Set the Skydive shortcut in Otoni's settings on your Mac.")
+                onNotice?("Set the Skydive shortcut in C3's settings on your Mac.")
                 return
             }
             press(key, mods)

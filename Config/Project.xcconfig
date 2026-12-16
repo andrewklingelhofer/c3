@@ -1,15 +1,14 @@
 // Shared defaults: unsigned, QR-only pairing, no relay. For your own builds, copy Local.xcconfig.example
 // to Local.xcconfig (gitignored) and set your team, bundle prefix and relay there.
 DEVELOPMENT_TEAM =
-OTONI_BUNDLE_PREFIX = com.example.otoni
+OTONI_BUNDLE_PREFIX = com.creedants.c3
 OTONI_ICLOUD_SUFFIX =
 OTONI_ICLOUD_ENABLED = NO
-// Host of the relay the Mac uses by default (e.g. otoni-relay.<your-subdomain>.workers.dev). Empty = no relay.
+// Host of the relay the Mac uses by default (e.g. c3-relay.<your-subdomain>.workers.dev). Empty = no relay.
 OTONI_RELAY_HOST =
 
-// The otoni.app sign-in and waitlist gate. Off in Debug so local builds just run, on in Release.
-// To test the real gate in Debug, set OTONI_REQUIRE_ACCOUNT[config=Debug] = YES in Local.xcconfig.
-OTONI_REQUIRE_ACCOUNT = YES
-OTONI_REQUIRE_ACCOUNT[config=Debug] = NO
+// Optional self-hosted sign-in. Supply the HTTPS hostname without a scheme.
+OTONI_ACCOUNT_HOST =
+OTONI_REQUIRE_ACCOUNT = NO
 
 #include? "Local.xcconfig"

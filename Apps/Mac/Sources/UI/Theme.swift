@@ -20,23 +20,23 @@ extension Color {
     }
 }
 
-/// Warm, calm palette: matte pebbles on cream.
+/// C3 graphite and mint palette.
 enum Theme {
-    static let cream = Color(hex: 0xF9F3EE)
-    static let creamNS = NSColor(srgbRed: 0xF9 / 255, green: 0xF3 / 255, blue: 0xEE / 255, alpha: 1)
+    static let cream = Color(hex: 0xF5F9FA)
+    static let creamNS = NSColor(srgbRed: 0xF5 / 255, green: 0xF9 / 255, blue: 0xFA / 255, alpha: 1)
     static let surface = Color.white.opacity(0.72)
-    static let surfaceSunk = Color(hex: 0xF2ECE5)
-    static let ink = Color(hex: 0x2F3A2F)
-    static let secondaryText = Color(hex: 0x6E7468)
-    static let tertiaryText = Color(hex: 0x6E7468, opacity: 0.62)
-    static let sage = Color(hex: 0x8C9D79)
-    static let sageDeep = Color(hex: 0x6F8060)
-    static let mint = Color(hex: 0xC6D8BC)
-    static let blue = Color(hex: 0x92A5B9)
-    static let blueDeep = Color(hex: 0x6F86A0)
+    static let surfaceSunk = Color(hex: 0xE9F0F2)
+    static let ink = Color(hex: 0x102231)
+    static let secondaryText = Color(hex: 0x526570)
+    static let tertiaryText = Color(hex: 0x526570, opacity: 0.62)
+    static let sage = Color(hex: 0x438D86)
+    static let sageDeep = Color(hex: 0x14675F)
+    static let mint = Color(hex: 0xA4EADD)
+    static let blue = Color(hex: 0x8CACC9)
+    static let blueDeep = Color(hex: 0x496E91)
     static let clay = Color(hex: 0xC99A78)
-    static let shadow = Color(hex: 0xA39A8F)
-    static let hairline = Color(hex: 0x2F3A2F, opacity: 0.08)
+    static let shadow = Color(hex: 0x728798)
+    static let hairline = Color(hex: 0x102231, opacity: 0.08)
 
     /// Primary actions and "on" states.
     static let accent = sage
@@ -359,7 +359,7 @@ extension View {
     }
 
     /// Hidden-titlebar cream window: only the close (and optionally minimize) button, draggable by its background.
-    func otoniWindow(minimize: Bool = false) -> some View {
+    func c3Window(minimize: Bool = false) -> some View {
         configureWindow { w in
             w.standardWindowButton(.zoomButton)?.isHidden = true
             w.standardWindowButton(.miniaturizeButton)?.isHidden = !minimize

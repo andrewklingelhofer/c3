@@ -2,7 +2,7 @@ import { publicOrigin } from "@/lib/seo";
 
 // RFC 9116: where to report a vulnerability. Renew Expires before it lapses.
 export function GET() {
-  const body = `Contact: mailto:help@otoni.app
+  const body = `Contact: https://github.com/creedants/c3
 Expires: 2027-12-01T00:00:00.000Z
 Preferred-Languages: en
 Canonical: ${publicOrigin}/.well-known/security.txt

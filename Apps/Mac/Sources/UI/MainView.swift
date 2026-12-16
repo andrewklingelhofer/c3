@@ -111,7 +111,7 @@ private struct HomePane: View {
                 Section("Needs your OK") {
                     PermissionRow(title: "Screen Recording", detail: "Show this Mac on your iPhone", granted: host.permissions.screenRecording,
                                   action: host.requestScreenRecording)
-                    PermissionRow(title: "Accessibility", detail: "Let Otoni press Skydive's buttons", granted: host.permissions.accessibility,
+                    PermissionRow(title: "Accessibility", detail: "Let C3 press Skydive's buttons", granted: host.permissions.accessibility,
                                   action: host.requestAccessibility)
                 }
             }
@@ -131,7 +131,7 @@ private struct HomePane: View {
                         .scaleEffect(0.62)
                         .frame(width: 150, height: 150)
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Scan with Otoni on your iPhone").font(.system(size: 14, weight: .semibold))
+                        Text("Scan with C3 on your iPhone").font(.system(size: 14, weight: .semibold))
                         if CloudDirectory.isEnabled {
                             Text("iPhones on your iCloud account connect automatically.").font(.system(size: 12)).foregroundStyle(Theme.secondaryText)
                         }
@@ -162,7 +162,7 @@ private struct HomePane: View {
 
     private var subline: String {
         if host.connectedDevice != nil { return host.voiceStatus.active ? "Your voice is going to Skydive." : "Ready when you are." }
-        return "Open Otoni on your iPhone."
+        return "Open C3 on your iPhone."
     }
 
     private var skydiveText: String {
@@ -232,14 +232,14 @@ private struct SettingsPane: View {
                 }
                 Toggle("Stop Skydive when iPhone disconnects", isOn: $endOnDisconnect)
                 if !host.voiceReady {
-                    LabeledContent("Otoni Microphone") { Button("Set Up") { host.setUpVoice() } }
+                    LabeledContent("C3 Microphone") { Button("Set Up") { host.setUpVoice() } }
                 }
             }
             Section("Skydive") {
                 LabeledContent("Shortcut") { ShortcutRecorder(shortcut: $host.skydiveShortcut) }
             }
             Section("General") {
-                Toggle("Open Otoni at login", isOn: $host.launchAtLogin)
+                Toggle("Open C3 at login", isOn: $host.launchAtLogin)
                 Toggle("Keep this Mac awake", isOn: $host.keepAwake)
                 LabeledContent("Setup") {
                     Button("Run Setup Again") {
@@ -248,6 +248,11 @@ private struct SettingsPane: View {
                         NSApp.activate()
                     }
                 }
+            }
+            Section("About C3") {
+                Text("C3 by Marcus Gibson")
+                Link("Based on Otoni by Ayush Goyal and the Otoni contributors", destination: URL(string: "https://github.com/ayush-goyal/otoni")!)
+                Link("MIT License", destination: URL(string: "https://github.com/creedants/c3/blob/main/LICENSE")!)
             }
             Section("Network") {
                 LabeledContent("Anywhere (relay)") { Text(relayStatus).foregroundStyle(Theme.secondaryText) }
@@ -292,9 +297,11 @@ private struct AccountPane: View {
                     Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–").foregroundStyle(Theme.secondaryText)
                 }
                 HStack(spacing: 16) {
-                    Link("Privacy", destination: AccountStore.origin.appendingPathComponent("privacy-policy"))
-                    Link("Terms", destination: AccountStore.origin.appendingPathComponent("terms-and-conditions"))
-                    Link("Support", destination: AccountStore.origin.appendingPathComponent("support"))
+                    if let origin = AccountStore.origin {
+                        Link("Privacy", destination: origin.appendingPathComponent("privacy-policy"))
+                        Link("Terms", destination: origin.appendingPathComponent("terms-and-conditions"))
+                        Link("Support", destination: origin.appendingPathComponent("support"))
+                    }
                 }
                 .font(.system(size: 12))
                 .tint(Theme.sageDeep)
@@ -319,7 +326,7 @@ struct MenuBarMenu: View {
                 NSApp.activate()
             }
             Divider()
-            Button("Quit Otoni") { NSApp.terminate(nil) }.keyboardShortcut("q")
+            Button("Quit C3") { NSApp.terminate(nil) }.keyboardShortcut("q")
         } else {
             approvedMenu
         }
@@ -331,7 +338,7 @@ struct MenuBarMenu: View {
             Text("Skydive: \(host.skydiveState.displayStatus)")
         }
         Divider()
-        Button("Open Otoni") { open(.home) }
+        Button("Open C3") { open(.home) }
         Button("Pair iPhone…") { open(.home) }
         if host.connectedDevice != nil {
             Button("Disconnect iPhone") { host.disconnectAll() }
@@ -339,7 +346,7 @@ struct MenuBarMenu: View {
         Divider()
         Button("Settings…") { open(.settings) }
             .keyboardShortcut(",")
-        Button("Quit Otoni") { NSApp.terminate(nil) }
+        Button("Quit C3") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }
 

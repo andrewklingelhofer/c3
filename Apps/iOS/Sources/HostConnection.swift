@@ -29,7 +29,7 @@ final class HostConnection: ObservableObject {
     @Published private(set) var route: String?
     /// What Skydive is showing on the Mac (nil until the Mac reports it).
     @Published private(set) var skydive: SkydiveState?
-    /// Whether the Mac's "Otoni Microphone" can take live voice.
+    /// Whether the Mac's "C3 Microphone" can take live voice.
     @Published private(set) var voice: VoiceStatus?
     private var voiceSeq = 0
     private var voiceLive = false
@@ -157,7 +157,7 @@ final class HostConnection: ObservableObject {
                     } else if self.channel == nil {
                         failures += 1
                         if failures == total {
-                            self.transportLost("Can't reach \(self.host.name). Check the network and make sure Otoni is open.")
+                            self.transportLost("Can't reach \(self.host.name). Check the network and make sure C3 is open.")
                         }
                     }
                 default:
@@ -241,7 +241,7 @@ final class HostConnection: ObservableObject {
             try? await Task.sleep(for: .seconds(delay * Double.random(in: 0.9...1.1)))
             guard !Task.isCancelled, let self, self.attempt == token else { return }
             guard UIApplication.shared.applicationState == .active else {
-                self.phase = .failed("Reconnect when Otoni is active.")
+                self.phase = .failed("Reconnect when C3 is active.")
                 return
             }
             self.beginAttempt()
@@ -303,7 +303,7 @@ final class HostConnection: ObservableObject {
                     channel?.send(m)
                 case .fail(let r):
                     var text = r.message ?? "Your Mac refused the connection (\(r.reason.rawValue))."
-                    if r.reason == .inviteExpired || r.reason == .unpaired { text += " Pair again from Otoni on your Mac." }
+                    if r.reason == .inviteExpired || r.reason == .unpaired { text += " Pair again from C3 on your Mac." }
                     phase = .failed(text)
                     allowAutomaticConnect = false
                     teardown()
@@ -347,8 +347,8 @@ final class HostConnection: ObservableObject {
                 self.selectedDisplay = nil
                 notice = "The selected display is unavailable. Reconnect to use the main display."
             }
-            if !info.permissions.screenRecording { notice = "Open Otoni on your Mac and allow screen access." }
-            else if !info.permissions.accessibility { notice = "Open Otoni on your Mac and allow it to click and type." }
+            if !info.permissions.screenRecording { notice = "Open C3 on your Mac and allow screen access." }
+            else if !info.permissions.accessibility { notice = "Open C3 on your Mac and allow it to click and type." }
         case .offer(let offer):
             guard media == .none else { return }
             receivedOffer = true

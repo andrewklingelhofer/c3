@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Otoni</string>
+	<string>C3</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -22,10 +22,10 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>dev.otoni.pair</string>
+			<string>com.creedants.c3.pair</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>otoni</string>
+				<string>c3remote</string>
 			</array>
 		</dict>
 	</array>
@@ -38,13 +38,15 @@
 		<string>_otoni._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Scan the QR code displayed by Otoni on your Mac to pair this device. Otoni does not record or upload camera video.</string>
+	<string>Scan the QR code displayed by C3 on your Mac to pair this device. C3 does not record or upload camera video.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Otoni connects to your Mac on your local network.</string>
+	<string>C3 connects to your Mac on your local network.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Otoni sends your voice to your Mac so Skydive can hear you.</string>
+	<string>C3 sends your voice to your Mac so Skydive can hear you.</string>
 	<key>OtoniICloudEnabled</key>
 	<string>$(OTONI_ICLOUD_ENABLED)</string>
+	<key>C3AccountHost</key>
+	<string>$(OTONI_ACCOUNT_HOST)</string>
 	<key>OtoniRequireAccount</key>
 	<string>$(OTONI_REQUIRE_ACCOUNT)</string>
 	<key>UIApplicationSceneManifest</key>

@@ -44,7 +44,7 @@ final class AppModel: ObservableObject {
     }
 
     /// `confirm`: the link came from outside the app (another app or the system Camera could have opened it),
-    /// so ask before pairing. Links entered inside Otoni pair straight away.
+    /// so ask before pairing. Links entered inside C3 pair straight away.
     func handle(url: URL, confirm: Bool = false) {
         guard let invite = PairingInvite(url: url) else {
             pairingError = "That pairing link isn't valid."
