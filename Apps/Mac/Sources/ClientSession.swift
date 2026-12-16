@@ -36,7 +36,7 @@ final class ClientSession: Identifiable {
         channel.onMessage = { [weak self] in self?.receive($0) }
         channel.onState = { [weak self] state in
             guard let self, case .closed = state else { return }
-            self.cancelApproval()
+            self.orphanApproval()
             self.stopMedia()
             self.onClosed?(self)
         }
@@ -75,12 +75,31 @@ final class ClientSession: Identifiable {
 
     private func askApproval(_ deviceName: String) {
         MainActor.assumeIsolated {
+            let handshake = handshake
             approval = PairingApproval(deviceName: deviceName) { [weak self] allowed in
-                guard let self else { return }
+                // Allowing trusts the device even if its connection is gone; it signs in when it reconnects.
+                let steps = handshake.approve(allowed)
+                guard let self, self.approval != nil else {
+                    Self.orphanedApproval = nil
+                    return
+                }
                 self.approval = nil
-                self.apply(self.handshake.approve(allowed))
+                self.apply(steps)
                 if allowed { self.dropIfUnauthenticated() }
             }
+        }
+    }
+
+    /// The prompt of a phone that disconnected while the Mac was still asking (iOS drops the socket as soon
+    /// as C3 leaves the foreground). Only the newest one is kept.
+    @MainActor private static var orphanedApproval: PairingApproval?
+
+    private func orphanApproval() {
+        guard let a = approval else { return }
+        approval = nil
+        MainActor.assumeIsolated {
+            Self.orphanedApproval?.cancel()
+            Self.orphanedApproval = a
         }
     }
 

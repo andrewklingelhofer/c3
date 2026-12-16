@@ -256,6 +256,8 @@ struct TrackpadSurface: UIViewRepresentable {
     var scroll: (CGPoint, Bool) -> Void
     var click: (MouseButton) -> Void
     var drag: (Bool) -> Void
+    /// The refresh rate of the screen this pad is on now (the Duo's two screens can differ).
+    var refreshRate: (Int) -> Void = { _ in }
 
     func makeUIView(context: Context) -> Pad {
         let view = Pad(frame: .zero)
@@ -288,6 +290,11 @@ struct TrackpadSurface: UIViewRepresentable {
         }
 
         required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if let screen = window?.windowScene?.screen { input?.refreshRate(screen.maximumFramesPerSecond) }
+        }
 
         @objc private func click(_ g: UITapGestureRecognizer) {
             input?.click(g.numberOfTouchesRequired == 2 ? .right : .left)

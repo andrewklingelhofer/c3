@@ -80,6 +80,13 @@ final class HostController: ObservableObject {
         invite = addresses.isEmpty ? nil : identity.makeInvite(port: Self.port, addresses: addresses)
     }
 
+    /// A pairing attempt uses up the code even when it is denied, times out or the phone gives up.
+    /// Show a new code then, so the QR on screen is never a dead one.
+    private func replaceUsedInvite() {
+        guard showingInvite, let shown = invite, identity.inviteToken(id: shown.inviteId) == nil else { return }
+        createInvite()
+    }
+
     func cancelInvite() {
         showingInvite = false
         identity.cancelInvites()
@@ -124,11 +131,15 @@ final class HostController: ObservableObject {
             self.cancelInvite()
             self.refresh()
         }
-        s.onHandshakeFailed = { [weak self] s in self?.server.recordFailure(key: s.channel.peerKey) }
+        s.onHandshakeFailed = { [weak self] s in
+            self?.server.recordFailure(key: s.channel.peerKey)
+            self?.replaceUsedInvite()
+        }
         s.onChange = { [weak self] _ in self?.refresh() }
         s.onClosed = { [weak self] s in
             guard let self else { return }
             self.sessions[s.id] = nil
+            self.replaceUsedInvite()
             if self.active?.id == s.id {
                 self.active = nil
             }

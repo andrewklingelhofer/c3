@@ -9,7 +9,7 @@ final class PairingApproval: NSObject {
     private var completion: ((Bool) -> Void)?
     private var timer: Timer?
 
-    init(deviceName: String, timeout: TimeInterval = 60, completion: @escaping (Bool) -> Void) {
+    init(deviceName: String, timeout: TimeInterval = 120, completion: @escaping (Bool) -> Void) {
         self.completion = completion
         super.init()
         // The name comes from the phone: keep it to one short line.
@@ -27,10 +27,13 @@ final class PairingApproval: NSObject {
         deny.action = #selector(denyClicked)
         alert.layout()
         let window = alert.window
-        window.level = .floating
+        // Show on every Space and above full-screen apps; the prompt has no Dock or menu entry to find it by.
+        window.level = .modalPanel
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         window.center()
-        NSApp.activate()
+        NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
         timer = Timer.scheduledTimer(withTimeInterval: timeout, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.finish(false) }
         }

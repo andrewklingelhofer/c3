@@ -55,16 +55,29 @@ struct SessionHome: View {
     private var isPreview: Bool { connection.host.id == "preview" }
     private var canGoFullscreen: Bool { connection.phase == .streaming || isPreview }
 
+    /// A window this large is an open iPhone Duo or an iPad: give the Mac screen the top half and the
+    /// controls the bottom half. Decided from the window's size, so it follows folding and resizing.
+    private static let splitMinimum: CGFloat = 600
+
     var body: some View {
-        VStack(spacing: 0) {
-            StatusPill(connection: connection, pasteLink: $pasteLink, scanning: $scanning, preview: isPreview)
-                .padding(.horizontal, 20)
-                .padding(.top, 6)
-            screenCard
-                .frame(maxHeight: .infinity, alignment: .center)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            dock
+        GeometryReader { geo in
+            if geo.size.width >= Self.splitMinimum && geo.size.height >= Self.splitMinimum {
+                // Split at the middle of the whole window (the Duo's hinge), not of the safe area.
+                let insets = geo.safeAreaInsets
+                let topHeight = max(0, (geo.size.height + insets.top + insets.bottom) / 2 - insets.top)
+                VStack(spacing: 0) {
+                    screenArea
+                        .frame(height: topHeight)
+                    dock(split: true)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                }
+            } else {
+                screenArea
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        dock(split: false)
+                            .frame(maxWidth: .infinity)
+                    }
+            }
         }
         .fullScreenCover(isPresented: $fullscreen, onDismiss: { byRotation = false }) {
             FullscreenView(connection: connection, exitOnPortrait: byRotation)
@@ -101,7 +114,17 @@ struct SessionHome: View {
 
     // MARK: Remote controls
 
-    private var dock: some View {
+    private var screenArea: some View {
+        VStack(spacing: 0) {
+            StatusPill(connection: connection, pasteLink: $pasteLink, scanning: $scanning, preview: isPreview)
+                .padding(.horizontal, 20)
+                .padding(.top, 6)
+            screenCard
+                .frame(maxHeight: .infinity, alignment: .center)
+        }
+    }
+
+    private func dock(split: Bool) -> some View {
         VStack(spacing: 10) {
             if canGoFullscreen {
                 Picker("Control mode", selection: $mode) {
@@ -120,7 +143,7 @@ struct SessionHome: View {
                     .multilineTextAlignment(.center)
                     .padding()
             } else if mode == .trackpad {
-                trackpad
+                trackpad(fill: split)
                     .overlay(alignment: leftHanded ? .topLeading : .topTrailing) {
                         Button {
                             precision.toggle()
@@ -143,7 +166,8 @@ struct SessionHome: View {
                     .padding(.bottom, 8)
             }
         }
-        .frame(maxWidth: 560)
+        .padding(.top, split ? 12 : 0)
+        .frame(maxWidth: split ? 760 : 560)
         .onChange(of: mode) { _, _ in
             releaseDrag()
             Haptics.tap(.light)
@@ -152,7 +176,7 @@ struct SessionHome: View {
         .onDisappear { releaseDrag() }
     }
 
-    private var trackpad: some View {
+    private func trackpad(fill: Bool) -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(pointer.dragging ? Palette.mint : Palette.surface)
@@ -179,9 +203,9 @@ struct SessionHome: View {
             }, drag: { down in
                 pointer.setDragging(down).forEach(sendInput)
                 Haptics.tap(.medium)
-            })
+            }, refreshRate: { connection.maximumFramesPerSecond = $0 })
         }
-        .frame(height: 148)
+        .frame(minHeight: 148, maxHeight: fill ? .infinity : 148)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Mac trackpad")
         .accessibilityAction(named: "Move left") { nudge(-1, 0) }

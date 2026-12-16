@@ -42,6 +42,9 @@ final class HostConnection: ObservableObject {
     private var retry: Task<Void, Never>?
     private var policy = SessionPolicy()
     private var recovering = false
+    private var pairingRetries = 0
+    /// Set by the trackpad view from the screen it is shown on; paces batched pointer motion.
+    var maximumFramesPerSecond = 60
     private var startedAt = DispatchTime.now()
     @Published private(set) var firstFrameMs: Int?
     @Published private(set) var selectedDisplay: UInt32?
@@ -80,6 +83,7 @@ final class HostConnection: ObservableObject {
     }
 
     func connect() {
+        pairingRetries = 0
         recovering = false
         policy.recovered()
         retryNumber = 0
@@ -187,6 +191,24 @@ final class HostConnection: ObservableObject {
 
     private func transportLost(_ reason: String) {
         let canRetry = (recovering || secure != nil) && host.pendingInviteId == nil
+        if host.pendingInviteId != nil, pairingRetries < 3 {
+            // iOS drops the socket when C3 leaves the foreground. If the Mac allowed this device meanwhile,
+            // the same hello now signs in; if not, the Mac's answer ends the retries.
+            pairingRetries += 1
+            teardown()
+            phase = .connecting
+            let token = attempt
+            retry = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled, let self, self.attempt == token else { return }
+                guard UIApplication.shared.applicationState == .active else {
+                    self.phase = .failed("Approve this device on your Mac, then open C3 again.")
+                    return
+                }
+                self.beginAttempt()
+            }
+            return
+        }
         if host.pendingInviteId != nil { allowAutomaticConnect = false }
         teardown()
         guard canRetry, allowAutomaticConnect, let delay = policy.retryDelay() else {
@@ -411,7 +433,7 @@ final class HostConnection: ObservableObject {
         case .pointerMove, .scroll:
             motion.append(event).forEach(transmit)
             guard motionTask == nil else { return }
-            let interval = 1.0 / Double(max(60, UIScreen.main.maximumFramesPerSecond))
+            let interval = 1.0 / Double(max(60, maximumFramesPerSecond))
             motionTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(interval))
                 guard !Task.isCancelled, let self else { return }
