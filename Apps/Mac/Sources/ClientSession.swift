@@ -14,6 +14,7 @@ final class ClientSession: Identifiable {
     private var secure: SecureChannel?
     private var peer: HostPeer?
     private var glance: GlanceStreamer?
+    private var startup: Task<Void, Never>?
     /// "Allow?" prompt for a new device that just used a pairing code.
     private var approval: PairingApproval?
     private let injector: InputInjector
@@ -55,6 +56,8 @@ final class ClientSession: Identifiable {
     }
 
     func disconnect(reason: String) {
+        channel.onMessage = nil
+        stopMedia()
         send(.bye(reason: reason))
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.channel.close() }
     }
@@ -147,15 +150,20 @@ final class ClientSession: Identifiable {
             return
         }
         peer = p
-        p.onSignal = { [weak self] in self?.send($0) }
-        p.onConnectionState = { [weak self] state in
-            guard let self else { return }
+        p.onSignal = { [weak self, weak p] signal in
+            guard let self, let p, self.peer === p else { return }
+            self.send(signal)
+        }
+        p.onConnectionState = { [weak self, weak p] state in
+            guard let self, let p, self.peer === p else { return }
             if state == .connected { self.media = .live }
             self.onChange?(self)
         }
         injector.onNotice = { [weak p] text in p?.sendNotice(text) }
-        Task { @MainActor in
-            do { try await p.start() } catch where !(error is CancellationError) {
+        startup = Task { @MainActor in
+            guard self.peer === p, !Task.isCancelled else { return }
+            do { try await p.start() } catch {
+                guard self.peer === p, !(error is CancellationError) else { return }
                 self.send(.bye(reason: "Could not start screen capture: \(error.localizedDescription)"))
             }
         }
@@ -171,11 +179,19 @@ final class ClientSession: Identifiable {
         glance = g
         media = .glance
         onChange?(self)
-        g.onFrame = { [weak self] in self?.send(.frame($0)) }
-        g.onVideo = { [weak self] in self?.send(.video($0)) }
+        g.onFrame = { [weak self, weak g] frame in
+            guard let self, let g, self.glance === g else { return }
+            self.send(.frame(frame))
+        }
+        g.onVideo = { [weak self, weak g] chunk in
+            guard let self, let g, self.glance === g else { return }
+            self.send(.video(chunk))
+        }
         injector.onNotice = { [weak self] text in DispatchQueue.main.async { self?.send(.hostEvent(.notice(text))) } }
-        Task { @MainActor in
-            do { try await g.start(injector: injector) } catch where !(error is CancellationError) {
+        startup = Task { @MainActor in
+            guard self.glance === g, !Task.isCancelled else { return }
+            do { try await g.start(injector: injector) } catch {
+                guard self.glance === g, !(error is CancellationError) else { return }
                 self.send(.bye(reason: "Could not start screen capture: \(error.localizedDescription)"))
             }
         }
@@ -190,6 +206,8 @@ final class ClientSession: Identifiable {
     }
 
     private func stopMedia() {
+        startup?.cancel()
+        startup = nil
         peer?.close()
         peer = nil
         if let g = glance {

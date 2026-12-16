@@ -336,7 +336,10 @@ final class HostController: ObservableObject {
                 s.disconnect(reason: "This connection isn't for this device.")
                 return
             }
-            if let old = self.active, old.id != s.id { old.disconnect(reason: "Another device connected.") }
+            if let old = self.active, old.id != s.id {
+                old.disconnect(reason: "Another device connected.")
+                self.injector.endVoiceSession(reason: "controller changed")
+            }
             self.active = s
             if let id = s.deviceId { self.identity.markSeen(id) }
             if let inv = self.invite, self.identity.inviteToken(id: inv.inviteId) == nil { self.invite = nil }
@@ -374,7 +377,9 @@ final class HostController: ObservableObject {
                                heightPoints: Int(screen.frame.height), isMain: id == CGMainDisplayID())
         }
         let chatGPT = OtoniConstants.chatGPTBundleIDs.lazy.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }.first != nil
-        return HostInfo(hostName: identity.hostName, displays: displays, chatGPTInstalled: chatGPT, permissions: Permissions.current)
+        var info = HostInfo(hostName: identity.hostName, displays: displays, chatGPTInstalled: chatGPT, permissions: Permissions.current)
+        info.supportsDisplaySelection = true
+        return info
     }
 
     // MARK: Power

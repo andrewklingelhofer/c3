@@ -14,6 +14,7 @@ final class HostPeer: NSObject, RTCPeerConnectionDelegate, RTCDataChannelDelegat
     private let injector: InputInjector
     private let request: StreamRequest
     private var closed = false
+    private let lifecycle = NSLock()
 
     /// Outgoing signaling (offer, ICE). Called on the main queue.
     var onSignal: ((SessionMessage) -> Void)?
@@ -53,7 +54,10 @@ final class HostPeer: NSObject, RTCPeerConnectionDelegate, RTCDataChannelDelegat
 
     func start() async throws {
         let target = try await capturer.start(displayID: request.displayId, maxLongEdge: request.maxLongEdge, maxFramerate: request.maxFramerate)
-        injector.setTarget(bounds: target.boundsInPoints)
+        try lifecycle.withLock {
+            guard !closed else { throw CancellationError() }
+            injector.setTarget(bounds: target.boundsInPoints)
+        }
         capturer.onStop = { [weak self] error in
             DispatchQueue.main.async { self?.onSignal?(.bye(reason: "Screen capture stopped: \(error?.localizedDescription ?? "unknown")")) }
         }
@@ -82,8 +86,11 @@ final class HostPeer: NSObject, RTCPeerConnectionDelegate, RTCDataChannelDelegat
     }
 
     func close() {
-        guard !closed else { return }
-        closed = true
+        guard lifecycle.withLock({
+            if closed { return false }
+            closed = true
+            return true
+        }) else { return }
         capturer.stop()
         injector.reset()
         control.close()
@@ -112,7 +119,7 @@ final class HostPeer: NSObject, RTCPeerConnectionDelegate, RTCDataChannelDelegat
             dataChannel.sendJSON(HostEvent.pong(sentAt: t))
             return
         }
-        injector.handle(event)
+        lifecycle.withLock { if !closed { injector.handle(event) } }
     }
 
     func sendNotice(_ text: String) {

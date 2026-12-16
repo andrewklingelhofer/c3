@@ -7,13 +7,14 @@ import OtoniCore
 /// Turns `InputEvent`s from the phone into real mouse/keyboard events with CGEvent.
 /// Requires the Accessibility permission. All work happens on a private serial queue.
 ///
-/// Note for Skydive: Skydive stops when the mouse moves. The iOS app's "Agent mode" suppresses
+/// Note for Skydive: Skydive stops when the mouse moves. The iOS app suppresses
 /// pointer events so you can talk to Skydive without accidentally interrupting it.
 final class InputInjector {
     private let queue = DispatchQueue(label: "otoni.input", qos: .userInteractive)
     private let source = CGEventSource(stateID: .hidSystemState)
     private var bounds: CGRect = CGDisplayBounds(CGMainDisplayID())
     private var buttonsDown = Set<MouseButton>()
+    private var pendingEscape: DispatchWorkItem?
     private var lastClick: (time: TimeInterval, point: CGPoint, button: MouseButton, count: Int)?
     private var currentClickCount = 1
     var skydiveShortcut: () -> String = { UserDefaults.standard.string(forKey: "skydiveShortcut") ?? "" }
@@ -34,13 +35,38 @@ final class InputInjector {
 
     func setTarget(bounds: CGRect) { queue.async { self.bounds = bounds } }
 
+    private lazy var sequencer: InputSequencer = InputSequencer(schedule: { [weak self] ms, work in
+        self?.queue.asyncAfter(deadline: .now() + .milliseconds(ms)) { work() }
+    }, emit: { [weak self] output in
+        guard let self else { return }
+        switch output {
+        case .event(let event): self.process(event)
+        case .unicode(let units):
+            guard AXIsProcessTrusted() else {
+                self.sequencer.reset()
+                self.onNotice?("Otoni needs Accessibility permission on the Mac to type.")
+                return
+            }
+            self.typeChunk(units)
+        }
+    })
+
     func handle(_ event: InputEvent) {
-        queue.async { self.process(event) }
+        let received = DispatchTime.now().uptimeNanoseconds
+        queue.async {
+            if Perf.enabled, case .action(.stopAgent) = event {
+                let wait = DispatchTime.now().uptimeNanoseconds - received
+                Perf.log("stop_queue_us=\(wait / 1000)")
+            }
+            self.sequencer.submit(event)
+        }
     }
 
     /// Releases any held buttons, e.g. when the client disconnects mid-drag.
     func reset() {
         queue.async {
+            self.sequencer.reset()
+            self.pendingEscape?.cancel()
             for b in self.buttonsDown { self.postMouse(b, down: false, at: self.currentLocation()) }
             self.buttonsDown.removeAll()
         }
@@ -54,6 +80,7 @@ final class InputInjector {
         queue.async {
             self.pressedSpeak = false
             self.voiceLive = false
+            self.preroll.cancel()
             self.pausedForIdle = false
             self.microphone?.deactivate()
             if UserDefaults.standard.object(forKey: "endSkydiveOnDisconnect") as? Bool ?? true {
@@ -74,8 +101,8 @@ final class InputInjector {
     func shutdownNow() {
         queue.sync {
             voiceLive = false
-            holding = false
-            held.removeAll()
+            sequencer.reset()
+            preroll.cancel()
             micRelease?.cancel()
             guardTimer?.cancel()
             guardTimer = nil
@@ -96,8 +123,7 @@ final class InputInjector {
     private var pausedForIdle = false
     /// Skydive takes ~8 s to (re)open its voice session. Audio that arrives meanwhile is held here and
     /// played into Otoni Microphone as soon as Skydive is listening, so the user's first words aren't lost.
-    private var holding = false
-    private var held: [Data] = []
+    private var preroll = VoicePreroll()
     private var holdStarted = Date.distantPast
     private var lastAudioAt = Date.distantPast
     private var lastSpeechAt = Date.distantPast
@@ -120,11 +146,14 @@ final class InputInjector {
         if now.timeIntervalSince(lastAudioAt) > Self.noAudioTimeout {
             NSLog("Otoni: no audio from phone for \(Int(Self.noAudioTimeout)) s, ending voice session")
             voiceLive = false
+            preroll.cancel()
             microphone?.deactivate()
             skydive?.endVoiceSessionGracefully(reason: "no audio from phone")
         } else if !working, now.timeIntervalSince(lastSpeechAt) > Self.silenceTimeout {
             NSLog("Otoni: long silence, pausing voice session to save usage")
             voiceLive = false
+            preroll.cancel()
+            microphone?.discardAudio()
             pausedForIdle = true
             skydive?.endVoiceSessionGracefully(reason: "silence")
             onVoicePaused?("Paused to save usage — tap to resume.")
@@ -132,19 +161,17 @@ final class InputInjector {
     }
 
     /// Plays held audio once Skydive reports it's listening (or after 15 s, whichever comes first).
-    private func pollUntilListening() {
+    private func pollUntilListening(_ turn: UUID) {
         queue.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-            guard let self, self.holding else { return }
+            guard let self, self.preroll.isHolding(turn) else { return }
             let s = self.skydive?.currentState
             if (s?.isListening ?? true) || (s?.isWorking ?? false) || Date().timeIntervalSince(self.holdStarted) > 15 {
-                self.holding = false
                 // Small settle so Skydive's mic is really open.
                 self.queue.asyncAfter(deadline: .now() + 0.3) {
-                    for pcm in self.held { self.microphone?.play(pcm16: pcm) }
-                    self.held.removeAll()
+                    for pcm in self.preroll.drain(turn) { self.microphone?.play(pcm16: pcm) }
                 }
             } else {
-                self.pollUntilListening()
+                self.pollUntilListening(turn)
             }
         }
     }
@@ -166,6 +193,8 @@ final class InputInjector {
             switch v {
             case .begin:
                 // Otoni Microphone first, so Skydive opens *our* mic; then make sure Skydive is listening.
+                preroll.cancel()
+                microphone?.discardAudio()
                 voiceLive = true
                 pausedForIdle = false
                 lastAudioAt = Date()
@@ -178,10 +207,8 @@ final class InputInjector {
                 if let skydive, SkydiveBridge.isInstalled {
                     let listening = skydive.currentState.isListening || skydive.currentState.isWorking
                     if !listening {
-                        holding = true
-                        held.removeAll()
                         holdStarted = Date()
-                        pollUntilListening()
+                        pollUntilListening(preroll.begin())
                     }
                     skydive.perform(.speak)
                 }
@@ -190,18 +217,15 @@ final class InputInjector {
                 guard voiceLive, !pausedForIdle else { return }
                 lastAudioAt = Date()
                 if Self.hasSpeech(pcm) { lastSpeechAt = Date() }
-                if holding {
-                    held.append(pcm)
-                    if held.count > 625 { held.removeFirst(held.count - 625) } // keep ≤25 s
-                } else {
+                if !preroll.hold(pcm) {
                     microphone?.play(pcm16: pcm)
                 }
             case .end:
                 // The phone collapsed its voice bar after the user stopped talking: end Skydive's voice
                 // session now so it doesn't keep billing (gracefully, if Skydive is still working).
                 voiceLive = false
-                holding = false
-                held.removeAll()
+                preroll.cancel()
+                microphone?.discardAudio()
                 // Stop talking on the phone = stop Skydive: immediately if it's idle/listening; if it's mid-request,
                 // mute its mic now (no more listening time) and press Stop as soon as it finishes (≤2 min).
                 skydive?.endVoiceSessionGracefully(reason: "phone stopped talking")
@@ -254,15 +278,10 @@ final class InputInjector {
         case .key(let key, let modifiers):
             press(key, modifiers)
 
-        case .text(let text, let method, let submit):
-            switch method {
-            case .type: typeText(text)
-            case .paste: pasteText(text)
-            }
-            if submit {
-                usleep(60_000)
-                press(.named(.return), [])
-            }
+        case .text(let text, .paste, _):
+            pasteText(text)
+        case .text:
+            break // .type is emitted as paced Unicode chunks by InputSequencer.
 
         case .action(let action):
             perform(action)
@@ -315,7 +334,7 @@ final class InputInjector {
 
     private func press(_ key: KeyName, _ modifiers: [Modifier]) {
         guard let code = Self.keyCode(for: key) else {
-            if case .character(let s) = key, modifiers.isEmpty { typeText(s) }
+            if case .character(let s) = key, modifiers.isEmpty { sequencer.submit(.text(s, method: .type, submit: false)) }
             return
         }
         let flags = Self.flags(modifiers)
@@ -326,27 +345,12 @@ final class InputInjector {
         }
     }
 
-    /// Types Unicode text without depending on the keyboard layout.
-    /// Newlines become shift+return, which inserts a line break in most chat inputs instead of sending.
-    private func typeText(_ text: String) {
-        let lines = text.components(separatedBy: .newlines)
-        for (i, line) in lines.enumerated() {
-            let utf16 = Array(line.utf16)
-            var idx = 0
-            while idx < utf16.count {
-                var end = min(idx + 16, utf16.count)
-                // Don't split a surrogate pair across events.
-                if end < utf16.count, UTF16.isLeadSurrogate(utf16[end - 1]) { end -= 1 }
-                var chunk = Array(utf16[idx..<end])
-                for down in [true, false] {
-                    let e = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down)
-                    e?.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: &chunk)
-                    e?.post(tap: .cghidEventTap)
-                }
-                idx = end
-                usleep(4_000)
-            }
-            if i < lines.count - 1 { press(.named(.return), [.shift]) }
+    private func typeChunk(_ units: [UInt16]) {
+        var chunk = units
+        for down in [true, false] {
+            let e = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down)
+            e?.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: &chunk)
+            e?.post(tap: .cghidEventTap)
         }
     }
 
@@ -357,9 +361,11 @@ final class InputInjector {
             Dictionary(uniqueKeysWithValues: item.types.compactMap { t in item.data(forType: t).map { (t, $0) } })
         }
         pb.setConcealedString(text)
+        let change = pb.changeCount
         press(.character("v"), [.command])
         // Restore the user's clipboard once the paste has been consumed.
         queue.asyncAfter(deadline: .now() + 0.6) {
+            guard pb.changeCount == change else { return }
             pb.clearContents()
             let items = saved.map { dict -> NSPasteboardItem in
                 let item = NSPasteboardItem()
@@ -396,8 +402,10 @@ final class InputInjector {
             }
             // Skydive's documented stop gesture.
             press(.named(.escape), [])
-            usleep(90_000)
-            press(.named(.escape), [])
+            pendingEscape?.cancel()
+            let second = DispatchWorkItem { [weak self] in self?.press(.named(.escape), []) }
+            pendingEscape = second
+            queue.asyncAfter(deadline: .now() + .milliseconds(90), execute: second)
         }
     }
 
@@ -452,7 +460,7 @@ final class InputInjector {
         .f7: kVK_F7, .f8: kVK_F8, .f9: kVK_F9, .f10: kVK_F10, .f11: kVK_F11, .f12: kVK_F12,
     ]
 
-    /// US-ANSI positions. Used for shortcuts (cmd+c etc.); text goes through `typeText`.
+    /// US-ANSI positions. Used for shortcuts (cmd+c etc.); text goes through `typeChunk`.
     /// TODO: translate through the active layout with UCKeyTranslate for non-US keyboards.
     private static let ansi: [String: Int] = [
         "a": kVK_ANSI_A, "b": kVK_ANSI_B, "c": kVK_ANSI_C, "d": kVK_ANSI_D, "e": kVK_ANSI_E, "f": kVK_ANSI_F,

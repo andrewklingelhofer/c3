@@ -39,9 +39,10 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     /// Starts capturing. Returns what is being captured so input can be mapped back onto it.
     func start(displayID requested: CGDirectDisplayID?, maxLongEdge: Int, maxFramerate: Int) async throws -> Target {
         let gen = genLock.withLock { generation }
+        try Task.checkCancellation()
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let mainID = CGMainDisplayID()
-        guard let display = content.displays.first(where: { $0.displayID == (requested ?? mainID) }) ?? content.displays.first else {
+        guard let display = content.displays.first(where: { $0.displayID == (requested ?? mainID) }) ?? (requested == nil ? content.displays.first : nil) else {
             throw NSError(domain: "Otoni", code: 1, userInfo: [NSLocalizedDescriptionKey: "No display available to capture"])
         }
 
@@ -71,12 +72,15 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         try await stream.startCapture()
         // stop() ran while we were starting: don't leave a capture running that nobody will stop.
-        guard genLock.withLock({ generation == gen }) else {
+        guard genLock.withLock({
+            guard generation == gen, !Task.isCancelled else { return false }
+            self.stream = stream
+            if repeatIdleFrames { startRepeatTimer() }
+            return true
+        }) else {
             try? await stream.stopCapture()
             throw CancellationError()
         }
-        self.stream = stream
-        if repeatIdleFrames { startRepeatTimer() }
 
         return Target(displayID: display.displayID,
                       boundsInPoints: CGDisplayBounds(display.displayID),
@@ -84,14 +88,17 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     func stop() {
-        genLock.withLock { generation += 1 }
+        let s = genLock.withLock {
+            generation += 1
+            repeatTimer?.cancel()
+            repeatTimer = nil
+            let active = stream
+            stream = nil
+            return active
+        }
         #if DEBUG
         synthetic.stop()
         #endif
-        repeatTimer?.cancel()
-        repeatTimer = nil
-        let s = stream
-        stream = nil
         queue.async { self.lastBuffer = nil }
         Task { try? await s?.stopCapture() }
     }

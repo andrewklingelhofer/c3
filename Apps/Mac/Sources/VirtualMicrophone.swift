@@ -109,6 +109,11 @@ final class VirtualMicrophone {
         }
     }
 
+    /// Drop queued speech without changing the virtual device ID.
+    func discardAudio() {
+        queue.async { [self] in if isActive { player.stop() } }
+    }
+
     /// Mono 16-bit little-endian PCM at `sampleRate`.
     func play(pcm16 data: Data) {
         queue.async { [self] in

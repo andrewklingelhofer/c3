@@ -15,7 +15,8 @@ import VideoToolbox
 final class GlanceStreamer {
     private let request: GlanceRequest
     private let codec: GlanceRequest.Codec
-    private let window: Int
+    private var pacing: RelayPacing
+    private var sentAt: [UInt64] = []
     private let capturer = ScreenCapturer(repeatIdleFrames: false)
     private let queue = DispatchQueue(label: "otoni.glance", qos: .userInitiated)
     private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
@@ -40,7 +41,8 @@ final class GlanceStreamer {
     init(request: GlanceRequest) {
         self.request = request
         codec = request.codec ?? .jpeg
-        window = max(1, request.window ?? 1)
+        pacing = RelayPacing(kbps: min(12_000, max(1, request.bitrateKbps ?? 2500)),
+                             window: min(12, max(1, request.window ?? 1)))
     }
 
     func start(injector: InputInjector) async throws {
@@ -54,13 +56,26 @@ final class GlanceStreamer {
             }
         }
         let fps = max(1, Int(request.maxFramesPerSecond.rounded(.up)))
-        let target = try await capturer.start(displayID: nil, maxLongEdge: request.maxLongEdge, maxFramerate: fps)
-        injector.setTarget(bounds: target.boundsInPoints)
-        queue.async { self.size = target.pixelSize }
+        let target = try await capturer.start(displayID: request.displayId, maxLongEdge: request.maxLongEdge, maxFramerate: fps)
+        queue.async {
+            guard !self.stopped else { return }
+            injector.setTarget(bounds: target.boundsInPoints)
+            self.size = target.pixelSize
+        }
     }
 
     func ack() {
         queue.async {
+            if self.request.adaptive == true, self.codec == .h264 {
+                guard !self.sentAt.isEmpty else { return }
+                let elapsed = DispatchTime.now().uptimeNanoseconds - self.sentAt.removeFirst()
+                let old = self.pacing.kbps
+                self.pacing.observe(milliseconds: Double(elapsed) / 1e6, fps: self.request.maxFramesPerSecond)
+                if let session = self.session, old != self.pacing.kbps {
+                    VTSessionSetProperty(session, key: kVTCompressionPropertyKey_AverageBitRate,
+                                         value: (self.pacing.kbps * 1000) as CFNumber)
+                }
+            }
             self.inFlight = max(0, self.inFlight - 1)
             self.pump()
         }
@@ -79,7 +94,7 @@ final class GlanceStreamer {
 
     /// Runs on `queue`.
     private func pump() {
-        guard !stopped, inFlight < window, dirty, let buffer = latest else { return }
+        guard !stopped, inFlight < pacing.window, dirty, let buffer = latest else { return }
         let minInterval = UInt64(1_000_000_000 / max(0.5, request.maxFramesPerSecond))
         let now = DispatchTime.now().uptimeNanoseconds
         if now - lastSentAt < minInterval {
@@ -122,7 +137,7 @@ final class GlanceStreamer {
         guard VTCompressionSessionCreate(allocator: nil, width: Int32(width), height: Int32(height), codecType: kCMVideoCodecType_H264,
                                          encoderSpecification: spec as CFDictionary, imageBufferAttributes: nil, compressedDataAllocator: nil,
                                          outputCallback: nil, refcon: nil, compressionSessionOut: &s) == noErr, let s else { return nil }
-        let bitrate = (request.bitrateKbps ?? 2500) * 1000
+        let bitrate = pacing.kbps * 1000
         VTSessionSetProperty(s, key: kVTCompressionPropertyKey_RealTime, value: kCFBooleanTrue)
         VTSessionSetProperty(s, key: kVTCompressionPropertyKey_ProfileLevel, value: kVTProfileLevel_H264_High_AutoLevel)
         VTSessionSetProperty(s, key: kVTCompressionPropertyKey_AllowFrameReordering, value: kCFBooleanFalse)
@@ -155,6 +170,8 @@ final class GlanceStreamer {
                     self.forceKeyframe = true
                     return
                 }
+                guard !self.stopped else { return }
+                if self.request.adaptive == true { self.sentAt.append(DispatchTime.now().uptimeNanoseconds) }
                 DispatchQueue.main.async { self.onVideo?(chunk) }
             }
         }
@@ -189,6 +206,14 @@ final class GlanceStreamer {
 
     /// The phone lost sync (e.g. dropped a frame); start over from a keyframe.
     func requestKeyframe() {
-        queue.async { self.forceKeyframe = true }
+        queue.async {
+            self.forceKeyframe = true
+            // A newly attached display also needs a picture on a static desktop.
+            if !self.dirty, self.latest != nil {
+                self.latestTime = Int64(DispatchTime.now().uptimeNanoseconds)
+                self.dirty = true
+                self.pump()
+            }
+        }
     }
 }
