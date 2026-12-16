@@ -3,7 +3,6 @@ import ApplicationServices
 import CoreImage.CIFilterBuiltins
 import Foundation
 import IOKit.pwr_mgt
-import SystemConfiguration
 import OtoniCore
 
 // MARK: - Permissions
@@ -56,15 +55,10 @@ final class PowerAssertion {
 // MARK: - Network addresses
 
 enum NetworkAddresses {
-    struct Address {
-        enum Kind { case lan, tailscale, other }
-        var interface: String
-        var ip: String
-        var kind: Kind
-    }
-
-    static func ipv4() -> [Address] {
-        var result: [Address] = []
+    /// Read numeric addresses directly from the network interfaces, including the
+    /// Tailscale VPN. No command-line helper or DNS lookup is needed.
+    static func pairingAddresses() -> [String] {
+        var result: [String] = []
         var ifaddr: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&ifaddr) == 0, let first = ifaddr else { return [] }
         defer { freeifaddrs(ifaddr) }
@@ -75,56 +69,13 @@ enum NetworkAddresses {
             var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
             guard getnameinfo(sa, socklen_t(sa.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 else { continue }
             let ip = String(cString: host)
-            let name = String(cString: ifa.ifa_name)
-            let kind: Address.Kind = isCGNAT(ip) ? .tailscale : (name.hasPrefix("en") ? .lan : .other)
-            result.append(.init(interface: name, ip: ip, kind: kind))
-        }
-        return result
-    }
-
-    /// Tailscale assigns addresses from 100.64.0.0/10.
-    static func isCGNAT(_ ip: String) -> Bool {
-        let p = ip.split(separator: ".").compactMap { Int($0) }
-        return p.count == 4 && p[0] == 100 && (64...127).contains(p[1])
-    }
-
-    /// MagicDNS name (e.g. "my-mac.tail1234.ts.net") from the installed Tailscale app, if any.
-    static func tailscaleDNSName() async -> String? {
-        let candidates = ["/Applications/Tailscale.app/Contents/MacOS/Tailscale", "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale"]
-        guard let path = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { return nil }
-        return await withCheckedContinuation { cont in
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: path)
-            p.arguments = ["status", "--json", "--peers=false"]
-            let out = Pipe()
-            p.standardOutput = out
-            p.standardError = Pipe()
-            p.terminationHandler = { _ in
-                let data = out.fileHandleForReading.readDataToEndOfFile()
-                guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                      let me = json["Self"] as? [String: Any],
-                      let dns = me["DNSName"] as? String, !dns.isEmpty
-                else { return cont.resume(returning: nil) }
-                cont.resume(returning: dns.hasSuffix(".") ? String(dns.dropLast()) : dns)
+            guard let route = DirectRoute(ip), !result.contains(ip) else { continue }
+            // Ignore unrelated private bridge and VPN interfaces on the Mac.
+            if route == .tailscale || String(cString: ifa.ifa_name).hasPrefix("en") {
+                result.append(ip)
             }
-            do { try p.run() } catch { cont.resume(returning: nil) }
         }
-    }
-
-    /// Addresses to embed in a pairing invite, most-preferred first.
-    static func pairingAddresses() async -> [String] {
-        let all = Perf.measure("ipv4()") { ipv4() }
-        var list = all.filter { $0.kind == .lan }.map(\.ip)
-        if let dns = await tailscaleDNSName() { list.append(dns) }
-        list += all.filter { $0.kind == .tailscale }.map(\.ip)
-        if let local = Perf.measure("localHostName") { localHostName() } { list.append(local) }
-        var seen = Set<String>()
-        return list.filter { seen.insert($0).inserted }
-    }
-
-    static func localHostName() -> String? {
-        guard let name = SCDynamicStoreCopyLocalHostName(nil) as String? else { return nil }
-        return "\(name).local"
+        return Array(result.prefix(16))
     }
 }
 

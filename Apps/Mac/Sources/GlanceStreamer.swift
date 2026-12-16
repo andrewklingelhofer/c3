@@ -3,8 +3,7 @@ import Foundation
 import OtoniCore
 import VideoToolbox
 
-/// Screen over the signaling socket, for when there's no direct WebRTC path (e.g. through the
-/// Cloudflare tunnel or the relay). Two codecs:
+/// Screen over the direct encrypted socket. Two codecs:
 ///
 /// - `.h264`: hardware H.264 in low-latency mode (no B-frames), ~2.5 Mbps, up to 30 fps. Smooth.
 /// - `.jpeg`: independent snapshots. Simple, robust, heavier per frame.
@@ -15,9 +14,9 @@ import VideoToolbox
 final class GlanceStreamer {
     private let request: GlanceRequest
     private let codec: GlanceRequest.Codec
-    private var pacing: RelayPacing
+    private var pacing: VideoPacing
     private var sentAt: [UInt64] = []
-    private let capturer = ScreenCapturer(repeatIdleFrames: false)
+    private let capturer = ScreenCapturer()
     private let queue = DispatchQueue(label: "c3.glance", qos: .userInitiated)
     private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
     private var latest: CVPixelBuffer?
@@ -32,20 +31,25 @@ final class GlanceStreamer {
     private var session: VTCompressionSession?
     private var seq = 0
     private var forceKeyframe = true
-    private var size = CGSize.zero
 
     /// Called on the main queue.
     var onFrame: ((GlanceFrame) -> Void)?
     var onVideo: ((VideoChunk) -> Void)?
+    var onFailure: ((String) -> Void)?
 
     init(request: GlanceRequest) {
         self.request = request
         codec = request.codec ?? .jpeg
-        pacing = RelayPacing(kbps: min(12_000, max(1, request.bitrateKbps ?? 2500)),
+        pacing = VideoPacing(kbps: min(12_000, max(1, request.bitrateKbps ?? 2500)),
                              window: min(12, max(1, request.window ?? 1)))
     }
 
     func start(injector: InputInjector) async throws {
+        capturer.onStop = { [weak self] error in
+            DispatchQueue.main.async {
+                self?.onFailure?(error?.localizedDescription ?? "Screen capture stopped.")
+            }
+        }
         capturer.onFrame = { [weak self] buffer, ts in
             guard let self else { return }
             self.queue.async {
@@ -60,7 +64,6 @@ final class GlanceStreamer {
         queue.async {
             guard !self.stopped else { return }
             injector.setTarget(bounds: target.boundsInPoints)
-            self.size = target.pixelSize
         }
     }
 
@@ -155,6 +158,9 @@ final class GlanceStreamer {
             forceKeyframe = true
         }
         guard let session else {
+            DispatchQueue.main.async { [weak self] in
+                self?.onFailure?("H.264 is unavailable. Select JPEG snapshots in Connection & Controls.")
+            }
             inFlight -= 1
             return
         }

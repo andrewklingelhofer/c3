@@ -2,27 +2,20 @@ import Foundation
 import Network
 import OtoniCore
 
-/// Accepts WebSocket connections on the LAN / tailnet and advertises the host over Bonjour.
-/// The Bonjour service name is the host ID, so paired phones can find it without browsing.
+/// Only accept direct peers with private or shared IPv4 addresses.
+/// The pairing handshake authenticates the peer before screen sharing.
 final class SignalingServer {
     private var listener: NWListener?
-    private let port: UInt16
-    private let serviceName: String
+    private let port = OtoniConstants.defaultPort
     var onConnection: ((WebSocketChannel) -> Void)?
     var onState: ((String) -> Void)?
 
     /// Failed handshakes per remote IP, to slow down guessing.
     private var failures: [String: [Date]] = [:]
 
-    init(port: UInt16 = OtoniConstants.defaultPort, serviceName: String) {
-        self.port = port
-        self.serviceName = serviceName
-    }
-
     func start() {
         do {
             let l = try NWListener(using: WebSocketChannel.parameters(), on: NWEndpoint.Port(rawValue: port)!)
-            l.service = NWListener.Service(name: serviceName, type: OtoniConstants.bonjourServiceType)
             l.stateUpdateHandler = { [weak self] state in
                 switch state {
                 case .ready: self?.onState?("Listening on port \(self?.port ?? 0)")
@@ -33,7 +26,7 @@ final class SignalingServer {
             }
             l.newConnectionHandler = { [weak self] conn in
                 guard let self else { return conn.cancel() }
-                if self.isRateLimited(conn.endpoint) {
+                guard let ip = Self.peerAddress(conn.endpoint), DirectRoute(ip) != nil, !self.isRateLimited(ip) else {
                     conn.cancel()
                     return
                 }
@@ -55,18 +48,27 @@ final class SignalingServer {
         failures[key, default: []].append(Date())
     }
 
-    private func isRateLimited(_ endpoint: NWEndpoint) -> Bool {
-        let key = Self.ip(endpoint)
-        // Everything through the Cloudflare tunnel arrives from loopback. Don't let strangers lock the
-        // owner out; brute force is infeasible anyway (X25519 keys + 256-bit one-time tokens).
-        if key.contains("127.0.0.1") || key == "::1" { return false }
+    private func isRateLimited(_ key: String) -> Bool {
         let recent = (failures[key] ?? []).filter { $0 > Date().addingTimeInterval(-300) }
-        failures[key] = recent
+        failures[key] = recent.isEmpty ? nil : recent
         return recent.count >= 10
     }
 
-    private static func ip(_ e: NWEndpoint) -> String {
-        if case .hostPort(let host, _) = e { return "\(host)" }
-        return "\(e)"
+    static func peerAddress(_ endpoint: NWEndpoint) -> String? {
+        guard case .hostPort(let host, _) = endpoint else { return nil }
+        switch host {
+        case .ipv4(let ip):
+            return ip.rawValue.map { String($0) }.joined(separator: ".")
+        case .ipv6(let ip):
+            // Network.framework can represent an IPv4 peer as ::ffff:a.b.c.d.
+            let bytes = ip.rawValue
+            guard bytes.prefix(12) == Data(repeating: 0, count: 10) + Data([255, 255]) else { return nil }
+            return bytes.suffix(4).map { String($0) }.joined(separator: ".")
+        default: return nil
+        }
     }
+}
+
+extension WebSocketChannel {
+    var peerKey: String { SignalingServer.peerAddress(connection.endpoint) ?? "unknown" }
 }

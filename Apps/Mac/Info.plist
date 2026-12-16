@@ -22,21 +22,7 @@
 	<string>1</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
-	<key>NSAudioCaptureUsageDescription</key>
-	<string>C3 plays your iPhone's voice into the C3 Microphone so Skydive can hear you.</string>
-	<key>NSBonjourServices</key>
-	<array>
-		<string>_otoni._tcp</string>
-	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>C3 accepts connections from your paired iPhone on your local network.</string>
-	<key>OtoniICloudEnabled</key>
-	<string>$(OTONI_ICLOUD_ENABLED)</string>
-	<key>OtoniRelayHost</key>
-	<string>$(OTONI_RELAY_HOST)</string>
-	<key>C3AccountHost</key>
-	<string>$(OTONI_ACCOUNT_HOST)</string>
-	<key>OtoniRequireAccount</key>
-	<string>$(OTONI_REQUIRE_ACCOUNT)</string>
 </dict>
 </plist>

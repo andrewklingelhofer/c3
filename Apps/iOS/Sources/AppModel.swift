@@ -17,7 +17,6 @@ final class AppModel: ObservableObject {
 
     /// Connects to the last-used Mac, or the only one.
     func autoConnect() {
-        identity.mergeCloudHosts()
         if let c = connection {
             if !c.isActive && c.allowAutomaticConnect { c.connect() }
             return
@@ -50,13 +49,13 @@ final class AppModel: ObservableObject {
             pairingError = "That pairing link isn't valid."
             return
         }
-        if confirm { pendingInvite = invite } else { select(identity.add(invite)) }
+        if confirm { pendingInvite = invite } else { select(PairedHost(invite: invite)) }
     }
 
     func confirmPendingInvite() {
         guard let invite = pendingInvite else { return }
         pendingInvite = nil
-        select(identity.add(invite))
+        select(PairedHost(invite: invite))
     }
 
     // MARK: Actions

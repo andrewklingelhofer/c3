@@ -2,9 +2,8 @@ import AVFoundation
 import SwiftUI
 import OtoniCore
 import UIKit
-@preconcurrency import WebRTC
 
-/// Shows the Mac's screen (live WebRTC video or the latest glance frame).
+/// Shows the Mac's screen (live H.264 video or the latest glance frame).
 ///
 /// When `interactive` (full screen):
 /// - tap: click where you tap (tap twice quickly = double click)
@@ -13,36 +12,30 @@ import UIKit
 /// - two-finger drag: scroll
 /// - pinch: zoom the view; one finger pans while zoomed
 struct RemoteScreenView: UIViewRepresentable {
-    var track: RTCVideoTrack?
     var image: UIImage?
     var sink: VideoSink? = nil
     var sinkSize: CGSize? = nil
     var interactive: Bool
     var pointer: RemotePointer? = nil
-    var directFrameReady: (() -> Void)? = nil
     var send: (InputEvent) -> Void = { _ in }
 
     func makeUIView(context: Context) -> RemoteScreenUIView { RemoteScreenUIView() }
 
     func updateUIView(_ v: RemoteScreenUIView, context: Context) {
         v.send = send
-        v.directFrameReady = directFrameReady
         v.pointer = pointer
         v.interactive = interactive
-        v.setTrack(track)
-        v.setImage(track == nil ? image : nil)
+        v.setImage(image)
         v.setSink(sink, size: sinkSize)
     }
 
     static func dismantleUIView(_ v: RemoteScreenUIView, coordinator: ()) {
-        v.setTrack(nil)
         v.setSink(nil, size: nil)
     }
 }
 
-final class RemoteScreenUIView: UIView, UIScrollViewDelegate, RTCVideoViewDelegate, UIGestureRecognizerDelegate {
+final class RemoteScreenUIView: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     var send: (InputEvent) -> Void = { _ in }
-    var directFrameReady: (() -> Void)?
     var interactive = false {
         didSet {
             guard interactive != oldValue else { return }
@@ -69,11 +62,9 @@ final class RemoteScreenUIView: UIView, UIScrollViewDelegate, RTCVideoViewDelega
         pointerRing.backgroundColor = UIColor.black.withAlphaComponent(pointer.dragging ? 0.65 : 0.25)
     }
 
-    private let video = RTCMTLVideoView()
     private let imageView = UIImageView()
     private let sampleLayer = AVSampleBufferDisplayLayer()
     private weak var sink: VideoSink?
-    private var track: RTCVideoTrack?
     private var contentSize = CGSize(width: 16, height: 10)
     private var lastScroll = CGPoint.zero
     private var gestures: [UIGestureRecognizer] = []
@@ -93,12 +84,8 @@ final class RemoteScreenUIView: UIView, UIScrollViewDelegate, RTCVideoViewDelega
         addSubview(scroll)
         scroll.addSubview(content)
 
-        video.videoContentMode = .scaleAspectFit
-        video.delegate = self
-        video.isUserInteractionEnabled = false
         imageView.contentMode = .scaleAspectFit
         content.addSubview(imageView)
-        content.addSubview(video)
         sampleLayer.videoGravity = .resizeAspect
         content.layer.addSublayer(sampleLayer)
         pointerRing.isUserInteractionEnabled = false
@@ -132,14 +119,6 @@ final class RemoteScreenUIView: UIView, UIScrollViewDelegate, RTCVideoViewDelega
     }
 
     required init?(coder: NSCoder) { fatalError() }
-
-    func setTrack(_ t: RTCVideoTrack?) {
-        guard t !== track else { return }
-        track?.remove(video)
-        track = t
-        t?.add(video)
-        video.isHidden = t == nil
-    }
 
     @MainActor
     func setSink(_ newSink: VideoSink?, size: CGSize?) {
@@ -175,7 +154,6 @@ final class RemoteScreenUIView: UIView, UIScrollViewDelegate, RTCVideoViewDelega
         scroll.zoomScale = 1
         content.frame = CGRect(origin: .zero, size: fit)
         updatePointer()
-        video.frame = content.bounds
         imageView.frame = content.bounds
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -200,15 +178,6 @@ final class RemoteScreenUIView: UIView, UIScrollViewDelegate, RTCVideoViewDelega
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { content }
     func scrollViewDidZoom(_ scrollView: UIScrollView) { centerContent() }
-
-    func videoView(_ videoView: any RTCVideoRenderer, didChangeVideoSize size: CGSize) {
-        guard size.width > 0, size.height > 0 else { return }
-        contentSize = size
-        setNeedsLayout()
-        if track != nil, let ready = directFrameReady {
-            DispatchQueue.main.async { ready() }
-        }
-    }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
         other is UIPinchGestureRecognizer

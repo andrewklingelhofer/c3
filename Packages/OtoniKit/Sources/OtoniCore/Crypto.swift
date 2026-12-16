@@ -9,8 +9,7 @@ import Foundation
 ///   proves it saw the QR by MACing its own public key with the token. The host then pins the
 ///   client's public key. Nobody without the QR (a visual channel) can pair.
 /// - Every connection: both sides derive K = HKDF(X25519(own, peer)) and prove knowledge of K
-///   over fresh nonces (mutual auth). A per-connection session key then encrypts all signaling,
-///   which protects the WebRTC DTLS fingerprints in the SDP from tampering.
+///   over fresh nonces (mutual auth). A per-connection session key then protects screen frames and input.
 public enum OtoniCrypto {
     public static func randomBytes(_ count: Int) -> Data {
         var g = SystemRandomNumberGenerator()

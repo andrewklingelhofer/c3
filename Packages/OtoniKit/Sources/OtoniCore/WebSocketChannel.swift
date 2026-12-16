@@ -19,44 +19,24 @@ public final class WebSocketChannel: @unchecked Sendable {
         self.queue = queue
     }
 
-    /// Open a client connection to `ws://host:port/`.
-    public convenience init(host: String, port: UInt16, queue: DispatchQueue, timeout: Int = 6) {
-        let urlHost = host.contains(":") && !host.hasPrefix("[") ? "[\(host)]" : host // IPv6 literal
-        let url = URL(string: "ws://\(urlHost):\(port)/")!
+    /// Use a numeric endpoint. No user-supplied URL, name resolution or alternate port.
+    public convenience init?(host: String, port: UInt16, queue: DispatchQueue, timeout: Int = 6) {
+        guard DirectRoute(host) != nil, port == OtoniConstants.defaultPort,
+              let url = URL(string: "ws://\(host):\(port)/") else { return nil }
         self.init(accepted: NWConnection(to: .url(url), using: Self.parameters(connectTimeout: timeout)), queue: queue)
     }
 
-    /// Open a client connection to a Bonjour-advertised host (service name = host ID).
-    public convenience init(bonjourServiceName name: String, queue: DispatchQueue, timeout: Int = 6) {
-        let endpoint = NWEndpoint.service(name: name, type: OtoniConstants.bonjourServiceType, domain: "local.", interface: nil)
-        self.init(accepted: NWConnection(to: endpoint, using: Self.parameters(connectTimeout: timeout)), queue: queue)
-    }
-
-    /// Open a client connection to a full `ws://` or `wss://` URL (e.g. a Cloudflare quick tunnel).
-    public convenience init(url: URL, queue: DispatchQueue, timeout: Int = 10, relayTicket: String? = nil) {
-        let tls = url.scheme == "wss" || url.scheme == "https"
-        var c = URLComponents(url: url, resolvingAgainstBaseURL: false)!
-        c.scheme = tls ? "wss" : "ws"
-        if c.path.isEmpty { c.path = "/" }
-        self.init(accepted: NWConnection(to: .url(c.url!), using: Self.parameters(connectTimeout: timeout, tls: tls, relayTicket: relayTicket)), queue: queue)
-    }
-
-    public static func parameters(connectTimeout: Int = 6, tls: Bool = false, relayTicket: String? = nil) -> NWParameters {
+    public static func parameters(connectTimeout: Int = 6) -> NWParameters {
         let tcp = NWProtocolTCP.Options()
         tcp.connectionTimeout = connectTimeout
         tcp.noDelay = true
         tcp.enableKeepalive = true
         tcp.keepaliveIdle = 10
-        let params = NWParameters(tls: tls ? NWProtocolTLS.Options() : nil, tcp: tcp)
+        let params = NWParameters(tls: nil, tcp: tcp)
         let ws = NWProtocolWebSocket.Options()
-        // Keep the 30-day admission ticket out of URLs and access logs.
-        if let relayTicket {
-            ws.setAdditionalHeaders([(name: "Authorization", value: "Ticket \(relayTicket)")])
-        }
         ws.autoReplyPing = true
         ws.maximumMessageSize = 8 << 20 // glance frames
         params.defaultProtocolStack.applicationProtocols.insert(ws, at: 0)
-        params.includePeerToPeer = true
         return params
     }
 

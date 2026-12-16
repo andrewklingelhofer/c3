@@ -12,7 +12,6 @@ enum Art {
     static let orbLive = "art-orb-live"
     static let screen = "art-screen"
     static let cursor = "art-cursor"
-    static let mic = "art-mic"
     static let check = "art-check"
     static let phone = "art-phone"
     static let appIcon = "art-appicon"
@@ -38,7 +37,7 @@ enum Art {
     /// Decode everything off the main thread at launch so the first window never waits on PNG decoding.
     static func prewarm() {
         DispatchQueue.global(qos: .userInitiated).async {
-            for name in [hero, orb, orbLive, screen, cursor, mic, check, phone] { _ = cgImage(name) }
+            for name in [hero, orb, orbLive, screen, cursor, check, phone] { _ = cgImage(name) }
             _ = phoneScreen
         }
     }

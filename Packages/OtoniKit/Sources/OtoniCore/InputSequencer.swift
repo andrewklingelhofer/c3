@@ -37,11 +37,11 @@ public final class InputSequencer {
 
     public func submit(_ event: InputEvent) {
         switch event {
-        case .action(.stopAgent), .skydive(.stop), .key(.named(.escape), []),
+        case .key(.named(.escape), []),
              .key(.character("c"), [.control]):
             cancel()
             emit(.event(event))
-        case .voice, .ping:
+        case .ping:
             emit(.event(event))
         case .pointerButton(let button, false, _, _) where held.contains(button):
             held.remove(button)
@@ -62,18 +62,13 @@ public final class InputSequencer {
         if case .pointerButton(let button, let down, _, _) = event {
             if down { held.insert(button) } else { held.remove(button) }
         }
-        guard case .text(let string, let method, let submit) = event else {
+        guard case .text(let string, let submit) = event else {
             emit(.event(event))
             if !pending.isEmpty && !waiting { deferNext(0) }
             return
         }
         submitReturn = submit
-        switch method {
-        case .type:
-            text = ArraySlice(string.utf16)
-        case .paste:
-            emit(.event(.text(string, method: .paste, submit: false)))
-        }
+        text = ArraySlice(string.utf16)
         if text.isEmpty && !submitReturn {
             if !pending.isEmpty && !waiting { deferNext(0) }
         } else {

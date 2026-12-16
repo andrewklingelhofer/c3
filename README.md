@@ -1,101 +1,55 @@
-<div align="center">
+# C3 · Direct edition
 
-<img src="docs/brand/c3.svg" alt="C3" width="112" height="112">
+Control your Mac from an iPhone or iPad. Use the same local network at home or **Tailscale over cellular or Wi-Fi** when away. Both apps build from source using Apple frameworks and the local OtoniCore package.
 
-# C3
+This is an independent fork of [C3 by Marcus Gibson](https://github.com/creedants/c3), based on [Otoni by Ayush Goyal and contributors](https://github.com/ayush-goyal/otoni). It keeps screen sharing, trackpad, keyboard, direct touch and display switching. It removes AI and voice integration, C3 accounts, iCloud pairing, public tunnels, C3 relays, external STUN servers and the precompiled WebRTC dependency. C3 does not register itself to launch at login.
 
-**Control your Mac from your iPhone or iPad.**
+## Build and pair
 
-Use a trackpad, type, switch displays or talk to Skydive while you watch your Mac’s screen.
-
-[Build from source](#run-from-source) · [Performance](docs/PERFORMANCE.md) · [MIT license](LICENSE)
-
-</div>
-
-C3 is an independent fork by **Marcus Gibson**, based on [Otoni](https://github.com/ayush-goyal/otoni) by **Ayush Goyal and the Otoni contributors**. The original MIT copyright notice and Git history are preserved.
-
-## What changed in this fork
-
-C3 adds one-handed Mac controls and improves microphone handling on iPhone and iPad.
-
-- The Mac starts its voice session only after the phone has permission and the microphone starts. Stopping or switching Macs cancels a pending request.
-- A call or Siri interruption ends the voice session. Tap the mic to start again. If access is denied, the mic control opens Settings.
-- In fullscreen, the mic stays visible while you talk and Stop stays within reach while Skydive works.
-
-### Control your Mac without speaking
-
-Connect to your Mac and choose **Trackpad** or **Keys** below the screen. The Mac needs Accessibility permission. These controls work with the existing Mac host and relay.
-
-- **Trackpad** starts with a ring in the center of the display. Slide one finger to move it, tap to click, or hold and move to drag. Slide two fingers to scroll or tap with two fingers to right-click.
-- **Keys** lets you review text before tapping **Type**. It types into the focused Mac app without pressing Return. Swipe the key row for arrows, editing shortcuts, app switching and Spotlight. Paste (⌘V) uses the Mac clipboard.
-- **Voice** returns to the microphone. End a live voice session before switching modes. Tap the screen for direct touch in fullscreen.
-
-Tap the **scope** on the trackpad for precision movement. In **Keys**, open the sliders menu to choose General, Terminal, Browser or Editor. Hold a key to pin it to the front. **Forward physical keyboard** sends supported keystrokes immediately while that control has focus. Tap the live banner to stop forwarding. System shortcuts can stay on the iPad. In fullscreen, a connected pointer can hover, right-click and scroll.
-
-While Skydive is working, tap **Stop** before taking manual control. On the updated Mac, Stop, Escape and Control-C cancel any remaining text insertion and its pending Return. Already typed characters stay in the app.
-
-The layout takes inspiration from [Nimvo](https://nimvo.cwb.sh/).
-
-### Tune a session
-
-Tap the Mac name, then **Connection & Controls**. See authentication and first-frame timing, network round trip and permissions. Adjust pointer speed or move the precision button to the left. With both apps updated, changing displays reconnects to the selected screen.
-
-- **Direct Only** skips the relay and Cloudflare tunnel on the next connection. Wi-Fi and Tailscale still work.
-- **Low Data** starts directly in JPEG snapshot mode. **Adaptive relay video** adjusts the H.264 bitrate and number of frames in flight on an updated Mac. Switch it off for fixed limits.
-- **20 ms voice packets** is opt-in. Smaller packets reduce buffering before send and increase message frequency. Default packets are 40 ms.
-- After an unexpected connection loss, the phone retries up to five times. Talk must be restarted explicitly. Choose **Disconnect** for a deliberate stop.
-
-[Performance checks and limitations](docs/PERFORMANCE.md) · [Roadmap](docs/ROADMAP.md)
-
-## What it does
-
-- **Say it.** Tap and talk on your iPhone, from the couch, the car or across town.
-- **Your Mac moves.** Skydive by OpenAI opens apps, clicks and types for you.
-- **Watch it work.** A live view of your Mac on your phone, so you always know what it’s doing.
-- **Stop anytime.** Tap Stop to interrupt Skydive from the phone.
-- **Works from anywhere.** Same Wi‑Fi, Tailscale or an encrypted relay. Everything between your iPhone and your Mac is end‑to‑end encrypted.
-
-**Links:** [Web setup](web/README.md) · [Relay](server/README.md) · [Relay protocol](server/PROTOCOL.md)
-
-## Try it
-
-Start with both devices on the same Wi-Fi network. C3 runs on macOS 26 and iOS or iPadOS 26 or later. This fork is distributed as source code. No beta invitation or hosted account is required.
-
-## Run from source
-
-You need a Mac with macOS 26 and Xcode 26 or later. Node.js 24 and pnpm 12.18.0 are only needed for the [relay](server/README.md) and the [website](web/README.md).
+Use macOS 26 or later, Xcode 26 or later, and an iPhone or iPad running iOS or iPadOS 26 or later. Build **both apps from this fork**. They use a separate pairing scheme, protocol version and Keychain entries. Existing C3 and Otoni pairings do not carry over.
 
 ```sh
-git clone https://github.com/creedants/c3.git && cd c3
-swift test --package-path Packages/OtoniKit
+git clone https://github.com/andrewklingelhofer/c3.git
+cd c3
+cp Config/Local.xcconfig.example Config/Local.xcconfig
 open C3.xcodeproj
 ```
 
-1. Copy [the local config example](Config/Local.xcconfig.example) to `Config/Local.xcconfig`. Set `DEVELOPMENT_TEAM` to your Apple team ID and `OTONI_BUNDLE_PREFIX` to a unique reverse-domain prefix. Leave iCloud off for QR pairing.
-2. In Xcode, select **C3Mac** and **My Mac**, then Run. Follow the setup prompts to grant screen recording and Accessibility access.
-3. Connect your iPhone to the Mac, trust the computer and enable Developer Mode if prompted. Select **C3IOS** and your iPhone in Xcode, then Run.
-4. Scan the Mac’s pairing QR code in C3 on the phone. Allow local network access and approve the pairing on the Mac. For voice, set up **C3 Microphone** on the Mac and allow microphone access on the phone.
+1. Set `DEVELOPMENT_TEAM` and a unique `OTONI_BUNDLE_PREFIX` in the ignored `Config/Local.xcconfig`. The project adds `.mac` and `.ios` to that prefix. Keep your signing settings out of Git.
+2. For access away from home, [install Tailscale](https://tailscale.com/download) on **both devices** and connect them to the same tailnet before pairing. For LAN use alone, join the same private network.
+3. Run **C3Mac** on **My Mac**. Allow Screen Recording to share the display and Accessibility for clicks and typing. Restart C3 if macOS asks. On the Home page, check that you see the expected LAN and/or Tailscale address.
+4. Connect your phone or tablet to Xcode, trust the Mac and enable Developer Mode if prompted. Run **C3IOS** on the device. Allow local network access. Camera access is used only for scanning the pairing code.
+5. Tap **Scan QR Code** and scan the code on your Mac. If a code is hidden, click **Show Code**. Approve the request on your Mac only if you started it. The code is single use and expires after ten minutes. Keep it private.
 
-C3 has separate bundle IDs and keychain entries. Pair again if you previously used Otoni. The in-app scanner also reads legacy Otoni codes. New codes use `c3remote://`. C3 keeps the Otoni wire protocol, package names and build variable names for compatibility.
+## Before leaving home
 
-- **Optional accounts.** Both Debug and Release default to local pairing. See [web setup](web/README.md) for self-hosted sign-in.
-- **Preview without a Mac.** Run `C3IOS` in Simulator with the launch argument `-C3Preview working`. Other states: `empty`, `session`, `listening`, `connecting`, `fullscreen`.
-- **Use your own relay.** Builds from source have no relay set, so the phone reaches the Mac over the same Wi‑Fi or Tailscale. Run [server/](server/README.md) locally or deploy your own, then set `OTONI_RELAY_HOST` in `Config/Local.xcconfig` or enter its URL in the Mac app's relay setting.
-- **Project file.** `C3.xcodeproj` is generated from [project.yml](project.yml). If you add files or change settings there, run `xcodegen generate` and commit both.
+- Leave the Mac powered, awake, signed in and running C3. **Keep this Mac awake** prevents idle sleep by default. Closing a laptop lid may still put it to sleep. After restarting or signing out, open C3 again.
+- Tap the Mac name on the phone, open **Connection & Controls**, enable **Tailscale only** and tap **Reconnect with these settings**. The switch applies to all Macs and skips saved LAN addresses. Leave it off to try both routes.
+- Turn off Wi-Fi on the phone and test over cellular. Check that **Route** shows **Tailscale** and that you can move the pointer. If it fails, check the Mac's Tailscale address, firewall and tailnet access rules for TCP port 7420. Do not forward this port through your router.
+- If you added Tailscale after pairing or the Mac's address changed, scan a fresh code. The app stores numeric addresses and does not use DNS to discover replacements.
 
-| Path | What it is |
-| --- | --- |
-| `Apps/Mac`, `Apps/iOS`, `Apps/Shared` | The Mac host and the iPhone/iPad client |
-| `Packages/OtoniKit` | Wire protocol, pairing crypto and WebRTC helpers, with tests and a headless `otoni-cli` |
-| `server/` | The relay: a Cloudflare Worker with one Durable Object per Mac |
-| `web/` | C3 website and optional self-hosted account service |
+## Controls
 
-## Contributing
+- **Trackpad** moves the pointer. Tap to click, hold and drag, scroll with two fingers or tap with two fingers to right-click. Tap the scope for precision.
+- **Keys** sends text when you tap **Type**. Hold a shortcut to pin it. Use the sliders menu to forward a hardware keyboard while the control has focus. ⌘V pastes the Mac’s existing clipboard contents. C3 does not read or sync the clipboard.
+- Tap the screen preview for full-screen touch control. Pinch to zoom. Open **Connection & Controls** to switch displays, tune pointer speed or use JPEG snapshots instead of H.264 video.
+- **Disconnect** ends the session. **Remove** on the Mac revokes a device. Closing the window keeps the Mac host in the menu bar. **Quit C3** to stop it.
 
-Small pull requests are welcome. Include a test or a screenshot with sample data. Keep pairing links, credentials and invite codes out of Git.
+## Network and privacy
 
-## License
+C3 uses a single direct WebSocket on TCP 7420. It accepts private IPv4 (10/8, 172.16/12 and 192.168/16) and shared IPv4 (100.64/10, the range used by Tailscale). The address label describes the range, not proof that a VPN is active. Confirm the address in Tailscale. IPv6-only networks and hostnames are unsupported. Tailscale operates independently and may carry its encrypted traffic through its own relays.
 
-The code is under the [MIT license](LICENSE). The Otoni name, logo and app icons are not covered by it; please use your own name and artwork if you ship a fork.
+The initial handshake exposes metadata such as device names and identifiers on the underlying network. The devices prove their keys using X25519 and HMAC. After authentication, ChaCha20-Poly1305 protects screen frames, input and control messages. The Mac stores trusted device keys in Keychain. The phone keeps a pending pairing token in memory and saves the Mac’s public key and addresses after authentication.
 
-C3 is not affiliated with or endorsed by OpenAI. Skydive and ChatGPT are trademarks of OpenAI.
+The Mac host runs outside the App Sandbox. A paired device can see the selected screen and act with your logged-in account’s privileges. Pair only devices you control. The default H.264 stream targets a 1600-pixel long edge at up to 30 fps, with adaptive pacing. This replaces upstream’s separate WebRTC video path.
+
+## Checks
+
+```sh
+tools/check-controls.sh  # Swift 6, portable tests and simulated connection handoffs
+tools/check-apple.sh     # Mac with Xcode 26+, full package tests and unsigned builds
+```
+
+For a device check, deny the first pairing request and verify that it cannot control the Mac. Generate a new code, approve it, test LAN and cellular separately, then remove the device on the Mac and verify that reconnecting requires a new code.
+
+[MIT license](LICENSE) · Original copyright and Git history retained.

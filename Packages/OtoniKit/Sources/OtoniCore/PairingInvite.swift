@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the Mac host encodes in its pairing QR code:
-/// `c3remote://pair?v=2&id=…&n=…&k=…&i=…&t=…&p=7420&a=192.168.1.5,100.101.102.103,my-mac.tail1234.ts.net`
+/// `c3direct://pair?v=3&id=…&n=…&k=…&i=…&t=…&p=7420&a=192.168.1.5,100.101.102.103`
 ///
 /// Scanning it with the iPhone Camera opens the C3 app via the URL scheme.
 public struct PairingInvite: Equatable, Sendable {
@@ -13,12 +13,9 @@ public struct PairingInvite: Equatable, Sendable {
     /// One-time secret, never sent over the network by either side.
     public var token: Data
     public var port: UInt16
-    /// Candidate addresses in preference order (LAN, Tailscale IP, MagicDNS name, Bonjour .local name).
     public var addresses: [String]
-    /// Public `https://…trycloudflare.com` URL when remote access is on.
-    public var tunnelURL: String?
 
-    public init(hostId: String, hostName: String, hostPublicKey: Data, inviteId: String, token: Data, port: UInt16, addresses: [String], tunnelURL: String? = nil) {
+    public init(hostId: String, hostName: String, hostPublicKey: Data, inviteId: String, token: Data, port: UInt16, addresses: [String]) {
         self.hostId = hostId
         self.hostName = hostName
         self.hostPublicKey = hostPublicKey
@@ -26,7 +23,6 @@ public struct PairingInvite: Equatable, Sendable {
         self.token = token
         self.port = port
         self.addresses = addresses
-        self.tunnelURL = tunnelURL
     }
 
     public var url: URL {
@@ -42,23 +38,27 @@ public struct PairingInvite: Equatable, Sendable {
             .init(name: "t", value: token.base64URLEncoded),
             .init(name: "p", value: String(port)),
             .init(name: "a", value: addresses.joined(separator: ",")),
-        ] + (tunnelURL.map { [URLQueryItem(name: "u", value: $0)] } ?? [])
+        ]
         return c.url!
     }
 
     public init?(url: URL) {
-        guard url.scheme == OtoniConstants.urlScheme || url.scheme == "otoni", url.host == "pair",
+        guard url.scheme == OtoniConstants.urlScheme, url.host == "pair",
               let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
         else { return nil }
         func q(_ name: String) -> String? { items.first { $0.name == name }?.value }
-        guard let id = q("id"), let name = q("n"),
+        guard q("v") == String(OtoniConstants.protocolVersion),
+              Set(items.map(\.name)).count == items.count,
+              Set(items.map(\.name)) == ["v", "id", "n", "k", "i", "t", "p", "a"],
+              let id = q("id"), !id.isEmpty, let name = q("n"),
               let k = q("k").flatMap(Data.init(base64URLEncoded:)), k.count == 32,
-              let inviteId = q("i"),
-              let t = q("t").flatMap(Data.init(base64URLEncoded:)), t.count >= 16,
-              let port = q("p").flatMap(UInt16.init)
+              let inviteId = q("i"), !inviteId.isEmpty,
+              let t = q("t").flatMap(Data.init(base64URLEncoded:)), t.count == 32,
+              let port = q("p").flatMap(UInt16.init), port == OtoniConstants.defaultPort
         else { return nil }
-        let addresses = (q("a") ?? "").split(separator: ",").map(String.init).filter { !$0.isEmpty }
-        self.init(hostId: id, hostName: name, hostPublicKey: k, inviteId: inviteId, token: t, port: port, addresses: addresses, tunnelURL: q("u"))
+        let addresses = (q("a") ?? "").split(separator: ",", omittingEmptySubsequences: false).map(String.init)
+        guard (1...16).contains(addresses.count), addresses.allSatisfy({ DirectRoute($0) != nil }) else { return nil }
+        self.init(hostId: id, hostName: name, hostPublicKey: k, inviteId: inviteId, token: t, port: port, addresses: addresses)
     }
 }
 

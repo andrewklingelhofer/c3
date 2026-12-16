@@ -4,7 +4,6 @@ import Foundation
 
 protocol ObservableObject {}
 @propertyWrapper struct Published<T> { var wrappedValue: T }
-struct RTCVideoTrack {}
 struct UIImage {
     init?(data: Data) {}
     func preparingForDisplay() -> UIImage? { self }
@@ -26,16 +25,14 @@ class VideoSink {
     func enqueue(_ chunk: VideoChunk) -> Bool { true }
 }
 struct PairedHost {
-    var id = "mac", name = "mac", publicKey = Data(), port: UInt16 = 7420, addresses = ["local"]
-    var tunnelURL: String?, relayURL: String?, relayHostId: String?, relayTicket: String?, pendingInviteId: String?,
-        pendingToken: Data?
+    var id = "mac", name = "mac", publicKey = Data(), port: UInt16 = 7420, addresses = ["192.168.1.12", "100.86.0.10"]
+    var pendingInviteId: String?, pendingToken: Data?
 }
 class ClientIdentity {
     var hosts: [PairedHost] = []
     let deviceId = "id", deviceName = "device", privateKey = Data()
     func update(_ h: PairedHost) {}
 }
-enum Relay { static func connectURL(base: URL, hostId: String) -> URL? { base } }
 class WebSocketChannel {
     static var opened = [WebSocketChannel]()
     enum State {
@@ -43,11 +40,14 @@ class WebSocketChannel {
         case closed(String?)
     }
     var onState: ((State) -> Void)?, onMessage: ((WireMessage) -> Void)?
-    init(host: String, port: UInt16, queue: DispatchQueue) {}
-    init(bonjourServiceName: String, queue: DispatchQueue) {}
-    init(url: URL, queue: DispatchQueue, relayTicket: String? = nil) {}
+    let address: String
+    private(set) var closed = false
+    init?(host: String, port: UInt16, queue: DispatchQueue) {
+        guard port == 7420 else { return nil }
+        address = host
+    }
     func start() { Self.opened.append(self) }
-    func close() {}
+    func close() { closed = true }
     func send(_ message: WireMessage) {}
 }
 struct SecureChannel {
@@ -78,33 +78,51 @@ class ClientHandshake {
         return [.established("mac", "mac", SecureChannel())]
     }
 }
-class ClientPeer {
-    enum State { case connected, failed, other }
-    var isControlOpen = false
-    var onSignal: ((SessionMessage) -> Void)?, onVideoTrack: ((RTCVideoTrack) -> Void)?, onState: ((State) -> Void)?,
-        onHostEvent: ((HostEvent) -> Void)?
-    func handleOffer(_ offer: SessionDescription) async throws {}
-    func addCandidate(_ c: IceCandidate) {}
-    func send(_ event: InputEvent) {}
-    func close() {}
-}
-struct VoiceStreamer { static let sampleRate = 16000 }
 @main struct Run {
     @MainActor static func main() async throws {
-        let c = HostConnection(host: PairedHost(), identity: ClientIdentity())
+        let identity = ClientIdentity()
+        var bad = PairedHost()
+        bad.addresses = ["example.org", "1.1.1.1", "127.0.0.1"]
+        let blocked = HostConnection(host: bad, identity: identity)
+        blocked.connect()
+        precondition(!blocked.isActive && WebSocketChannel.opened.isEmpty)
+        UserDefaults.standard.set(true, forKey: "tailscaleOnly")
+        var local = PairedHost()
+        local.addresses = ["192.168.1.10"]
+        let localOnly = HostConnection(host: local, identity: identity)
+        localOnly.connect()
+        precondition(!localOnly.isActive && WebSocketChannel.opened.isEmpty)
+        let travel = HostConnection(host: PairedHost(), identity: identity)
+        travel.connect()
+        precondition(WebSocketChannel.opened.map(\.address) == ["100.86.0.10"])
+        travel.disconnect()
+        WebSocketChannel.opened.removeAll()
+        UserDefaults.standard.removeObject(forKey: "tailscaleOnly")
+        print("Travel mode excludes LAN and refuses to fall back when Tailscale is absent")
+
+        let c = HostConnection(host: PairedHost(), identity: identity)
         c.connect()
-        let ch = WebSocketChannel.opened.first!
+        precondition(WebSocketChannel.opened.map(\.address) == ["192.168.1.12", "100.86.0.10"])
+        let lan = WebSocketChannel.opened[0]
+        let ch = WebSocketChannel.opened[1]
         ch.onState?(.ready)
+        precondition(c.route == "Tailscale" && lan.closed)
+        c.send(.key(key: .named(.escape), modifiers: []))
+        precondition(SecureChannel.sent.isEmpty)
         ch.onMessage?(.auth(.init(proof: Data())))
-        precondition(c.phase == .negotiating)
-        try await Task.sleep(for: .milliseconds(850))
-        precondition(c.media == .relayed)
-        print("Silent negotiation fallback (ms)", c.fallbackMs!)
+        precondition(c.phase == .negotiating && c.media == .live)
+        guard case .startGlance(let request) = SecureChannel.sent.first, request.codec == .h264 else {
+            fatalError("Expected H.264 immediately on the authenticated socket")
+        }
+        print("Direct address filtering, Tailscale selection and H.264 startup passed")
         SecureChannel.next = .video(
             .init(seq: 1, data: Data(), keyframe: true, parameterSets: nil, width: 1, height: 1, ptsMicros: 1))
         ch.onMessage?(.sealed(.init(seq: 1, box: Data())))
         try await Task.sleep(for: .milliseconds(40))
         precondition(c.phase == .streaming)
+        let key = InputEvent.key(key: .named(.escape), modifiers: [])
+        c.send(key)
+        precondition(SecureChannel.sent.last == .input(key))
         let oldHandler = ch.onMessage
         ch.onState?(.closed(nil))
         precondition(c.retryNumber == 1)
@@ -146,7 +164,6 @@ struct VoiceStreamer { static let sampleRate = 16000 }
             }
             precondition(c.phase == .streaming && c.retryNumber == 0)
             if i == cycles { break }
-            c.beginVoice()
             c.send(.pointerMove(x: 0.7, y: 0.4))
             route.onState?(.closed(nil))
             let sent = SecureChannel.sent.count
@@ -158,9 +175,7 @@ struct VoiceStreamer { static let sampleRate = 16000 }
             route = WebSocketChannel.opened.last!
             precondition(SecureChannel.sent.count == sent)
         }
-        c.sendVoice(Data([1]))
-        precondition(!SecureChannel.sent.contains { if case .input(.voice(.chunk)) = $0 { true } else { false } })
         c.disconnect()
-        print("Completed \(cycles) simulated handoffs without replaying motion or microphone data")
+        print("Completed \(cycles) simulated handoffs without replaying motion")
     }
 }

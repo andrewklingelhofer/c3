@@ -43,8 +43,6 @@ struct OnboardingView: View {
         .c3Window()
         .onAppear {
             NSApp.activate()
-            // Skydive's default. The ✦ button on the phone presses whatever this is.
-            if host.skydiveShortcut.isEmpty { host.skydiveShortcut = ShortcutDisplay.fallback }
             if step == .connect { host.createInvite() }
         }
         .onChange(of: host.permissions.accessibility) { _, granted in
@@ -54,7 +52,6 @@ struct OnboardingView: View {
             }
         }
         .onChange(of: host.permissions.screenRecording) { _, granted in if granted { pending.remove(.screen) } }
-        .onChange(of: host.voiceReady) { _, ready in if ready { pending.remove(.voice) } }
         .onChange(of: host.invite?.url, initial: true) { _, url in
             qr = url.flatMap { QRCode.image(for: $0.absoluteString, size: 360)?.cgImage(forProposedRect: nil, context: nil, hints: nil) }
         }
@@ -117,17 +114,18 @@ struct OnboardingView: View {
     private var subtitle: some View {
         switch step {
         case .welcome:
-            Text("Talk to your Mac from anywhere.").font(Fonts.subtitle).foregroundStyle(Theme.secondaryText)
+            Text("Control your Mac from your iPhone or iPad.").font(Fonts.subtitle).foregroundStyle(Theme.secondaryText)
         case .access:
             Text("So your iPhone can see and use this Mac.").font(Fonts.subtitle).foregroundStyle(Theme.secondaryText)
         case .connect:
             if let device = host.connectedDevice, isConnected {
                 Text(device).font(Fonts.subtitle).foregroundStyle(Theme.secondaryText)
-            } else if CloudDirectory.isEnabled && CloudDirectory.isSignedIn {
-                GlassChip(icon: "checkmark", text: "iCloud")
-                    .help("iPhones on your Apple ID connect automatically.")
+            } else if host.addresses.isEmpty {
+                Text("Connect this Mac to Wi-Fi, Ethernet or Tailscale.").font(Fonts.subtitle)
+            } else if host.addresses.contains(where: { DirectRoute($0) == .tailscale }) {
+                Text("Scan in C3 to connect locally or over Tailscale.").font(Fonts.subtitle)
             } else {
-                Text("Use C3 on your iPhone, or the Camera app.").font(Fonts.subtitle).foregroundStyle(Theme.secondaryText)
+                Text("For access away from home, start Tailscale before scanning.").font(Fonts.subtitle).foregroundStyle(Theme.secondaryText)
             }
         }
     }
@@ -200,7 +198,7 @@ struct OnboardingView: View {
 
 // MARK: - Access tiles
 
-enum AccessKind: Hashable { case screen, control, voice }
+enum AccessKind: Hashable { case screen, control }
 
 private struct AccessTiles: View {
     @ObservedObject var host: HostController
@@ -236,11 +234,6 @@ private struct AccessTiles: View {
                 host.requestAccessibility()
                 DragHelperPanel.shared.show()
             }
-            AccessTile(art: Art.mic, symbol: "waveform", tint: Theme.mint,
-                       label: "Voice", state: state(.voice, done: host.voiceReady), optional: true) {
-                pending.insert(.voice)
-                host.setUpVoice()
-            }
         }
         .onChange(of: host.permissions.screenRecording, initial: true) { _, granted in
             // Trigger the follow-up capture prompt right here in onboarding, once.
@@ -269,7 +262,6 @@ private struct AccessTile: View {
     var tint: Color
     var label: String
     var state: Status
-    var optional = false
     var action: () -> Void
 
     var body: some View {
@@ -310,17 +302,9 @@ private struct AccessTile: View {
             .help("Finish in System Settings. Click to open it again.")
             .transition(.opacity)
         case .allow:
-            Group {
-                if optional {
-                    Button("Allow", action: action)
-                        .buttonStyle(SecondaryButtonStyle(compact: true))
-                        .help("Optional: lets your iPhone's voice reach Skydive.")
-                } else {
-                    Button("Allow", action: action)
-                        .buttonStyle(PrimaryButtonStyle(compact: true))
-                }
-            }
-            .transition(.opacity)
+            Button("Allow", action: action)
+                .buttonStyle(PrimaryButtonStyle(compact: true))
+                .transition(.opacity)
         }
     }
 }

@@ -1,11 +1,9 @@
+import Combine
 import Foundation
 import OtoniCore
 import UIKit
-@preconcurrency import WebRTC
 
-/// Connects to one Mac: races every known route (Wi-Fi, Tailscale, Bonjour, Cloudflare tunnel),
-/// authenticates, then shows the screen as live WebRTC video, or as glance frames when no direct
-/// path exists. Voice/keys always get through either way.
+/// Start one encrypted screen and control session over LAN or Tailscale.
 @MainActor
 final class HostConnection: ObservableObject {
     enum Phase: Equatable {
@@ -17,25 +15,17 @@ final class HostConnection: ObservableObject {
         case failed(String)
     }
 
-    enum Media: Equatable { case none, live, glance, relayed }
+    enum Media: Equatable { case none, live, glance }
 
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var media: Media = .none
-    @Published private(set) var videoTrack: RTCVideoTrack?
     @Published private(set) var glanceImage: UIImage?
     @Published private(set) var hostInfo: HostInfo?
     @Published private(set) var roundTripMs: Int?
     @Published private(set) var notice: String?
     @Published private(set) var route: String?
-    /// What Skydive is showing on the Mac (nil until the Mac reports it).
-    @Published private(set) var skydive: SkydiveState?
-    /// Whether the Mac's "C3 Microphone" can take live voice.
-    @Published private(set) var voice: VoiceStatus?
-    private var voiceSeq = 0
-    private var voiceLive = false
-    /// H.264 frames that arrive over the socket (tunnel/relay path).
     let videoSink = VideoSink()
-    @Published private(set) var relayedVideoSize: CGSize?
+    @Published private(set) var videoSize: CGSize?
     private var framesThisSecond = 0
     private var fpsWindowStart = Date()
     @Published private(set) var fps: Int?
@@ -46,7 +36,6 @@ final class HostConnection: ObservableObject {
     private var candidates: [WebSocketChannel] = []
     private var handshake: ClientHandshake?
     private var secure: SecureChannel?
-    private var peer: ClientPeer?
     private var pingTimer: Timer?
     private var lastPong = DispatchTime.now()
     private var deadline: Task<Void, Never>?
@@ -54,18 +43,14 @@ final class HostConnection: ObservableObject {
     private var policy = SessionPolicy()
     private var recovering = false
     private var startedAt = DispatchTime.now()
-    private var authenticatedAt = DispatchTime.now()
     @Published private(set) var firstFrameMs: Int?
     @Published private(set) var selectedDisplay: UInt32?
     @Published private(set) var authenticationMs: Int?
-    @Published private(set) var fallbackMs: Int?
     private var activeLowData = false
 
     @Published private(set) var retryNumber = 0
     private var motion = MotionBatch()
     private var motionTask: Task<Void, Never>?
-    private var receivedOffer = false
-    private var directConnected = false
     private var jpegBusy = false
     private var latestJPEG: Data?
     private(set) var allowAutomaticConnect = true
@@ -107,38 +92,21 @@ final class HostConnection: ObservableObject {
         startedAt = .now()
         firstFrameMs = nil
         authenticationMs = nil
-        fallbackMs = nil
         activeLowData = UserDefaults.standard.bool(forKey: "lowDataScreen")
         let thisAttempt = attempt
-        if let latest = identity.hosts.first(where: { $0.id == host.id }) { host = latest }
+        if host.pendingInviteId == nil, let latest = identity.hosts.first(where: { $0.id == host.id }) { host = latest }
         phase = .connecting
 
-        var routes: [(String, WebSocketChannel)] = host.addresses.map { (Self.label(for: $0), WebSocketChannel(host: $0, port: host.port, queue: .main)) }
-        // Bonjour finds the Mac on the LAN even after its IP changes. Skip it for tunnel-only hosts.
-        if !host.addresses.isEmpty {
-            routes.append(("Wi-Fi", WebSocketChannel(bonjourServiceName: host.id, queue: .main)))
+        let tailscaleOnly = UserDefaults.standard.bool(forKey: "tailscaleOnly")
+        let routes: [(String, WebSocketChannel)] = host.addresses.compactMap { address in
+            guard let route = DirectRoute(address), !tailscaleOnly || route == .tailscale,
+                  let socket = WebSocketChannel(host: address, port: host.port, queue: .main) else { return nil }
+            return (route.rawValue, socket)
         }
-        if let t = host.tunnelURL, let url = URL(string: t) {
-            routes.append(("Cloudflare", WebSocketChannel(url: url, queue: .main)))
-        }
-        if let base = host.relayURL.flatMap(URL.init(string:)), let id = host.relayHostId, let ticket = host.relayTicket,
-           let url = Relay.connectURL(base: base, hostId: id) {
-            routes.append(("Relay", WebSocketChannel(url: url, queue: .main, relayTicket: ticket)))
-        }
-
-        if UserDefaults.standard.bool(forKey: "directOnly") {
-            routes.removeAll { $0.0 == "Cloudflare" || $0.0 == "Relay" }
-        }
-        #if DEBUG
-        // Testing: `defaults write <iOS bundle ID> debugOnlyRoute Relay` forces a single route.
-        if let only = UserDefaults.standard.string(forKey: "debugOnlyRoute"), !only.isEmpty {
-            routes = routes.filter { $0.0 == only }
-        }
-        #endif
         guard !routes.isEmpty else {
-            phase = .failed(UserDefaults.standard.bool(forKey: "directOnly")
-                ? "No direct route. Check Wi-Fi or Tailscale, or turn off Direct Only."
-                : "No route to this Mac. Pair again on the same Wi-Fi.")
+            phase = .failed(tailscaleOnly
+                ? "This code has no Tailscale address. Connect the Mac to Tailscale and scan a new code."
+                : "No direct address. Start Wi-Fi or Tailscale and scan a new code on the Mac.")
             return
         }
         after(7) { $0.transportLost("No route responded. Check Wi-Fi or Tailscale.") }
@@ -175,13 +143,6 @@ final class HostConnection: ObservableObject {
         phase = .idle
     }
 
-    private static func label(for address: String) -> String {
-        if address.hasSuffix(".ts.net") { return "Tailscale" }
-        let p = address.split(separator: ".").compactMap { Int($0) }
-        if p.count == 4, p[0] == 100, (64...127).contains(p[1]) { return "Tailscale" }
-        return "Wi-Fi"
-    }
-
     private func adopt(_ ch: WebSocketChannel, via label: String) {
         channel = ch
         route = label
@@ -202,7 +163,7 @@ final class HostConnection: ObservableObject {
         }
         deadline?.cancel()
         if pairing == nil {
-            after(6) { $0.transportLost("The Mac did not finish signing in.") }
+            after(6) { $0.transportLost("The Mac did not finish authentication.") }
         } else {
             after(120) { $0.transportLost("Pairing timed out. Scan a new code on the Mac.") }
         }
@@ -257,27 +218,19 @@ final class HostConnection: ObservableObject {
         motionTask?.cancel()
         motionTask = nil
         motion = MotionBatch()
-        receivedOffer = false
-        directConnected = false
         displayProbe?.cancel()
         displayProbe = nil
         jpegBusy = false
         latestJPEG = nil
         pingTimer?.invalidate()
         pingTimer = nil
-        voiceLive = false
-        voice = nil
-        skydive = nil
         hostInfo = nil
         notice = nil
         route = nil
         framesThisSecond = 0
         fpsWindowStart = Date()
-        peer?.close()
-        peer = nil
-        videoTrack = nil
         glanceImage = nil
-        relayedVideoSize = nil
+        videoSize = nil
         fps = nil
         videoSink.reset()
         media = .none
@@ -318,14 +271,8 @@ final class HostConnection: ObservableObject {
                     }
                     phase = .negotiating
                     startPings()
-                    authenticatedAt = .now()
-                    authenticationMs = Int((authenticatedAt.uptimeNanoseconds - startedAt.uptimeNanoseconds) / 1_000_000)
-                    if activeLowData {
-                        startGlance()
-                    } else {
-                        sendSession(.startStream(StreamRequest(displayId: selectedDisplay)))
-                        checkDirectDeadline()
-                    }
+                    authenticationMs = Int((DispatchTime.now().uptimeNanoseconds - startedAt.uptimeNanoseconds) / 1_000_000)
+                    startGlance()
                 }
             }
             return
@@ -349,15 +296,6 @@ final class HostConnection: ObservableObject {
             }
             if !info.permissions.screenRecording { notice = "Open C3 on your Mac and allow screen access." }
             else if !info.permissions.accessibility { notice = "Open C3 on your Mac and allow it to click and type." }
-        case .offer(let offer):
-            guard media == .none else { return }
-            receivedOffer = true
-            let p = makePeer()
-            Task {
-                do { try await p.handleOffer(offer) } catch { if peer === p { startGlance() } }
-            }
-        case .ice(let c):
-            peer?.addCandidate(c)
         case .frame(let f):
             guard media == .glance else { return }
             if jpegBusy {
@@ -367,16 +305,16 @@ final class HostConnection: ObservableObject {
                 decodeJPEG(f.jpeg)
             }
         case .video(let chunk):
-            guard media == .relayed else { return }
+            guard media == .live else { return }
             sendSession(.frameAck)
             guard videoSink.enqueue(chunk) else { return }
-            if relayedVideoSize != videoSink.size { relayedVideoSize = videoSink.size }
+            if videoSize != videoSink.size { videoSize = videoSink.size }
             if phase != .streaming, displayProbe == nil {
                 displayProbe = Task { [weak self] in
                     while !Task.isCancelled {
-                        guard let self, self.media == .relayed else { return }
+                        guard let self, self.media == .live else { return }
                         if self.videoSink.readyForDisplay {
-                            self.frameReady(.relayed)
+                            self.frameReady(.live)
                             return
                         }
                         try? await Task.sleep(for: .milliseconds(16))
@@ -390,12 +328,7 @@ final class HostConnection: ObservableObject {
             phase = .failed(reason ?? "Your Mac ended the session.")
             allowAutomaticConnect = false
             teardown()
-        case .relayAccess(let access):
-            host.relayURL = access.baseURL
-            host.relayHostId = access.hostId
-            host.relayTicket = access.ticket
-            identity.update(host)
-        case .answer, .startStream, .startGlance, .frameAck, .input, .requestKeyframe:
+        case .startGlance, .frameAck, .input, .requestKeyframe:
             break
         }
     }
@@ -422,26 +355,8 @@ final class HostConnection: ObservableObject {
         }
     }
 
-    private func checkDirectDeadline() {
-        guard media == .none else { return }
-        let limit = SessionPolicy.fallbackDelay(remote: route == "Relay" || route == "Cloudflare",
-                                                hasOffer: receivedOffer, connected: directConnected)
-        let elapsed = Double(DispatchTime.now().uptimeNanoseconds - authenticatedAt.uptimeNanoseconds) / 1e9
-        if elapsed >= limit { startGlance() }
-        else { after(limit - elapsed) { $0.checkDirectDeadline() } }
-    }
-
-    /// A renderer has received its first image. This measures readiness, not physical scanout.
-    func directFrameReady(for token: Int) {
-        if token == attempt { frameReady(.live) }
-    }
-
     private func frameReady(_ kind: Media) {
-        guard secure != nil, phase != .streaming else { return }
-        if kind == .live {
-            guard peer != nil, videoTrack != nil, media == .none else { return }
-            media = .live
-        } else if media != kind { return }
+        guard secure != nil, phase != .streaming, media == kind else { return }
         deadline?.cancel()
         retryNumber = 0
         policy.recovered()
@@ -452,30 +367,12 @@ final class HostConnection: ObservableObject {
         phase = .streaming
     }
 
-    /// No direct WebRTC path: stream the screen over this (tunneled/relayed) socket instead.
-    /// H.264 by default (smooth, ~2.5 Mbps); JPEG glance frames if the user picks "Low data".
+    /// Stream H.264 over the same encrypted channel, or use JPEG snapshots on request.
     private func startGlance() {
-        guard secure != nil, media != .glance, media != .relayed else { return }
-        if media == .live {
-            // A lost direct channel may have swallowed a button-up or mic end.
-            if voiceLive {
-                voiceLive = false
-                sendSession(.input(.voice(.end)))
-            }
-            motionTask?.cancel()
-            motionTask = nil
-            motion = MotionBatch()
-        }
-        phase = .negotiating
-        peer?.close()
-        peer = nil
-        videoTrack = nil
-        videoSink.reset()
-        fallbackMs = Int((DispatchTime.now().uptimeNanoseconds - authenticatedAt.uptimeNanoseconds) / 1_000_000)
-        media = activeLowData ? .glance : .relayed
+        media = activeLowData ? .glance : .live
         var request = activeLowData ? GlanceRequest() : .socketVideo
         request.displayId = selectedDisplay
-        request.adaptive = !activeLowData && (UserDefaults.standard.object(forKey: "adaptiveRelay") as? Bool ?? true)
+        request.adaptive = !activeLowData && (UserDefaults.standard.object(forKey: "adaptiveVideo") as? Bool ?? true)
         sendSession(.startGlance(request))
         after(5) { $0.transportLost("The Mac did not send a usable screen. Check Screen Recording access.") }
     }
@@ -490,36 +387,6 @@ final class HostConnection: ObservableObject {
         }
     }
 
-    private func makePeer() -> ClientPeer {
-        peer?.close()
-        let p = ClientPeer()
-        peer = p
-        p.onSignal = { [weak self, weak p] message in
-            guard let self, let p, self.peer === p else { return }
-            self.sendSession(message)
-        }
-        p.onVideoTrack = { [weak self, weak p] track in
-            guard let self, let p, self.peer === p else { return }
-            self.videoTrack = track
-        }
-        p.onState = { [weak self, weak p] state in
-            guard let self, let p, self.peer === p else { return }
-            switch state {
-            case .connected:
-                self.directConnected = true
-            case .failed:
-                self.startGlance()
-            default:
-                break
-            }
-        }
-        p.onHostEvent = { [weak self, weak p] event in
-            guard let self, let p, self.peer === p else { return }
-            self.handleHostEvent(event)
-        }
-        return p
-    }
-
     private func handleHostEvent(_ e: HostEvent) {
         switch e {
         case .pong(let t):
@@ -527,10 +394,6 @@ final class HostConnection: ObservableObject {
             roundTripMs = Int((Date().timeIntervalSince1970 - t) * 1000)
         case .notice(let n): notice = n
         case .cursor: break
-        case .skydive(let st):
-            if st.isWorking { motion = MotionBatch() }
-            skydive = st
-        case .voice(let v): voice = v
         }
     }
 
@@ -542,18 +405,10 @@ final class HostConnection: ObservableObject {
 
     // MARK: Input
 
-    /// Uses the WebRTC data channel when there is one, otherwise the (tunneled) signaling channel.
     func send(_ event: InputEvent) {
-        guard secure != nil else { return }
-        if skydive?.isWorking == true {
-            switch event {
-            case .pointerMove, .pointerButton(_, true, _, _), .scroll, .key, .text: return
-            default: break
-            }
-        }
+        guard secure != nil, phase == .streaming else { return }
         switch event {
         case .pointerMove, .scroll:
-            guard phase == .streaming else { return }
             motion.append(event).forEach(transmit)
             guard motionTask == nil else { return }
             let interval = 1.0 / Double(max(60, UIScreen.main.maximumFramesPerSecond))
@@ -563,48 +418,16 @@ final class HostConnection: ObservableObject {
                 motionTask = nil
                 motion.flush().forEach(transmit)
             }
-        case .action(.stopAgent), .skydive(.stop):
-            motion = MotionBatch()
-            transmit(event)
         default:
             motion.append(event).forEach(transmit)
         }
     }
 
     private func transmit(_ event: InputEvent) {
-        if let peer, peer.isControlOpen {
-            peer.send(event)
-        } else {
-            sendSession(.input(event))
-        }
-    }
-
-    func resumeAfterSignIn() {
-        if phase == .idle { connect() }
+        sendSession(.input(event))
     }
 
     func dismissNotice() { notice = nil }
-
-    // MARK: Voice
-
-    func beginVoice() {
-        guard phase == .streaming else { return }
-        voiceLive = true
-        voiceSeq = 0
-        send(.voice(.begin(sampleRate: VoiceStreamer.sampleRate)))
-    }
-
-    func sendVoice(_ pcm: Data) {
-        guard voiceLive else { return }
-        voiceSeq += 1
-        send(.voice(.chunk(seq: voiceSeq, pcm: pcm)))
-    }
-
-    func endVoice() {
-        guard voiceLive else { return }
-        voiceLive = false
-        send(.voice(.end))
-    }
 
     private func startPings() {
         pingTimer?.invalidate()

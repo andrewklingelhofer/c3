@@ -1,29 +1,28 @@
 import Foundation
 
 public enum OtoniConstants {
-    /// Bumped on any breaking change to `WireMessage` / `SessionMessage` / `InputEvent`.
-    public static let protocolVersion = 2
-    /// Bonjour service type the Mac host advertises on the LAN.
-    public static let bonjourServiceType = "_otoni._tcp"
-    /// Default TCP port for the host's signaling WebSocket.
+    public static let protocolVersion = 3
     public static let defaultPort: UInt16 = 7420
-    /// URL scheme used for pairing links / QR codes.
-    public static let urlScheme = "c3remote"
-    /// Label of the WebRTC data channel that carries `InputEvent`s (client -> host)
-    /// and `HostEvent`s (host -> client).
-    public static let controlChannelLabel = "control"
-    /// Pairing invites expire after this long.
+    public static let urlScheme = "c3direct"
     public static let pairingInviteLifetime: TimeInterval = 10 * 60
-    /// Default relay (Cloudflare Worker + Durable Object, see server/), from the app's `OtoniRelayHost`
-    /// Info.plist key, which comes from `OTONI_RELAY_HOST` in Config/Local.xcconfig. Nil when unset.
-    /// The Mac can override it in its window.
-    public static var defaultRelayURL: String? {
-        guard let host = (Bundle.main.object(forInfoDictionaryKey: "OtoniRelayHost") as? String)?
-            .trimmingCharacters(in: .whitespaces), !host.isEmpty else { return nil }
-        return "https://\(host)"
+}
+
+/// Limit the app to private IPv4 and the shared range used by Tailscale.
+/// An address is a routing hint only. Each device must still prove its key.
+public enum DirectRoute: String, Sendable {
+    case lan = "LAN"
+    case tailscale = "Tailscale"
+
+    public init?(_ address: String) {
+        let parts = address.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 4 else { return nil }
+        // Reject alternate spellings, URL components and host names before opening a socket.
+        let bytes = parts.compactMap { UInt8($0) }
+        guard bytes.count == 4, bytes.map({ String($0) }).joined(separator: ".") == address else { return nil }
+        switch (bytes[0], bytes[1]) {
+        case (10, _), (172, 16...31), (192, 168): self = .lan
+        case (100, 64...127): self = .tailscale
+        default: return nil
+        }
     }
-    /// Bundle identifier of the ChatGPT desktop app (Skydive lives inside it).
-    public static let chatGPTBundleID = "com.openai.chat"
-    /// The ChatGPT Mac app has shipped under both IDs (the Skydive-era build is `com.openai.codex`).
-    public static let chatGPTBundleIDs = ["com.openai.chat", "com.openai.codex"]
 }

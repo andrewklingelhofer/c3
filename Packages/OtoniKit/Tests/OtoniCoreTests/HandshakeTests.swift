@@ -171,8 +171,28 @@ final class HandshakeTests: XCTestCase {
     func testInviteURLRoundTrip() {
         let inv = PairingInvite(hostId: "h", hostName: "River's Mac", hostPublicKey: hostKey.publicKey.rawRepresentation,
                                 inviteId: "i", token: OtoniCrypto.randomBytes(32), port: 7420,
-                                addresses: ["192.168.1.2", "100.64.0.1", "mac.tail.ts.net"])
+                                addresses: ["192.168.1.2", "100.64.0.1"])
         XCTAssertEqual(PairingInvite(url: inv.url), inv)
+    }
+
+    func testDirectMediaAndKeyboardUseTheAuthenticatedChannel() throws {
+        let store = MemoryTrustStore()
+        store.devices["phone"] = clientKey.publicKey.rawRepresentation
+        let (h, c, rejection) = run(
+            HostHandshake(hostId: "host", hostName: "Mac", privateKey: hostKey, store: store),
+            ClientHandshake(deviceId: "phone", deviceName: "iPhone", privateKey: clientKey, hostId: "host",
+                            hostPublicKey: hostKey.publicKey.rawRepresentation, pairing: nil)
+        )
+        XCTAssertNil(rejection)
+        var host = try XCTUnwrap(h), client = try XCTUnwrap(c)
+        let video = SessionMessage.video(.init(seq: 1, data: Data([1, 2, 3]), keyframe: true,
+                                                parameterSets: nil, width: 1600, height: 900, ptsMicros: 0))
+        guard case .sealed(let frame) = try host.seal(video) else { return XCTFail() }
+        XCTAssertEqual(try client.open(frame), video)
+        for message in [SessionMessage.frameAck, .input(.text("hello 👋", submit: false)), .requestKeyframe] {
+            guard case .sealed(let wire) = try client.seal(message) else { return XCTFail() }
+            XCTAssertEqual(try host.open(wire), message)
+        }
     }
 
     func testInputEventCoding() throws {
@@ -180,24 +200,11 @@ final class HandshakeTests: XCTestCase {
             .pointerButton(button: .left, down: true, x: 0.5, y: 0.25),
             .key(key: .named(.escape), modifiers: []),
             .key(key: .character("c"), modifiers: [.command]),
-            .text("hello 👋", method: .type, submit: true),
-            .action(.stopAgent),
+            .text("hello 👋", submit: true),
+            .scroll(dx: 1, dy: -1),
         ]
         for e in events {
             XCTAssertEqual(try OtoniCoding.decode(InputEvent.self, from: OtoniCoding.encode(e)), e)
         }
-    }
-
-    func testRelayIdentity() throws {
-        let key = Curve25519.Signing.PrivateKey()
-        let id = Relay.hostId(for: key.publicKey.rawRepresentation)
-        XCTAssertEqual(id.count, 26)
-        XCTAssertEqual(Relay.base32(Data("foobar".utf8)), "mzxw6ytboi")
-        let t = try Relay.ticket(key: key, deviceId: "phone")
-        let parts = t.split(separator: ".")
-        XCTAssertEqual(parts.count, 2)
-        XCTAssertTrue(key.publicKey.isValidSignature(Data(base64URLEncoded: String(parts[1]))!, for: Data(parts[0].utf8)))
-        let q = try Relay.hostAuthQuery(key: key)
-        XCTAssertEqual(q.map(\.name), ["pk", "ts", "sig"])
     }
 }

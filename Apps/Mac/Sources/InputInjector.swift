@@ -6,32 +6,14 @@ import OtoniCore
 
 /// Turns `InputEvent`s from the phone into real mouse/keyboard events with CGEvent.
 /// Requires the Accessibility permission. All work happens on a private serial queue.
-///
-/// Note for Skydive: Skydive stops when the mouse moves. The iOS app suppresses
-/// pointer events so you can talk to Skydive without accidentally interrupting it.
 final class InputInjector {
     private let queue = DispatchQueue(label: "c3.input", qos: .userInteractive)
     private let source = CGEventSource(stateID: .hidSystemState)
     private var bounds: CGRect = CGDisplayBounds(CGMainDisplayID())
     private var buttonsDown = Set<MouseButton>()
-    private var pendingEscape: DispatchWorkItem?
     private var lastClick: (time: TimeInterval, point: CGPoint, button: MouseButton, count: Int)?
     private var currentClickCount = 1
-    var skydiveShortcut: () -> String = { UserDefaults.standard.string(forKey: "skydiveShortcut") ?? "" }
     var onNotice: ((String) -> Void)?
-    var skydive: SkydiveBridge? {
-        didSet {
-            // Skydive's session ended (C3 pressed Stop after the reply): give the Mac its real mic back,
-            // unless the phone has started talking again.
-            skydive?.onVoiceSessionEnded = { [weak self] in
-                self?.queue.async { self?.releaseMicIfIdle() }
-            }
-        }
-    }
-    var microphone: VirtualMicrophone?
-    private var micRelease: DispatchWorkItem?
-    /// "Speak to Skydive" is pressed once per voice session, on the first voice turn.
-    private var pressedSpeak = false
 
     func setTarget(bounds: CGRect) { queue.async { self.bounds = bounds } }
 
@@ -52,194 +34,22 @@ final class InputInjector {
     })
 
     func handle(_ event: InputEvent) {
-        let received = DispatchTime.now().uptimeNanoseconds
-        queue.async {
-            if Perf.enabled, case .action(.stopAgent) = event {
-                let wait = DispatchTime.now().uptimeNanoseconds - received
-                Perf.log("stop_queue_us=\(wait / 1000)")
-            }
-            self.sequencer.submit(event)
-        }
+        queue.async { self.sequencer.submit(event) }
     }
 
     /// Releases any held buttons, e.g. when the client disconnects mid-drag.
-    func reset() {
-        queue.async {
-            self.sequencer.reset()
-            self.pendingEscape?.cancel()
-            for b in self.buttonsDown { self.postMouse(b, down: false, at: self.currentLocation()) }
-            self.buttonsDown.removeAll()
-        }
-    }
+    func reset() { queue.async { self.releaseInput() } }
 
-    // MARK: - Dispatch
+    func shutdownNow() { queue.sync { releaseInput() } }
 
-    /// Called when the phone disconnects: give the Mac its real mic back and end the Skydive voice
-    /// session C3 started (gracefully, if Skydive is mid-task), so it doesn't burn usage.
-    func endVoiceSession(reason: String = "phone disconnected") {
-        queue.async {
-            self.pressedSpeak = false
-            self.voiceLive = false
-            self.preroll.cancel()
-            self.pausedForIdle = false
-            self.microphone?.deactivate()
-            if UserDefaults.standard.object(forKey: "endSkydiveOnDisconnect") as? Bool ?? true {
-                self.skydive?.endVoiceSessionGracefully(reason: reason)
-            }
-        }
-    }
-
-    /// Runs on `queue`.
-    private func releaseMicIfIdle() {
-        micRelease?.cancel()
-        micRelease = nil
-        guard !voiceLive else { return }
-        microphone?.deactivate()
-    }
-
-    /// Synchronous, for app quit.
-    func shutdownNow() {
-        queue.sync {
-            voiceLive = false
-            sequencer.reset()
-            preroll.cancel()
-            micRelease?.cancel()
-            guardTimer?.cancel()
-            guardTimer = nil
-        }
-    }
-
-    // MARK: Voice usage guard
-
-    /// Phone audio stopped arriving this long ago → treat the phone as gone (backgrounded, locked, lost signal).
-    static let noAudioTimeout: TimeInterval = 45
-    /// Nobody has spoken for this long and Skydive isn't working → pause to save usage (Settings › Voice; 0 = never).
-    static var silenceTimeout: TimeInterval {
-        let v = UserDefaults.standard.object(forKey: "voicePauseAfter") as? Double ?? 0 // off by default
-        return v <= 0 ? .infinity : v
-    }
-
-    private var voiceLive = false
-    private var pausedForIdle = false
-    /// Skydive takes ~8 s to (re)open its voice session. Audio that arrives meanwhile is held here and
-    /// played into C3 Microphone as soon as Skydive is listening, so the user's first words aren't lost.
-    private var preroll = VoicePreroll()
-    private var holdStarted = Date.distantPast
-    private var lastAudioAt = Date.distantPast
-    private var lastSpeechAt = Date.distantPast
-    private var guardTimer: DispatchSourceTimer?
-    var onVoicePaused: ((String) -> Void)?
-
-    private func startGuard() {
-        guard guardTimer == nil else { return }
-        let t = DispatchSource.makeTimerSource(queue: queue)
-        t.schedule(deadline: .now() + 5, repeating: 5)
-        t.setEventHandler { [weak self] in self?.checkGuard() }
-        t.resume()
-        guardTimer = t
-    }
-
-    private func checkGuard() {
-        guard voiceLive else { return }
-        let now = Date()
-        let working = skydive?.currentState.isWorking ?? false
-        if now.timeIntervalSince(lastAudioAt) > Self.noAudioTimeout {
-            NSLog("C3: no audio from phone for \(Int(Self.noAudioTimeout)) s, ending voice session")
-            voiceLive = false
-            preroll.cancel()
-            microphone?.deactivate()
-            skydive?.endVoiceSessionGracefully(reason: "no audio from phone")
-        } else if !working, now.timeIntervalSince(lastSpeechAt) > Self.silenceTimeout {
-            NSLog("C3: long silence, pausing voice session to save usage")
-            voiceLive = false
-            preroll.cancel()
-            microphone?.discardAudio()
-            pausedForIdle = true
-            skydive?.endVoiceSessionGracefully(reason: "silence")
-            onVoicePaused?("Paused to save usage — tap to resume.")
-        }
-    }
-
-    /// Plays held audio once Skydive reports it's listening (or after 15 s, whichever comes first).
-    private func pollUntilListening(_ turn: UUID) {
-        queue.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-            guard let self, self.preroll.isHolding(turn) else { return }
-            let s = self.skydive?.currentState
-            if (s?.isListening ?? true) || (s?.isWorking ?? false) || Date().timeIntervalSince(self.holdStarted) > 15 {
-                // Small settle so Skydive's mic is really open.
-                self.queue.asyncAfter(deadline: .now() + 0.3) {
-                    for pcm in self.preroll.drain(turn) { self.microphone?.play(pcm16: pcm) }
-                }
-            } else {
-                self.pollUntilListening(turn)
-            }
-        }
-    }
-
-    /// Rough speech detection: RMS above ~-45 dBFS.
-    private static func hasSpeech(_ pcm: Data) -> Bool {
-        pcm.withUnsafeBytes { raw -> Bool in
-            let s = raw.bindMemory(to: Int16.self)
-            guard !s.isEmpty else { return false }
-            var sum: Double = 0
-            for v in s { let f = Double(Int16(littleEndian: v)) / 32768; sum += f * f }
-            return sqrt(sum / Double(s.count)) > 0.0056
-        }
+    private func releaseInput() {
+        sequencer.reset()
+        for button in buttonsDown { postMouse(button, down: false, at: currentLocation()) }
+        buttonsDown.removeAll()
+        lastClick = nil
     }
 
     private func process(_ event: InputEvent) {
-        // Voice doesn't need Accessibility.
-        if case .voice(let v) = event {
-            switch v {
-            case .begin:
-                // C3 Microphone first, so Skydive opens *our* mic; then make sure Skydive is listening.
-                preroll.cancel()
-                microphone?.discardAudio()
-                voiceLive = true
-                pausedForIdle = false
-                lastAudioAt = Date()
-                lastSpeechAt = Date()
-                startGuard()
-                micRelease?.cancel()
-                micRelease = nil
-                microphone?.activate()
-                skydive?.cancelPendingEnd()
-                if let skydive, SkydiveBridge.isInstalled {
-                    let listening = skydive.currentState.isListening || skydive.currentState.isWorking
-                    if !listening {
-                        holdStarted = Date()
-                        pollUntilListening(preroll.begin())
-                    }
-                    skydive.perform(.speak)
-                }
-            case .chunk(_, let pcm):
-                // After an idle pause, wait for an explicit .begin (the user starting to talk again).
-                guard voiceLive, !pausedForIdle else { return }
-                lastAudioAt = Date()
-                if Self.hasSpeech(pcm) { lastSpeechAt = Date() }
-                if !preroll.hold(pcm) {
-                    microphone?.play(pcm16: pcm)
-                }
-            case .end:
-                // The phone collapsed its voice bar after the user stopped talking: end Skydive's voice
-                // session now so it doesn't keep billing (gracefully, if Skydive is still working).
-                voiceLive = false
-                preroll.cancel()
-                microphone?.discardAudio()
-                // Stop talking on the phone = stop Skydive: immediately if it's idle/listening; if it's mid-request,
-                // mute its mic now (no more listening time) and press Stop as soon as it finishes (≤2 min).
-                skydive?.endVoiceSessionGracefully(reason: "phone stopped talking")
-                // Keep C3 Microphone in place while Skydive finishes: rebuilding it mid-session gives it a new
-                // device ID and Skydive would keep listening to the old one. The real mic comes back once
-                // Skydive's session ends (onVoiceSessionEnded), or after 2.5 min at the latest (say, the
-                // session wasn't C3's to end), or when the phone disconnects.
-                micRelease?.cancel()
-                let release = DispatchWorkItem { [weak self] in self?.releaseMicIfIdle() }
-                micRelease = release
-                queue.asyncAfter(deadline: .now() + 150, execute: release)
-            }
-            return
-        }
         guard AXIsProcessTrusted() else {
             onNotice?("C3 needs Accessibility permission on the Mac to control it.")
             return
@@ -272,33 +82,25 @@ final class InputInjector {
 
         case .scroll(let dx, let dy):
             CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 2,
-                    wheel1: Int32(dy.rounded()), wheel2: Int32(dx.rounded()), wheel3: 0)?
+                    wheel1: Self.scrollDelta(dy), wheel2: Self.scrollDelta(dx), wheel3: 0)?
                 .post(tap: .cghidEventTap)
 
         case .key(let key, let modifiers):
             press(key, modifiers)
 
-        case .text(let text, .paste, _):
-            pasteText(text)
         case .text:
-            break // .type is emitted as paced Unicode chunks by InputSequencer.
-
-        case .action(let action):
-            perform(action)
+            break // Text is emitted as paced Unicode chunks by InputSequencer.
 
         case .ping:
-            break // answered by the peer connection directly
-
-        case .skydive(let command):
-            if case .stop = command { pressedSpeak = false }
-            skydive?.perform(command)
-
-        case .voice:
-            break // handled above
+            break // answered by ClientSession
         }
     }
 
     // MARK: - Mouse
+
+    private static func scrollDelta(_ value: Double) -> Int32 {
+        Int32(max(-10_000, min(10_000, value.rounded())))
+    }
 
     private func point(_ x: Double, _ y: Double) -> CGPoint {
         CGPoint(x: bounds.minX + bounds.width * min(max(x, 0), 1),
@@ -334,7 +136,7 @@ final class InputInjector {
 
     private func press(_ key: KeyName, _ modifiers: [Modifier]) {
         guard let code = Self.keyCode(for: key) else {
-            if case .character(let s) = key, modifiers.isEmpty { sequencer.submit(.text(s, method: .type, submit: false)) }
+            if case .character(let s) = key, modifiers.isEmpty { sequencer.submit(.text(s, submit: false)) }
             return
         }
         let flags = Self.flags(modifiers)
@@ -352,80 +154,6 @@ final class InputInjector {
             e?.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: &chunk)
             e?.post(tap: .cghidEventTap)
         }
-    }
-
-    /// Faster for long text and works in apps that ignore synthesized Unicode key events.
-    private func pasteText(_ text: String) {
-        let pb = NSPasteboard.general
-        let saved: [[NSPasteboard.PasteboardType: Data]] = (pb.pasteboardItems ?? []).map { item in
-            Dictionary(uniqueKeysWithValues: item.types.compactMap { t in item.data(forType: t).map { (t, $0) } })
-        }
-        pb.setConcealedString(text)
-        let change = pb.changeCount
-        press(.character("v"), [.command])
-        // Restore the user's clipboard once the paste has been consumed.
-        queue.asyncAfter(deadline: .now() + 0.6) {
-            guard pb.changeCount == change else { return }
-            pb.clearContents()
-            let items = saved.map { dict -> NSPasteboardItem in
-                let item = NSPasteboardItem()
-                for (t, d) in dict { item.setData(d, forType: t) }
-                return item
-            }
-            if !items.isEmpty { pb.writeObjects(items) }
-        }
-    }
-
-    // MARK: - Actions
-
-    private func perform(_ action: HostAction) {
-        switch action {
-        case .focusChatGPT:
-            DispatchQueue.main.async {
-                guard let url = OtoniConstants.chatGPTBundleIDs.lazy.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }.first else {
-                    self.onNotice?("ChatGPT isn't installed on this Mac.")
-                    return
-                }
-                NSWorkspace.shared.openApplication(at: url, configuration: .init())
-            }
-        case .skydiveShortcut:
-            guard let (key, mods) = Self.parseShortcut(skydiveShortcut()) else {
-                onNotice?("Set the Skydive shortcut in C3's settings on your Mac.")
-                return
-            }
-            press(key, mods)
-        case .stopAgent:
-            if let skydive, SkydiveBridge.isInstalled {
-                pressedSpeak = false
-                skydive.perform(.stop)
-                return
-            }
-            // Skydive's documented stop gesture.
-            press(.named(.escape), [])
-            pendingEscape?.cancel()
-            let second = DispatchWorkItem { [weak self] in self?.press(.named(.escape), []) }
-            pendingEscape = second
-            queue.asyncAfter(deadline: .now() + .milliseconds(90), execute: second)
-        }
-    }
-
-    /// Parses shortcuts like "cmd+shift+space" or "ctrl+option+k".
-    static func parseShortcut(_ s: String) -> (KeyName, [Modifier])? {
-        let parts = s.lowercased().split(separator: "+").map { $0.trimmingCharacters(in: .whitespaces) }
-        guard let last = parts.last, !last.isEmpty else { return nil }
-        var mods: [Modifier] = []
-        for p in parts.dropLast() {
-            switch p {
-            case "cmd", "command", "⌘": mods.append(.command)
-            case "shift", "⇧": mods.append(.shift)
-            case "opt", "option", "alt", "⌥": mods.append(.option)
-            case "ctrl", "control", "⌃": mods.append(.control)
-            case "fn": mods.append(.function)
-            default: return nil
-            }
-        }
-        let key: KeyName = KeyName.Named(rawValue: last).map { .named($0) } ?? (last == "esc" ? .named(.escape) : .character(last))
-        return keyCode(for: key) == nil ? nil : (key, mods)
     }
 
     // MARK: - Key tables
@@ -474,18 +202,4 @@ final class InputInjector {
         ";": kVK_ANSI_Semicolon, "'": kVK_ANSI_Quote, ",": kVK_ANSI_Comma, ".": kVK_ANSI_Period,
         "/": kVK_ANSI_Slash, "\\": kVK_ANSI_Backslash, "`": kVK_ANSI_Grave, " ": kVK_Space,
     ]
-}
-
-extension NSPasteboard {
-    /// Puts dictated or typed text on the pasteboard just for a synthesized ⌘V: kept off Universal Clipboard
-    /// (`currentHostOnly`) and marked transient and concealed (nspasteboard.org) so clipboard managers and
-    /// history tools skip it.
-    func setConcealedString(_ text: String) {
-        prepareForNewContents(with: .currentHostOnly)
-        let item = NSPasteboardItem()
-        item.setString(text, forType: .string)
-        item.setData(Data(), forType: PasteboardType("org.nspasteboard.TransientType"))
-        item.setData(Data(), forType: PasteboardType("org.nspasteboard.ConcealedType"))
-        writeObjects([item])
-    }
 }

@@ -1,18 +1,14 @@
 import Foundation
 import OtoniCore
-@preconcurrency import WebRTC
 
-/// One connected phone: handshake, then encrypted signaling for the media session.
-/// Media is either live WebRTC video (`HostPeer`) or glance frames (`GlanceStreamer`).
-/// Lives on the main queue.
+/// One phone on the main queue. Input and screen data share an authenticated socket.
 final class ClientSession: Identifiable {
     enum Media: Equatable { case none, live, glance }
 
     let id = UUID()
-    let channel: SignalingChannel
+    let channel: WebSocketChannel
     private let handshake: HostHandshake
     private var secure: SecureChannel?
-    private var peer: HostPeer?
     private var glance: GlanceStreamer?
     private var startup: Task<Void, Never>?
     /// "Allow?" prompt for a new device that just used a pairing code.
@@ -29,7 +25,7 @@ final class ClientSession: Identifiable {
     var onChange: ((ClientSession) -> Void)?
     var onClosed: ((ClientSession) -> Void)?
 
-    init(channel: SignalingChannel, identity: HostIdentity, injector: InputInjector, hostInfo: @escaping () -> HostInfo) {
+    init(channel: WebSocketChannel, identity: HostIdentity, injector: InputInjector, hostInfo: @escaping () -> HostInfo) {
         self.channel = channel
         self.injector = injector
         self.hostInfo = hostInfo
@@ -57,6 +53,7 @@ final class ClientSession: Identifiable {
 
     func disconnect(reason: String) {
         channel.onMessage = nil
+        cancelApproval()
         stopMedia()
         send(.bye(reason: reason))
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.channel.close() }
@@ -114,71 +111,41 @@ final class ClientSession: Identifiable {
 
     private func handle(_ message: SessionMessage) {
         switch message {
-        case .startStream(let req):
-            if ProcessInfo.processInfo.environment["OTONI_FORCE_GLANCE"] != nil {
-                // Debug: behave as if no direct path exists so glance mode can be tested on one machine.
+        case .startGlance(let req):
+            guard req.isSupported else {
+                disconnect(reason: "Unsupported screen settings.")
                 return
             }
-            startLive(req)
-        case .startGlance(let req):
             startGlance(req)
         case .frameAck:
             glance?.ack()
         case .requestKeyframe:
             glance?.requestKeyframe()
         case .input(let e):
-            if case .ping(let t) = e { send(.hostEvent(.pong(sentAt: t))) } else { injector.handle(e) }
-        case .answer, .ice:
-            peer?.handle(message)
+            if case .ping(let t) = e { send(.hostEvent(.pong(sentAt: t))) } else if glance != nil { injector.handle(e) }
         case .bye:
             channel.close()
-        case .offer, .hostInfo, .frame, .video, .hostEvent, .relayAccess:
+        case .hostInfo, .frame, .video, .hostEvent:
             break
         }
     }
 
     // MARK: Media
 
-    private func startLive(_ req: StreamRequest) {
-        stopMedia()
-        guard Permissions.screenRecording else {
-            send(.bye(reason: "Screen Recording permission is not granted on the Mac."))
-            return
-        }
-        guard let p = HostPeer(request: req, injector: injector) else {
-            send(.bye(reason: "Could not create a WebRTC session."))
-            return
-        }
-        peer = p
-        p.onSignal = { [weak self, weak p] signal in
-            guard let self, let p, self.peer === p else { return }
-            self.send(signal)
-        }
-        p.onConnectionState = { [weak self, weak p] state in
-            guard let self, let p, self.peer === p else { return }
-            if state == .connected { self.media = .live }
-            self.onChange?(self)
-        }
-        injector.onNotice = { [weak p] text in p?.sendNotice(text) }
-        startup = Task { @MainActor in
-            guard self.peer === p, !Task.isCancelled else { return }
-            do { try await p.start() } catch {
-                guard self.peer === p, !(error is CancellationError) else { return }
-                self.send(.bye(reason: "Could not start screen capture: \(error.localizedDescription)"))
-            }
-        }
-    }
-
     private func startGlance(_ req: GlanceRequest) {
         stopMedia()
         guard Permissions.screenRecording else {
-            send(.bye(reason: "Screen Recording permission is not granted on the Mac."))
+            disconnect(reason: "Screen Recording permission is not granted on the Mac.")
             return
         }
         let g = GlanceStreamer(request: req)
         glance = g
-        media = .glance
+        media = req.codec == .h264 ? .live : .glance
         onChange?(self)
+        g.onFailure = { [weak self, weak g] reason in
+            guard let self, let g, self.glance === g else { return }
+            self.disconnect(reason: reason)
+        }
         g.onFrame = { [weak self, weak g] frame in
             guard let self, let g, self.glance === g else { return }
             self.send(.frame(frame))
@@ -192,27 +159,17 @@ final class ClientSession: Identifiable {
             guard self.glance === g, !Task.isCancelled else { return }
             do { try await g.start(injector: injector) } catch {
                 guard self.glance === g, !(error is CancellationError) else { return }
-                self.send(.bye(reason: "Could not start screen capture: \(error.localizedDescription)"))
+                self.disconnect(reason: "Could not start screen capture: \(error.localizedDescription)")
             }
         }
-    }
-
-    func sendMessage(_ m: SessionMessage) { send(m) }
-
-    /// Sends over the WebRTC data channel when it's up, otherwise over the encrypted signaling channel.
-    func sendHostEvent(_ e: HostEvent) {
-        if let peer, peer.sendHostEvent(e) { return }
-        send(.hostEvent(e))
     }
 
     private func stopMedia() {
         startup?.cancel()
         startup = nil
-        peer?.close()
-        peer = nil
         if let g = glance {
             g.stop()
-            injector.reset() // release a button held mid-drag (HostPeer.close does this for live video)
+            injector.reset() // release a button held mid-drag
         }
         glance = nil
         media = .none

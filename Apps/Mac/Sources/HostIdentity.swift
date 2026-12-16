@@ -45,7 +45,7 @@ final class HostIdentity: HostTrustStore {
 
     // MARK: Invites
 
-    func makeInvite(port: UInt16, addresses: [String], tunnelURL: String?) -> PairingInvite {
+    func makeInvite(port: UInt16, addresses: [String]) -> PairingInvite {
         let id = OtoniCrypto.randomBytes(8).base64URLEncoded
         let token = OtoniCrypto.randomBytes(32)
         lock.withLock {
@@ -53,29 +53,15 @@ final class HostIdentity: HostTrustStore {
             invites[id] = Invite(token: token, expires: Date().addingTimeInterval(OtoniConstants.pairingInviteLifetime))
         }
         return PairingInvite(hostId: hostId, hostName: hostName, hostPublicKey: privateKey.publicKey.rawRepresentation,
-                             inviteId: id, token: token, port: port, addresses: addresses, tunnelURL: tunnelURL)
+                             inviteId: id, token: token, port: port, addresses: addresses)
     }
 
     func cancelInvites() { lock.withLock { invites.removeAll() } }
 
     // MARK: HostTrustStore
 
-    /// QR-paired devices first, then phones signed in to the same iCloud account.
     func publicKey(forDevice deviceId: String) -> Data? {
-        if let pk = lock.withLock({ devices[deviceId]?.publicKey }) { return pk }
-        guard CloudDirectory.isEnabled, !removedCloudDevices.contains(deviceId) else { return nil }
-        return CloudDirectory.shared.device(deviceId)?.publicKey
-    }
-
-    /// Phones known through iCloud (same Apple ID), excluding ones also paired by QR.
-    var cloudDevices: [CloudDeviceRecord] {
-        guard CloudDirectory.isEnabled else { return [] }
-        let local = lock.withLock { Set(devices.keys) }
-        return CloudDirectory.shared.devices().filter { !local.contains($0.deviceId) && !removedCloudDevices.contains($0.deviceId) }
-    }
-
-    private var removedCloudDevices: Set<String> {
-        Set(UserDefaults.standard.stringArray(forKey: "removedCloudDevices") ?? [])
+        lock.withLock { devices[deviceId]?.publicKey }
     }
 
     func inviteToken(id: String) -> Data? {
@@ -101,10 +87,6 @@ final class HostIdentity: HostTrustStore {
 
     func remove(_ deviceId: String) {
         lock.withLock { devices[deviceId] = nil }
-        if CloudDirectory.isEnabled, CloudDirectory.shared.device(deviceId) != nil {
-            // Block it locally; the phone may re-publish itself to iCloud.
-            UserDefaults.standard.set(Array(removedCloudDevices.union([deviceId])), forKey: "removedCloudDevices")
-        }
         persist()
     }
 
@@ -112,15 +94,8 @@ final class HostIdentity: HostTrustStore {
 
     /// Pinned device keys decide who may control this Mac, so they live in the login Keychain rather than a
     /// file any process running as this user could rewrite.
-    private static let devicesService = "com.creedants.c3.paired-devices"
+    private static let devicesService = "com.andrewklingelhofer.c3direct.paired-devices"
     private static let devicesAccount = "devices"
-
-    /// Where builds before the Keychain move kept the list. Migrated once, then deleted.
-    private static var legacyDevicesURL: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("C3", isDirectory: true)
-            .appendingPathComponent("paired-devices.json")
-    }
 
     /// nil when the Keychain can't be read right now (as opposed to holding nothing yet).
     private static func loadDevices() -> [String: PairedDevice]? {
@@ -133,23 +108,12 @@ final class HostIdentity: HostTrustStore {
             }
             list = decoded
         case .notFound:
-            list = migrateLegacyDevices()
+            list = []
         case .failed(let status):
             NSLog("C3: couldn't read paired devices from the Keychain (\(status)); not saving changes this launch")
             return nil
         }
         return Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-    }
-
-    /// One-time move of paired-devices.json into the Keychain. The file is deleted only once the Keychain has it.
-    private static func migrateLegacyDevices() -> [PairedDevice] {
-        let url = legacyDevicesURL
-        guard let data = try? Data(contentsOf: url) else { return [] }
-        guard let list = try? JSONDecoder().decode([PairedDevice].self, from: data) else { return [] }
-        if KeychainKey.write(data, service: devicesService, account: devicesAccount, label: "C3 paired devices") {
-            try? FileManager.default.removeItem(at: url)
-        }
-        return list
     }
 
     private func persist() {
@@ -164,7 +128,7 @@ final class HostIdentity: HostTrustStore {
 
     /// Private key lives in the login Keychain.
     private static func loadOrCreateKey() -> Curve25519.KeyAgreement.PrivateKey {
-        let data = KeychainKey.loadOrCreate(service: "com.creedants.c3.host-key", account: "x25519", label: "C3 host identity") {
+        let data = KeychainKey.loadOrCreate(service: "com.andrewklingelhofer.c3direct.host-key", account: "x25519", label: "C3 host identity") {
             Curve25519.KeyAgreement.PrivateKey().rawRepresentation
         }
         return (try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: data)) ?? Curve25519.KeyAgreement.PrivateKey()
@@ -175,7 +139,7 @@ final class HostIdentity: HostTrustStore {
 ///
 /// A new key is created *only* when none exists. Any other Keychain error (a denied access prompt after
 /// a re-signed build, a locked keychain) must never replace the stored key: that would unpair every phone
-/// and invalidate every relay ticket. In that case C3 retries, then runs this launch with a temporary
+/// on the Mac. In that case C3 retries, then runs this launch with a temporary
 /// key and leaves the real one alone, so the next launch picks it up again.
 enum KeychainKey {
     static func loadOrCreate(service: String, account: String, label: String, make: () -> Data) -> Data {

@@ -3,10 +3,6 @@ import Foundation
 import ScreenCaptureKit
 
 /// Captures one display with ScreenCaptureKit and hands frames to `onFrame`
-/// (WebRTC video source for live mode, JPEG encoder for glance mode).
-///
-/// ScreenCaptureKit only delivers frames when something on screen changes. For live WebRTC video
-/// the last frame is re-sent about once a second so a new viewer never sees a black screen.
 final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     struct Target {
         var displayID: CGDirectDisplayID
@@ -15,26 +11,14 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
         var pixelSize: CGSize
     }
 
-    private let repeatIdleFrames: Bool
-    #if DEBUG
-    private let synthetic = Synthetic()
-    private var syntheticFPS = 30
-    #endif
     /// Called on the capture queue with each new frame and its timestamp in nanoseconds.
     var onFrame: ((CVPixelBuffer, Int64) -> Void)?
     private let queue = DispatchQueue(label: "c3.capture", qos: .userInteractive)
     private var stream: SCStream?
-    private var lastBuffer: CVPixelBuffer?
-    private var lastFrameAt: UInt64 = 0
-    private var repeatTimer: DispatchSourceTimer?
     /// Bumped by stop(), so a start() that's still awaiting ScreenCaptureKit knows it was cancelled.
     private var generation = 0
     private let genLock = NSLock()
     var onStop: ((Error?) -> Void)?
-
-    init(repeatIdleFrames: Bool) {
-        self.repeatIdleFrames = repeatIdleFrames
-    }
 
     /// Starts capturing. Returns what is being captured so input can be mapped back onto it.
     func start(displayID requested: CGDirectDisplayID?, maxLongEdge: Int, maxFramerate: Int) async throws -> Target {
@@ -58,9 +42,6 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
         config.width = w
         config.height = h
         config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(max(1, maxFramerate)))
-        #if DEBUG
-        syntheticFPS = maxFramerate
-        #endif
         config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
         config.colorSpaceName = CGColorSpace.sRGB
         config.showsCursor = true
@@ -75,7 +56,6 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
         guard genLock.withLock({
             guard generation == gen, !Task.isCancelled else { return false }
             self.stream = stream
-            if repeatIdleFrames { startRepeatTimer() }
             return true
         }) else {
             try? await stream.stopCapture()
@@ -90,16 +70,10 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
     func stop() {
         let s = genLock.withLock {
             generation += 1
-            repeatTimer?.cancel()
-            repeatTimer = nil
             let active = stream
             stream = nil
             return active
         }
-        #if DEBUG
-        synthetic.stop()
-        #endif
-        queue.async { self.lastBuffer = nil }
         Task { try? await s?.stopCapture() }
     }
 
@@ -107,78 +81,10 @@ final class ScreenCapturer: NSObject, SCStreamOutput, SCStreamDelegate {
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .screen, sampleBuffer.isValid, let pixelBuffer = sampleBuffer.imageBuffer else { return }
-        #if DEBUG
-        if Synthetic.enabled { return synthetic.feed(pixelBuffer, fps: syntheticFPS) { [weak self] in self?.emit($0) } }
-        #endif
-        lastBuffer = pixelBuffer
-        emit(pixelBuffer)
+        onFrame?(pixelBuffer, Int64(DispatchTime.now().uptimeNanoseconds))
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
         onStop?(error)
     }
-
-    // MARK: Private
-
-    private func emit(_ pixelBuffer: CVPixelBuffer) {
-        let now = DispatchTime.now().uptimeNanoseconds
-        lastFrameAt = now
-        onFrame?(pixelBuffer, Int64(now))
-    }
-
-    private func startRepeatTimer() {
-        let t = DispatchSource.makeTimerSource(queue: queue)
-        t.schedule(deadline: .now() + .milliseconds(300), repeating: .milliseconds(500))
-        t.setEventHandler { [weak self] in
-            guard let self, let buf = self.lastBuffer else { return }
-            if DispatchTime.now().uptimeNanoseconds - self.lastFrameAt > 900_000_000 { self.emit(buf) }
-        }
-        t.resume()
-        repeatTimer = t
-    }
 }
-
-
-#if DEBUG
-/// Benchmark helper (OTONI_DEBUG_SYNTHETIC=1): takes the first real frame and scrolls it continuously at the
-/// requested frame rate, like scrolling a long page, so streaming can be measured without touching the screen.
-final class Synthetic {
-    static let enabled = ProcessInfo.processInfo.environment["OTONI_DEBUG_SYNTHETIC"] != nil
-    private var base: CIImage?
-    private var timer: DispatchSourceTimer?
-    private var pool: CVPixelBufferPool?
-    private let context = CIContext()
-    private var offset: CGFloat = 0
-    private let queue = DispatchQueue(label: "c3.synthetic")
-
-    func feed(_ first: CVPixelBuffer, fps: Int, emit: @escaping (CVPixelBuffer) -> Void) {
-        guard base == nil else { return }
-        let w = CVPixelBufferGetWidth(first), h = CVPixelBufferGetHeight(first)
-        base = CIImage(cvPixelBuffer: first)
-        let attrs: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey: w,
-                                      kCVPixelBufferHeightKey: h, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary]
-        CVPixelBufferPoolCreate(nil, nil, attrs as CFDictionary, &pool)
-        let t = DispatchSource.makeTimerSource(queue: queue)
-        t.schedule(deadline: .now(), repeating: .nanoseconds(1_000_000_000 / max(1, fps)))
-        t.setEventHandler { [weak self] in
-            guard let self, let base = self.base, let pool = self.pool else { return }
-            var out: CVPixelBuffer?
-            CVPixelBufferPoolCreatePixelBuffer(nil, pool, &out)
-            guard let out else { return }
-            self.offset = (self.offset + 6).truncatingRemainder(dividingBy: CGFloat(h))
-            let a = base.transformed(by: CGAffineTransform(translationX: 0, y: self.offset))
-            let b = base.transformed(by: CGAffineTransform(translationX: 0, y: self.offset - CGFloat(h)))
-            self.context.render(a.composited(over: b).cropped(to: base.extent), to: out)
-            emit(out)
-        }
-        t.resume()
-        timer = t
-    }
-
-    func stop() {
-        timer?.cancel()
-        timer = nil
-        base = nil
-    }
-}
-#endif

@@ -1,12 +1,3 @@
-// Copy to Local.xcconfig (gitignored) and fill in your own values.
-// The two targets append .ios and .mac. Leave iCloud disabled for QR-only development.
+// Copy to Local.xcconfig and set your own team and unique bundle prefix.
 DEVELOPMENT_TEAM =
-OTONI_BUNDLE_PREFIX = com.creedants.c3
-OTONI_ICLOUD_SUFFIX =
-OTONI_ICLOUD_ENABLED = NO
-// Your relay's host, without https:// (see server/README.md). Leave empty for LAN and Tailscale only.
-OTONI_RELAY_HOST =
-
-// Optional self-hosted sign-in. Supply the HTTPS hostname without a scheme.
-OTONI_ACCOUNT_HOST =
-OTONI_REQUIRE_ACCOUNT = NO
+OTONI_BUNDLE_PREFIX = com.andrewklingelhofer.c3direct

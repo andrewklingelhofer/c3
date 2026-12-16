@@ -1,14 +1,5 @@
-// Shared defaults: unsigned, QR-only pairing, no relay. For your own builds, copy Local.xcconfig.example
-// to Local.xcconfig (gitignored) and set your team, bundle prefix and relay there.
+// Override these signing defaults in the gitignored Local.xcconfig.
 DEVELOPMENT_TEAM =
-OTONI_BUNDLE_PREFIX = com.creedants.c3
-OTONI_ICLOUD_SUFFIX =
-OTONI_ICLOUD_ENABLED = NO
-// Host of the relay the Mac uses by default (e.g. c3-relay.<your-subdomain>.workers.dev). Empty = no relay.
-OTONI_RELAY_HOST =
-
-// Optional self-hosted sign-in. Supply the HTTPS hostname without a scheme.
-OTONI_ACCOUNT_HOST =
-OTONI_REQUIRE_ACCOUNT = NO
+OTONI_BUNDLE_PREFIX = com.andrewklingelhofer.c3direct
 
 #include? "Local.xcconfig"

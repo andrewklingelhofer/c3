@@ -5,20 +5,18 @@ import OtoniCore
 // MARK: - Main window (sidebar + grouped settings, like System Settings / Raycast)
 
 enum Pane: String, CaseIterable, Identifiable {
-    case home, settings, account
+    case home, settings
     var id: String { rawValue }
     var title: String {
         switch self {
         case .home: "Home"
         case .settings: "Settings"
-        case .account: "Account"
         }
     }
     var symbol: String {
         switch self {
         case .home: "house"
         case .settings: "gearshape"
-        case .account: "person.crop.circle"
         }
     }
 }
@@ -42,8 +40,7 @@ struct MainView: View {
             Group {
                 switch Pane(rawValue: paneRaw) ?? .home {
                 case .home: HomePane()
-                case .settings: SettingsPane(relay: host.relay)
-                case .account: AccountPane()
+                case .settings: SettingsPane()
                 }
             }
             .environmentObject(host)
@@ -111,48 +108,52 @@ private struct HomePane: View {
                 Section("Needs your OK") {
                     PermissionRow(title: "Screen Recording", detail: "Show this Mac on your iPhone", granted: host.permissions.screenRecording,
                                   action: host.requestScreenRecording)
-                    PermissionRow(title: "Accessibility", detail: "Let C3 press Skydive's buttons", granted: host.permissions.accessibility,
+                    PermissionRow(title: "Accessibility", detail: "Allow clicks and typing from your paired device", granted: host.permissions.accessibility,
                                   action: host.requestAccessibility)
                 }
             }
 
-            Section("Right now") {
-                LabeledContent("Skydive") { Text(skydiveText).foregroundStyle(Theme.secondaryText) }
-                LabeledContent("Voice") { Text(host.voiceStatus.active ? "Live into Skydive" : "Idle").foregroundStyle(Theme.secondaryText) }
-                if let last = host.skydiveState.lines.last {
-                    LabeledContent("Last reply") { Text(last).foregroundStyle(Theme.secondaryText).lineLimit(2).multilineTextAlignment(.trailing) }
+            Section("Direct connection") {
+                LabeledContent("Listener", value: host.listenerStatus)
+                if host.addresses.isEmpty {
+                    Text("Connect to Wi-Fi, Ethernet or Tailscale to create a code.")
+                }
+                ForEach(host.addresses, id: \.self) { address in
+                    LabeledContent(DirectRoute(address)?.rawValue ?? "Network", value: address)
                 }
             }
-
             Section("Pair an iPhone") {
                 HStack(alignment: .center, spacing: 20) {
-                    PhoneArt(qr: host.invite.flatMap { QRCode.image(for: $0.url.absoluteString, size: 360)?.cgImage(forProposedRect: nil, context: nil, hints: nil) },
-                             paired: false)
-                        .scaleEffect(0.62)
-                        .frame(width: 150, height: 150)
+                    if let invite = host.invite {
+                        PhoneArt(qr: QRCode.image(for: invite.url.absoluteString, size: 360)?.cgImage(forProposedRect: nil, context: nil, hints: nil),
+                                 paired: false)
+                            .scaleEffect(0.8)
+                            .frame(width: 196, height: 196)
+                    }
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Scan with C3 on your iPhone").font(.system(size: 14, weight: .semibold))
-                        if CloudDirectory.isEnabled {
-                            Text("iPhones on your iCloud account connect automatically.").font(.system(size: 12)).foregroundStyle(Theme.secondaryText)
+                        Text(host.invite == nil ? "Pair a device" : "Scan with C3 on your iPhone").font(.system(size: 14, weight: .semibold))
+                        Text("For access away from home, connect Tailscale on both devices before scanning.")
+                            .font(.callout).foregroundStyle(Theme.secondaryText)
+                        HStack {
+                            Button(host.invite == nil ? "Show Code" : "New Code") { host.createInvite() }
+                            if host.invite != nil { Button("Hide Code") { host.cancelInvite() } }
                         }
-                        Button("New Code") { host.createInvite() }.padding(.top, 2)
+                        .padding(.top, 2)
                     }
                     Spacer()
                 }
             }
 
-            if !host.pairedDevices.isEmpty || !host.cloudDevices.isEmpty {
+            if !host.pairedDevices.isEmpty {
                 Section("Devices") {
                     ForEach(host.pairedDevices) { d in
                         DeviceRow(name: d.name, connected: host.connectedDeviceId == d.id) { host.unpair(d.id) }
                     }
-                    ForEach(host.cloudDevices, id: \.deviceId) { d in
-                        DeviceRow(name: d.name, connected: host.connectedDeviceId == d.deviceId) { host.unpair(d.deviceId) }
-                    }
                 }
             }
         }
-        .onAppear { if host.invite == nil { host.createInvite() } }
+        .onAppear { if host.pairedDevices.isEmpty && host.invite == nil { host.createInvite() } }
+        .onDisappear { host.cancelInvite() }
     }
 
     private var headline: String {
@@ -161,16 +162,10 @@ private struct HomePane: View {
     }
 
     private var subline: String {
-        if host.connectedDevice != nil { return host.voiceStatus.active ? "Your voice is going to Skydive." : "Ready when you are." }
+        if host.connectedDevice != nil { return "This device can see and control your Mac." }
         return "Open C3 on your iPhone."
     }
 
-    private var skydiveText: String {
-        let s = host.skydiveState
-        if !s.installed { return "Not installed" }
-        if !s.running { return "Not running" }
-        return s.displayStatus
-    }
 }
 
 private struct PermissionRow: View {
@@ -214,32 +209,11 @@ private struct DeviceRow: View {
 
 private struct SettingsPane: View {
     @EnvironmentObject var host: HostController
-    @ObservedObject var relay: RelayClient
     @Environment(\.openWindow) private var openWindow
-    @AppStorage("voicePauseAfter") private var pauseAfter: Double = 0
-    @AppStorage("endSkydiveOnDisconnect") private var endOnDisconnect = true
-    @State private var relayDraft = ""
-    @State private var relayInvalid = false
 
     var body: some View {
         Form {
-            Section("Voice") {
-                Picker("Stop when nobody's talking", selection: $pauseAfter) {
-                    Text("Never").tag(0.0)
-                    Text("After 1 minute").tag(60.0)
-                    Text("After 3 minutes").tag(180.0)
-                    Text("After 10 minutes").tag(600.0)
-                }
-                Toggle("Stop Skydive when iPhone disconnects", isOn: $endOnDisconnect)
-                if !host.voiceReady {
-                    LabeledContent("C3 Microphone") { Button("Set Up") { host.setUpVoice() } }
-                }
-            }
-            Section("Skydive") {
-                LabeledContent("Shortcut") { ShortcutRecorder(shortcut: $host.skydiveShortcut) }
-            }
             Section("General") {
-                Toggle("Open C3 at login", isOn: $host.launchAtLogin)
                 Toggle("Keep this Mac awake", isOn: $host.keepAwake)
                 LabeledContent("Setup") {
                     Button("Run Setup Again") {
@@ -250,61 +224,13 @@ private struct SettingsPane: View {
                 }
             }
             Section("About C3") {
-                Text("C3 by Marcus Gibson")
+                Text("Direct edition based on C3 by Marcus Gibson")
                 Link("Based on Otoni by Ayush Goyal and the Otoni contributors", destination: URL(string: "https://github.com/ayush-goyal/otoni")!)
-                Link("MIT License", destination: URL(string: "https://github.com/creedants/c3/blob/main/LICENSE")!)
+                Link("MIT License", destination: URL(string: "https://github.com/andrewklingelhofer/c3/blob/main/LICENSE")!)
             }
-            Section("Network") {
-                LabeledContent("Anywhere (relay)") { Text(relayStatus).foregroundStyle(Theme.secondaryText) }
-                TextField("Relay URL", text: $relayDraft, prompt: Text("https://…workers.dev"))
-                    .onSubmit { relayInvalid = !relay.setBaseURL(relayDraft, restartIfRunning: host.servicesRunning) }
-                    .onAppear { relayDraft = relay.baseURL }
-                if relayInvalid {
-                    Text("That isn't a web address. Use https://…").font(.system(size: 11)).foregroundStyle(.red)
-                }
-            }
-        }
-    }
-
-    private var relayStatus: String {
-        switch relay.status {
-        case .online: "Online"
-        case .connecting: "Connecting…"
-        case .failed(let m): m
-        case .off: relay.isConfigured ? "Off" : "Not set up"
-        }
-    }
-}
-
-// MARK: - Account
-
-private struct AccountPane: View {
-    @ObservedObject private var account = AccountStore.shared
-
-    var body: some View {
-        Form {
-            if !AccountStore.isRequired {
-                Section {
-                    LabeledContent("Account") { Text("Not required in this build").foregroundStyle(Theme.secondaryText) }
-                }
-            } else { Section {
-                LabeledContent("Signed in as") { Text(account.email ?? "—").foregroundStyle(Theme.secondaryText).textSelection(.enabled) }
-                LabeledContent("Access") { Text(account.isApproved ? "Approved" : "On the waitlist").foregroundStyle(Theme.secondaryText) }
-                LabeledContent("") { Button("Sign Out") { Task { await account.signOut() } }.disabled(account.busy) }
-            } }
-            Section {
-                LabeledContent("Version") {
-                    Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–").foregroundStyle(Theme.secondaryText)
-                }
-                HStack(spacing: 16) {
-                    if let origin = AccountStore.origin {
-                        Link("Privacy", destination: origin.appendingPathComponent("privacy-policy"))
-                        Link("Terms", destination: origin.appendingPathComponent("terms-and-conditions"))
-                        Link("Support", destination: origin.appendingPathComponent("support"))
-                    }
-                }
-                .font(.system(size: 12))
-                .tint(Theme.sageDeep)
+            Section("Remote access") {
+                Text("Use the same local network, or connect both devices to Tailscale. If the Mac’s address changes, scan a new code.")
+                Text("After a restart, open C3 manually. Closing this window leaves C3 in the menu bar. Quit C3 to stop sharing.")
             }
         }
     }
@@ -316,30 +242,11 @@ struct MenuBarMenu: View {
     @EnvironmentObject var host: HostController
     @Environment(\.openWindow) private var openWindow
 
-    @ObservedObject private var account = AccountStore.shared
-
     var body: some View {
-        if !account.isApproved {
-            Text(account.email == nil ? "Not signed in" : "On the waitlist")
-            Button(account.email == nil ? "Sign In…" : "Check Again…") {
-                openWindow(id: "onboarding")
-                NSApp.activate()
-            }
-            Divider()
-            Button("Quit C3") { NSApp.terminate(nil) }.keyboardShortcut("q")
-        } else {
-            approvedMenu
-        }
-    }
-
-    @ViewBuilder private var approvedMenu: some View {
         Text(statusLine)
-        if host.skydiveState.running {
-            Text("Skydive: \(host.skydiveState.displayStatus)")
-        }
         Divider()
         Button("Open C3") { open(.home) }
-        Button("Pair iPhone…") { open(.home) }
+        Button("Pair iPhone…") { host.createInvite(); open(.home) }
         if host.connectedDevice != nil {
             Button("Disconnect iPhone") { host.disconnectAll() }
         }
@@ -351,7 +258,7 @@ struct MenuBarMenu: View {
     }
 
     private var statusLine: String {
-        if let d = host.connectedDevice { return host.voiceStatus.active ? "\(d) · voice live" : "\(d) connected" }
+        if let d = host.connectedDevice { return "\(d) connected" }
         return "Waiting for iPhone"
     }
 
@@ -359,15 +266,5 @@ struct MenuBarMenu: View {
         UserDefaults.standard.set(pane.rawValue, forKey: "mainPane")
         openWindow(id: "main")
         NSApp.activate()
-    }
-}
-
-extension SkydiveState {
-    /// Skydive's own turn label when it shows one, otherwise what its buttons imply.
-    var displayStatus: String {
-        if let status, !status.isEmpty { return status }
-        if isWorking { return "Working" }
-        if isListening { return "Listening" }
-        return "Ready"
     }
 }

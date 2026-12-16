@@ -1,73 +1,27 @@
-import AVFoundation
 import SwiftUI
 import OtoniCore
 
-/// Onboarding until a Mac is paired; then one screen: the Mac name, your Mac's screen in the middle,
-/// Skydive's words below it, and the voice bar at the bottom.
 struct HomeView: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage("onboardingComplete") private var onboardingComplete = false
-    @ObservedObject private var account = AccountStore.shared
-    @StateObject private var audio = SessionAudio()
     @State private var previewConnection: HostConnection?
-    /// A pairing link opened before the account was approved; used once it is.
-    @State private var pendingLink: URL?
-
-    /// Signed in and off the waitlist. Until then nothing runs: no connecting, no mic.
-    private var approved: Bool { AccountPreview.isApproved(account) }
-
-    private var showOnboarding: Bool {
-        if PreviewState.onboardingStep != nil { return true }
-        return !onboardingComplete && PreviewState.current == .off
-    }
 
     var body: some View {
         ZStack {
             Backdrop()
             Group {
-                if !approved {
-                    AccountGate()
-                } else if showOnboarding {
-                    OnboardingView(startStep: PreviewState.onboardingStep ?? 0) { onboardingComplete = true }
-                } else if PreviewState.current == .empty {
+                if PreviewState.current == .empty {
                     EmptyHome()
                 } else if let c = previewConnection ?? model.connection {
-                    SessionHome(connection: c, audio: audio)
-                        .id(c.host.id)
+                    SessionHome(connection: c)
+                        .id(ObjectIdentifier(c))
                 } else {
                     EmptyHome()
                 }
             }
             .transition(.opacity)
         }
-        .animation(.calm, value: approved)
-        .animation(.calm, value: showOnboarding)
         .animation(.calm, value: model.connection?.host.id)
-        .onChange(of: model.connection?.host.id) { _, id in
-            if id == nil { audio.sync(nil, active: true) }
-        }
-        .onAppear {
-            // People who paired before onboarding existed skip it.
-            if !model.hosts.isEmpty { onboardingComplete = true }
-        }
-        .onChange(of: approved) { _, ok in
-            if ok {
-                if let url = pendingLink {
-                    pendingLink = nil
-                    model.handle(url: url, confirm: true)
-                } else {
-                    model.connection?.resumeAfterSignIn()
-                    model.autoConnect()
-                }
-            } else {
-                // Signed out (or back on the waitlist): stop everything.
-                audio.sync(nil, active: false)
-                model.connection?.disconnect()
-            }
-        }
-        .onOpenURL { url in
-            if approved { model.handle(url: url, confirm: true) } else { pendingLink = url }
-        }
+        .onOpenURL { model.handle(url: $0, confirm: true) }
         .task {
             #if DEBUG
             if PreviewState.current.fakesSession, let h = PreviewState.fakeHost() {
@@ -83,11 +37,10 @@ struct HomeView: View {
 struct SessionHome: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject var connection: HostConnection
-    @ObservedObject var audio: SessionAudio
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    private enum Mode { case voice, trackpad, keys }
-    @State private var mode = Mode.voice
+    private enum Mode { case trackpad, keys }
+    @State private var mode = Mode.trackpad
     @State private var pointer = RemotePointer()
     @AppStorage("pointerSpeed") private var pointerSpeed = 1.0
     @State private var precision = false
@@ -107,45 +60,32 @@ struct SessionHome: View {
             StatusPill(connection: connection, pasteLink: $pasteLink, scanning: $scanning, preview: isPreview)
                 .padding(.horizontal, 20)
                 .padding(.top, 6)
-            ZStack {
-                screenCard
-                    .frame(maxHeight: .infinity, alignment: .center)
-                Captions(connection: connection, preview: isPreview)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 8)
-            }
+            screenCard
+                .frame(maxHeight: .infinity, alignment: .center)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             dock
         }
         .fullScreenCover(isPresented: $fullscreen, onDismiss: { byRotation = false }) {
-            FullscreenView(connection: connection, audio: audio, exitOnPortrait: byRotation)
+            FullscreenView(connection: connection, exitOnPortrait: byRotation)
                 .environmentObject(model)
         }
         .pairingLinkAlert(isPresented: $pasteLink, link: $link)
         .pairingScanner(isPresented: $scanning, model: model)
         .onAppear {
-            sync()
             if verticalSizeClass == .compact { enterByRotation() }
             if PreviewState.current == .fullscreen { fullscreen = true }
         }
         .onChange(of: connection.phase) { _, phase in
+            if phase == .streaming && verticalSizeClass == .compact { enterByRotation() }
             if phase != .streaming {
                 releaseDrag()
-                mode = .voice
+                mode = .trackpad
                 pointer = RemotePointer()
             }
-            sync()
-        }
-        .onChange(of: connection.voice) { _, v in
-            guard !isPreview else { return }
-            audio.voiceStatusChanged(v)
-            sync()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { releaseDrag() }
-            sync()
         }
         .onChange(of: verticalSizeClass) { _, c in
             // iPhone landscape = compact height: go full screen like a video player.
@@ -159,37 +99,26 @@ struct SessionHome: View {
         fullscreen = true
     }
 
-    private func sync() {
-        guard !isPreview else { return }
-        // Background or inactive: stop at once so no Skydive usage is wasted; resume when active.
-        audio.sync(connection, active: scenePhase == .active)
-    }
-
     // MARK: Remote controls
 
     private var dock: some View {
         VStack(spacing: 10) {
-            if canGoFullscreen && !audio.expanded && !PreviewState.current.expandedVoice {
-                HStack(spacing: 10) {
-                    Picker("Control mode", selection: $mode) {
-                        Text("Voice").tag(Mode.voice)
-                        Text("Trackpad").tag(Mode.trackpad)
-                        Text("Keys").tag(Mode.keys)
-                    }
-                    .pickerStyle(.segmented)
-                    if mode != .voice && connection.skydive?.isWorking == true {
-                        StopButton(connection: connection)
-                    }
+            if canGoFullscreen {
+                Picker("Control mode", selection: $mode) {
+                    Text("Trackpad").tag(Mode.trackpad)
+                    Text("Keys").tag(Mode.keys)
                 }
+                .pickerStyle(.segmented)
                 .padding(.horizontal, 18)
             }
-            if mode == .voice || audio.expanded || !canGoFullscreen {
-                ControlBar(connection: connection, audio: audio, preview: isPreview)
-            } else if connection.skydive?.isWorking == true {
-                Text("Stop Skydive to take control.")
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(Palette.ink)
-                    .padding(.vertical, 12)
+            if !canGoFullscreen {
+                Text(connection.host.pendingInviteId == nil
+                     ? "Keep C3 open on your Mac and connect to the same network or Tailscale."
+                     : "Approve the pairing request on your Mac. If the code expires, scan a new one.")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding()
             } else if mode == .trackpad {
                 trackpad
                     .overlay(alignment: leftHanded ? .topLeading : .topTrailing) {
@@ -220,10 +149,6 @@ struct SessionHome: View {
             Haptics.tap(.light)
         }
         .onChange(of: fullscreen) { _, open in if open { releaseDrag() } }
-        .onChange(of: audio.expanded) { _, live in if live { mode = .voice } }
-        .onChange(of: connection.skydive?.isWorking) { _, working in
-            if working == true { releaseDrag() }
-        }
         .onDisappear { releaseDrag() }
     }
 
@@ -286,7 +211,7 @@ struct SessionHome: View {
 
     /// The Mac screen's shape: the real stream's aspect when we know it, else 16:10.
     private var aspect: CGFloat {
-        if let s = connection.relayedVideoSize, s.width > 0, s.height > 0 { return s.width / s.height }
+        if let s = connection.videoSize, s.width > 0, s.height > 0 { return s.width / s.height }
         if let s = connection.glanceImage?.size, s.width > 0, s.height > 0 { return s.width / s.height }
         return 16.0 / 10.0
     }
@@ -299,13 +224,10 @@ struct SessionHome: View {
                 if isPreview {
                     FakeDesktop()
                 } else {
-                    RemoteScreenView(track: connection.videoTrack, image: connection.glanceImage,
-                                     sink: connection.media == .relayed ? connection.videoSink : nil,
-                                     sinkSize: connection.relayedVideoSize, interactive: false,
-                                     pointer: mode == .trackpad ? pointer : nil,
-                                     directFrameReady: { [token = connection.attempt] in
-                                         connection.directFrameReady(for: token)
-                                     })
+                    RemoteScreenView(image: connection.glanceImage,
+                                     sink: connection.media == .live ? connection.videoSink : nil,
+                                     sinkSize: connection.videoSize, interactive: false,
+                                     pointer: mode == .trackpad ? pointer : nil)
                         .id(connection.attempt)
                 }
             }
@@ -399,7 +321,6 @@ extension HostConnection {
         return notice
     }
 
-    /// One word: Live / Relay / Glance / Connecting / Offline.
     var shortState: String {
         switch phase {
         case .idle, .failed: "Offline"
@@ -407,7 +328,6 @@ extension HostConnection {
         case .streaming:
             switch media {
             case .glance: "Glance"
-            case .relayed: "Relay"
             default: "Live"
             }
         }
@@ -460,12 +380,6 @@ struct StatusPill: View {
     var body: some View {
         Menu {
             Section {
-                Button {
-                    Haptics.tap(.medium)
-                    connection.send(.skydive(.open))
-                } label: { Label("Open Skydive", systemImage: "sparkles") }
-            }
-            Section {
                 ForEach(model.hosts.sorted { $0.id == pinnedMac && $1.id != pinnedMac }) { h in
                     Button { model.select(h) } label: {
                         Label(h.name, systemImage: h.id == connection.host.id ? "checkmark" : "desktopcomputer")
@@ -486,15 +400,6 @@ struct StatusPill: View {
                 Button(role: .destructive) { model.forget(connection.host) } label: { Label("Forget This Mac", systemImage: "trash") }
             } header: {
                 Text([connection.statusText, connection.route].compactMap { $0 }.joined(separator: " · "))
-            }
-            if AccountStore.isRequired {
-                Section {
-                    Button { Task { await AccountStore.shared.signOut() } } label: {
-                        Label("Sign Out", systemImage: "rectangle.portrait.and.arrow.right")
-                    }
-                } header: {
-                    if let email = AccountStore.shared.email { Text(email) }
-                }
             }
         } label: {
             HStack(spacing: 8) {
@@ -523,106 +428,11 @@ struct StatusPill: View {
     }
 }
 
-// MARK: - Captions
-
-/// Transient captions: Skydive's latest words, calm, fading ~4 s after they stop changing.
-struct Captions: View {
-    @ObservedObject var connection: HostConnection
-    var preview = false
-
-    @State private var caption: String?
-
-    /// Skydive status strings: never shown as captions.
-    private static let statusLines: Set<String> = [
-        "talk or type", "listening…", "listening...", "listening", "control computer", "speak to skydive", "stop skydive",
-        "working", "working…", "connecting…", "starting voice…",
-    ]
-
-    private var latestCaption: String? {
-        (preview ? PreviewState.captions : (connection.skydive?.lines ?? []))
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .last { !$0.isEmpty && !Self.statusLines.contains($0.lowercased()) }
-    }
-
-    /// Skydive is working on the request (its status/buttons say so).
-    private var thinking: Bool {
-        preview ? PreviewState.current == .working : (connection.skydive?.isWorking == true)
-    }
-
-    var body: some View {
-        VStack(spacing: 12) {
-            if thinking {
-                // Like Skydive's own shimmering progress text: what it's doing, or "Thinking…".
-                ShimmerText(text: latestCaption ?? "Thinking…")
-                    .id("thinking-\(latestCaption ?? "")")
-                    .transition(.opacity)
-                    .accessibilityLabel("Skydive is working: \(latestCaption ?? "thinking")")
-            } else if let caption {
-                Text(caption)
-                    .font(.rounded(.title3, .medium))
-                    .foregroundStyle(Palette.ink)
-                    .id(caption)
-                    .transition(.opacity)
-                    .accessibilityLabel("Skydive: \(caption)")
-            }
-        }
-        .multilineTextAlignment(.center)
-        .lineLimit(3)
-        .frame(maxWidth: .infinity)
-        .animation(.calm, value: caption)
-        .animation(.calm, value: thinking)
-        .task(id: "\(latestCaption ?? "")|\(thinking)") {
-            caption = latestCaption
-            // Keep the answer up while Skydive is still working; fade it ~4 s after it settles.
-            guard caption != nil, !preview, !thinking else { return }
-            try? await Task.sleep(for: .seconds(4))
-            if !Task.isCancelled { caption = nil }
-        }
-    }
-}
-
-/// Gray text with a soft moving sheen, for "Skydive is thinking/working" (vs. solid text for its answer).
-struct ShimmerText: View {
-    var text: String
-    @State private var phase: CGFloat = -1
-
-    var body: some View {
-        let label = Text(text).font(.rounded(.title3, .medium))
-        label
-            .foregroundStyle(Palette.secondary.opacity(0.75))
-            .overlay {
-                GeometryReader { g in
-                    LinearGradient(colors: [.clear, Palette.ink.opacity(0.9), .clear], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: max(60, g.size.width * 0.45))
-                        .offset(x: phase * g.size.width)
-                }
-                .mask(label)
-                .allowsHitTesting(false)
-            }
-            .onAppear {
-                phase = -0.5
-                withAnimation(.linear(duration: 1.6).repeatForever(autoreverses: false)) { phase = 1.1 }
-            }
-    }
-}
-
-// MARK: - No Mac
-
-/// Shown after onboarding if every Mac was forgotten.
 struct EmptyHome: View {
     var body: some View {
         VStack(spacing: 0) {
-            ConnectStep(showsBrand: true)
+            ConnectStep()
                 .frame(maxHeight: .infinity)
-            if AccountStore.isRequired {
-                Button { Task { await AccountStore.shared.signOut() } } label: {
-                    Text("Sign out")
-                        .font(.subheadline)
-                        .foregroundStyle(Palette.secondary)
-                        .frame(minHeight: 44)
-                }
-                .padding(.top, 6)
-            }
         }
         .padding(.horizontal, 28)
         .padding(.bottom, 4)
@@ -645,7 +455,7 @@ private struct PairingLinkAlert: ViewModifier {
 
     func body(content: Content) -> some View {
         content.alert("Pairing link", isPresented: $isPresented) {
-            TextField("c3remote://pair?…", text: $link)
+            TextField("c3direct://pair?…", text: $link)
             Button("Pair") {
                 if let url = URL(string: link.trimmingCharacters(in: .whitespacesAndNewlines)) { model.handle(url: url) }
                 link = ""
@@ -680,12 +490,11 @@ struct FakeDesktop: View {
 private struct ConnectionDetails: View {
     @ObservedObject var connection: HostConnection
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("tailscaleOnly") private var tailscaleOnly = false
     @AppStorage("lowDataScreen") private var lowData = false
-    @AppStorage("directOnly") private var directOnly = false
-    @AppStorage("adaptiveRelay") private var adaptive = true
+    @AppStorage("adaptiveVideo") private var adaptive = true
     @AppStorage("pointerSpeed") private var speed = 1.0
     @AppStorage("leftHanded") private var leftHanded = false
-    @AppStorage("shortAudioPackets") private var shortAudio = false
 
     var body: some View {
         NavigationStack {
@@ -696,20 +505,12 @@ private struct ConnectionDetails: View {
                     if let ms = connection.roundTripMs { LabeledContent("Round trip", value: "\(ms) ms") }
                     if let ms = connection.authenticationMs { LabeledContent("Authenticated", value: "\(ms) ms") }
                     if let ms = connection.firstFrameMs { LabeledContent("First frame ready", value: "\(ms) ms") }
-                    if let ms = connection.fallbackMs { LabeledContent("Socket video requested", value: "\(ms) ms") }
                     if let note = connection.statusNotice { Text(note).font(.footnote) }
                 }
                 if let info = connection.hostInfo {
                     Section("Permissions") {
                         check("Mac screen", info.permissions.screenRecording, "Allow Screen Recording in Mac System Settings.")
                         check("Mac control", info.permissions.accessibility, "Allow Accessibility in Mac System Settings.")
-                        check("Mac microphone", connection.voice?.available == true, "Check C3 Microphone on the Mac.")
-                        let mic = AVAudioApplication.shared.recordPermission
-                        if mic == .undetermined {
-                            Text("Tap Talk to request microphone access.")
-                        } else {
-                            check("This microphone", mic == .granted, "Allow the microphone in iOS Settings.")
-                        }
                     }
                     if info.supportsDisplaySelection == true && info.displays.count > 1 {
                         Section("Display · reconnects when changed") {
@@ -735,10 +536,9 @@ private struct ConnectionDetails: View {
                     Text("Tap the scope on the trackpad for precise movement.").font(.footnote)
                 }
                 Section {
-                    Toggle("Direct Only", isOn: $directOnly)
-                    Toggle("20 ms voice packets", isOn: $shortAudio)
-                    Toggle("Low Data snapshots", isOn: $lowData)
-                    Toggle("Adaptive relay video", isOn: $adaptive).disabled(lowData)
+                    Toggle("Tailscale only", isOn: $tailscaleOnly)
+                    Toggle("JPEG snapshots", isOn: $lowData)
+                    Toggle("Adaptive video", isOn: $adaptive).disabled(lowData)
                     Button("Reconnect with these settings") {
                         dismiss()
                         connection.connect()
@@ -746,12 +546,12 @@ private struct ConnectionDetails: View {
                 } header: {
                     Text("Next connection")
                 } footer: {
-                    Text("Direct Only uses Wi-Fi or Tailscale and skips the tunnel and relay. Reconnecting ends the current microphone session.")
+                    Text("Tailscale only skips LAN addresses for all Macs. Turn on Tailscale on both devices before scanning the code. JPEG snapshots use a lower frame rate.")
                 }
                 Section("About C3") {
-                    Text("C3 by Marcus Gibson")
+                    Text("Direct edition based on C3 by Marcus Gibson")
                     Link("Based on Otoni by Ayush Goyal and the Otoni contributors", destination: URL(string: "https://github.com/ayush-goyal/otoni")!)
-                    Link("MIT License", destination: URL(string: "https://github.com/creedants/c3/blob/main/LICENSE")!)
+                    Link("MIT License", destination: URL(string: "https://github.com/andrewklingelhofer/c3/blob/main/LICENSE")!)
                 }
             }
             .navigationTitle("Connection & Controls")

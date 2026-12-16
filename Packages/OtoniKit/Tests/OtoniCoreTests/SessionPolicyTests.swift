@@ -2,36 +2,11 @@ import XCTest
 import OtoniCore
 
 final class SessionPolicyTests: XCTestCase {
-    func testSpeechDuringSettleStaysInOrder() {
-        var audio = VoicePreroll()
-        let id = audio.begin()
-        for i in 0..<100 { XCTAssertTrue(audio.hold(Data([UInt8(i)]))) }
-        XCTAssertEqual(audio.drain(id), (0..<100).map { Data([UInt8($0)]) })
-        XCTAssertFalse(audio.hold(Data([100])))
-        XCTAssertTrue(audio.drain(id).isEmpty)
-    }
-
-    func testStaleDrainAndByteLimit() {
-        var audio = VoicePreroll()
-        let old = audio.begin()
-        XCTAssertTrue(audio.hold(Data([0])))
-        audio.cancel()
-        let current = audio.begin()
-        XCTAssertTrue(audio.hold(Data([1])))
-        let full = Data(repeating: 2, count: 800_000)
-        XCTAssertTrue(audio.hold(full))
-        XCTAssertTrue(audio.drain(old).isEmpty)
-        XCTAssertEqual(audio.drain(current), [full])
-    }
-
-    func testBoundedRecoveryAndFallback() {
+    func testBoundedRecovery() {
         var policy = SessionPolicy()
         XCTAssertEqual((0..<6).compactMap { _ in policy.retryDelay() }, [0.15, 0.4, 0.9, 1.8, 3.6])
         policy.recovered()
         XCTAssertEqual(policy.retryDelay(), 0.15)
-        XCTAssertEqual(SessionPolicy.fallbackDelay(remote: false, hasOffer: false, connected: false), 0.7)
-        XCTAssertEqual(SessionPolicy.fallbackDelay(remote: true, hasOffer: true, connected: false), 0.7)
-        XCTAssertGreaterThan(SessionPolicy.fallbackDelay(remote: false, hasOffer: true, connected: false), 0.7)
     }
 
     func testMotionCoalescesAndFlushesAtEdges() {
@@ -45,7 +20,7 @@ final class SessionPolicyTests: XCTestCase {
     }
 
     func testPacingBacksOffAndRecoversWithinLimits() {
-        var pacing = RelayPacing(kbps: 2500, window: 6)
+        var pacing = VideoPacing(kbps: 2500, window: 6)
         for _ in 0..<30 { pacing.observe(milliseconds: 40, fps: 30) }
         XCTAssertEqual(pacing.window, 3)
         for _ in 0..<300 { pacing.observe(milliseconds: 210, fps: 30) }
@@ -56,6 +31,17 @@ final class SessionPolicyTests: XCTestCase {
 }
 
 extension SessionPolicyTests {
+    func testStreamLimits() {
+        XCTAssertTrue(GlanceRequest().isSupported)
+        XCTAssertTrue(GlanceRequest.socketVideo.isSupported)
+        XCTAssertFalse(GlanceRequest(maxFramesPerSecond: .infinity).isSupported)
+        XCTAssertFalse(GlanceRequest(maxFramesPerSecond: -1).isSupported)
+        XCTAssertFalse(GlanceRequest(maxLongEdge: 0).isSupported)
+        XCTAssertFalse(GlanceRequest(jpegQuality: .nan).isSupported)
+        XCTAssertFalse(GlanceRequest(window: 0).isSupported)
+        XCTAssertFalse(GlanceRequest(bitrateKbps: Int.max).isSupported)
+    }
+
     func testOldAndNewMediaRequestsAreCompatible() throws {
         let old = Data(#"{"maxLongEdge":1600,"maxFramesPerSecond":4,"jpegQuality":0.5}"#.utf8)
         let decoded = try JSONDecoder().decode(GlanceRequest.self, from: old)

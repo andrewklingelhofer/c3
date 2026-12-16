@@ -1,45 +1,5 @@
 import Foundation
 
-/// Retain the beginning of a voice turn until the virtual input is ready.
-/// Only the matching turn may drain its buffer. The cap is in bytes so
-/// changing packet duration does not change the time limit (25 s at 16 kHz).
-public struct VoicePreroll {
-    private var pending: ArraySlice<Data> = []
-    private var bytes = 0
-    private var turn: UUID?
-    public init() {}
-
-    public mutating func begin() -> UUID {
-        cancel()
-        let id = UUID()
-        turn = id
-        return id
-    }
-
-    public func isHolding(_ id: UUID) -> Bool { turn == id }
-
-    public mutating func hold(_ data: Data) -> Bool {
-        guard turn != nil else { return false }
-        guard !data.isEmpty else { return true }
-        pending.append(data)
-        bytes += data.count
-        while bytes > 800_000 { bytes -= pending.removeFirst().count }
-        return true
-    }
-
-    public mutating func drain(_ id: UUID) -> [Data] {
-        guard isHolding(id) else { return [] }
-        defer { cancel() }
-        return Array(pending)
-    }
-
-    public mutating func cancel() {
-        turn = nil
-        pending = []
-        bytes = 0
-    }
-}
-
 public struct SessionPolicy {
     public init() {}
     public private(set) var retries = 0
@@ -54,11 +14,6 @@ public struct SessionPolicy {
         return delays[retries]
     }
 
-    /// Give an active local negotiation more time than a silent or remote one.
-    public static func fallbackDelay(remote: Bool, hasOffer: Bool, connected: Bool) -> Double {
-        if connected { return 2.5 }
-        return remote || !hasOffer ? 0.7 : 2.0
-    }
 }
 
 /// Coalesce only adjacent motion. Button edges and all other events are barriers.
@@ -92,9 +47,9 @@ public struct MotionBatch {
     }
 }
 
-/// Conservative relay pacing. Use a filtered ACK time and hysteresis, leaving
+/// Conservative video pacing. Use a filtered ACK time and hysteresis, leaving
 /// the requested bitrate and frame window as hard upper bounds.
-public struct RelayPacing {
+public struct VideoPacing {
     public private(set) var kbps: Int
     public private(set) var window: Int
     private let ceiling: Int

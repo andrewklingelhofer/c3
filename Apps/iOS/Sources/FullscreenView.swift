@@ -2,13 +2,12 @@ import SwiftUI
 import OtoniCore
 
 /// Full-screen player, like a video app: black, the Mac's screen edge to edge (letterboxed),
-/// no status bar or home indicator. Controls (close, status, a small voice pill) fade out after 3 s
-/// and come back on tap. Voice and Stop stay available while in use. Touch control works throughout (tap = click, etc.).
+/// no status bar or home indicator. Controls (close and status) fade out after 3 s
+/// and come back on tap. Touch control works throughout (tap = click, etc.).
 /// Rotating back to portrait exits when it was entered by rotating to landscape.
 struct FullscreenView: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject var connection: HostConnection
-    @ObservedObject var audio: SessionAudio
     var exitOnPortrait = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -16,7 +15,7 @@ struct FullscreenView: View {
     @State private var hideTask: Task<Void, Never>?
 
     private var preview: Bool { connection.host.id == "preview" }
-    private var status: String { preview ? "Live · 60 fps · 18 ms" : connection.statusText }
+    private var status: String { preview ? "Live · 30 fps · 18 ms" : connection.statusText }
 
     var body: some View {
         ZStack {
@@ -24,9 +23,9 @@ struct FullscreenView: View {
 
             Group {
                 ZStack {
-                    RemoteScreenView(track: connection.videoTrack, image: connection.glanceImage,
-                                     sink: connection.media == .relayed ? connection.videoSink : nil,
-                                     sinkSize: connection.relayedVideoSize, interactive: connection.phase == .streaming && connection.skydive?.isWorking != true,
+                    RemoteScreenView(image: connection.glanceImage,
+                                     sink: connection.media == .live ? connection.videoSink : nil,
+                                     sinkSize: connection.videoSize, interactive: connection.phase == .streaming,
                                      send: { connection.send($0) })
                     if preview {
                         // DEBUG preview: a stand-in picture over the real (empty) touch surface.
@@ -38,7 +37,7 @@ struct FullscreenView: View {
             .ignoresSafeArea()
             .simultaneousGesture(TapGesture().onEnded { showChrome() })
 
-            if chrome || audio.expanded || connection.skydive?.isWorking == true {
+            if chrome {
                 controls.transition(.opacity)
             }
         }
@@ -46,9 +45,6 @@ struct FullscreenView: View {
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .onAppear(perform: showChrome)
-        .onChange(of: audio.expanded) { _, _ in showChrome() }
-        .onChange(of: audio.voiceError) { _, _ in showChrome() }
-        .onChange(of: connection.skydive?.isWorking) { _, _ in showChrome() }
         .onDisappear { hideTask?.cancel() }
         .onChange(of: verticalSizeClass) { _, c in
             if c == .regular, exitOnPortrait { dismiss() }
@@ -95,9 +91,6 @@ struct FullscreenView: View {
             Spacer(minLength: 0)
                 .allowsHitTesting(false)
 
-            ControlBar(connection: connection, audio: audio, preview: preview, compact: true)
-                .frame(maxWidth: 560)
-                .simultaneousGesture(TapGesture().onEnded { showChrome() })
         }
     }
 
