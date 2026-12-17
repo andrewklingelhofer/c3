@@ -17,6 +17,9 @@ struct RemoteScreenView: UIViewRepresentable {
     var sinkSize: CGSize? = nil
     var interactive: Bool
     var pointer: RemotePointer? = nil
+    /// Magnification of the picture when it isn't `interactive` (set by pinching the trackpad).
+    /// The zoomed view follows the pointer.
+    var zoom: CGFloat = 1
     var send: (InputEvent) -> Void = { _ in }
 
     func makeUIView(context: Context) -> RemoteScreenUIView { RemoteScreenUIView() }
@@ -25,6 +28,7 @@ struct RemoteScreenView: UIViewRepresentable {
         v.send = send
         v.pointer = pointer
         v.interactive = interactive
+        v.viewZoom = zoom
         v.setImage(image)
         v.setSink(sink, size: sinkSize)
     }
@@ -42,7 +46,12 @@ final class RemoteScreenUIView: UIView, UIScrollViewDelegate, UIGestureRecognize
             gestures.forEach { $0.isEnabled = interactive }
             scroll.pinchGestureRecognizer?.isEnabled = interactive
             scroll.panGestureRecognizer.isEnabled = interactive
-            if !interactive { scroll.zoomScale = 1 }
+            if !interactive {
+                scroll.zoomScale = 1
+                applyViewZoom()
+            } else {
+                pointerRing.transform = .identity
+            }
         }
     }
 
@@ -57,9 +66,57 @@ final class RemoteScreenUIView: UIView, UIScrollViewDelegate, UIGestureRecognize
     private func updatePointer() {
         pointerRing.isHidden = pointer == nil
         guard let pointer else { return }
+        focus = CGPoint(x: CGFloat(pointer.x), y: CGFloat(pointer.y))
         pointerRing.center = CGPoint(x: CGFloat(pointer.x) * content.bounds.width,
                                      y: CGFloat(pointer.y) * content.bounds.height)
         pointerRing.backgroundColor = UIColor.black.withAlphaComponent(pointer.dragging ? 0.65 : 0.25)
+        followFocus()
+    }
+
+    // MARK: Zoom from the trackpad
+
+    /// Where the Mac pointer last was, normalized. The zoomed view keeps this spot on screen.
+    private var focus = CGPoint(x: 0.5, y: 0.5)
+    var viewZoom: CGFloat = 1 {
+        didSet {
+            guard viewZoom != oldValue, !interactive else { return }
+            applyViewZoom()
+        }
+    }
+
+    /// Zooms around the pointer: the spot under it stays where it is on the phone.
+    private func applyViewZoom() {
+        let target = min(scroll.maximumZoomScale, max(scroll.minimumZoomScale, viewZoom))
+        let before = CGPoint(x: focus.x * content.frame.width - scroll.contentOffset.x,
+                             y: focus.y * content.frame.height - scroll.contentOffset.y)
+        scroll.zoomScale = target
+        centerContent()
+        if target > scroll.minimumZoomScale + 0.001 {
+            scroll.contentOffset = clamped(CGPoint(x: focus.x * content.frame.width - before.x,
+                                                   y: focus.y * content.frame.height - before.y))
+        }
+        // Keep the pointer ring the same size on the phone.
+        pointerRing.transform = CGAffineTransform(scaleX: 1 / target, y: 1 / target)
+        followFocus()
+    }
+
+    /// Pans the zoomed view just enough to keep the pointer away from its edges.
+    private func followFocus() {
+        guard !interactive, scroll.zoomScale > scroll.minimumZoomScale + 0.001, bounds.width > 0 else { return }
+        let p = CGPoint(x: focus.x * content.frame.width, y: focus.y * content.frame.height)
+        let margin = CGSize(width: bounds.width * 0.2, height: bounds.height * 0.2)
+        var offset = scroll.contentOffset
+        offset.x = min(max(offset.x, p.x - bounds.width + margin.width), p.x - margin.width)
+        offset.y = min(max(offset.y, p.y - bounds.height + margin.height), p.y - margin.height)
+        offset = clamped(offset)
+        if offset != scroll.contentOffset { scroll.contentOffset = offset }
+    }
+
+    private func clamped(_ offset: CGPoint) -> CGPoint {
+        let inset = scroll.contentInset
+        let maxX = max(-inset.left, content.frame.width - bounds.width)
+        let maxY = max(-inset.top, content.frame.height - bounds.height)
+        return CGPoint(x: min(max(offset.x, -inset.left), maxX), y: min(max(offset.y, -inset.top), maxY))
     }
 
     private let imageView = UIImageView()
@@ -162,6 +219,7 @@ final class RemoteScreenUIView: UIView, UIScrollViewDelegate, UIGestureRecognize
         scroll.contentSize = fit
         scroll.zoomScale = zoom
         centerContent()
+        followFocus()
     }
 
     private func centerContent() {
@@ -256,6 +314,10 @@ struct TrackpadSurface: UIViewRepresentable {
     var scroll: (CGPoint, Bool) -> Void
     var click: (MouseButton) -> Void
     var drag: (Bool) -> Void
+    /// The refresh rate of the screen this pad is on now (the Duo's two screens can differ).
+    var refreshRate: (Int) -> Void = { _ in }
+    /// Pinch: the change in scale since the last call (1.1 = 10% larger).
+    var zoom: (CGFloat) -> Void = { _ in }
 
     func makeUIView(context: Context) -> Pad {
         let view = Pad(frame: .zero)
@@ -265,10 +327,14 @@ struct TrackpadSurface: UIViewRepresentable {
 
     func updateUIView(_ view: Pad, context: Context) { view.input = self }
 
-    final class Pad: UIView {
+    final class Pad: UIView, UIGestureRecognizerDelegate {
         var input: TrackpadSurface?
         private var previous = CGPoint.zero
         private var scrolling = false
+        /// What the current two-finger gesture turned out to be, so a pinch doesn't also scroll the Mac.
+        private enum TwoFinger { case undecided, scroll, pinch }
+        private var twoFinger = TwoFinger.undecided
+        private var scrolled: CGFloat = 0
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -283,11 +349,43 @@ struct TrackpadSurface: UIViewRepresentable {
             hold.minimumPressDuration = 0.35
             addGestureRecognizer(tap)
             addGestureRecognizer(right)
+            let pinch = UIPinchGestureRecognizer(target: self, action: #selector(onPinch(_:)))
+            pinch.delegate = self
+            pan.delegate = self
             addGestureRecognizer(pan)
             addGestureRecognizer(hold)
+            addGestureRecognizer(pinch)
+        }
+
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            (g is UIPinchGestureRecognizer && other is UIPanGestureRecognizer) || (g is UIPanGestureRecognizer && other is UIPinchGestureRecognizer)
+        }
+
+        @objc private func onPinch(_ g: UIPinchGestureRecognizer) {
+            switch g.state {
+            case .began:
+                twoFinger = .undecided
+                scrolled = 0
+            case .changed:
+                // Fingers that moved apart or together by 8% before travelling far are pinching.
+                if twoFinger == .undecided, abs(g.scale - 1) > 0.08 {
+                    twoFinger = .pinch
+                    g.scale = 1
+                }
+                guard twoFinger == .pinch else { return }
+                input?.zoom(g.scale)
+                g.scale = 1
+            default:
+                twoFinger = .undecided
+            }
         }
 
         required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if let screen = window?.windowScene?.screen { input?.refreshRate(screen.maximumFramesPerSecond) }
+        }
 
         @objc private func click(_ g: UITapGestureRecognizer) {
             input?.click(g.numberOfTouchesRequired == 2 ? .right : .left)
@@ -299,6 +397,11 @@ struct TrackpadSurface: UIViewRepresentable {
             g.setTranslation(.zero, in: self)
             if g.state == .began { scrolling = false }
             if g.numberOfTouches == 2 {
+                if twoFinger == .undecided {
+                    scrolled += abs(delta.x) + abs(delta.y)
+                    if scrolled > 24 { twoFinger = .scroll }
+                }
+                guard twoFinger != .pinch else { return }
                 input?.scroll(delta, !scrolling)
                 scrolling = true
             } else if !scrolling {

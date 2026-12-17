@@ -1,20 +1,28 @@
 import SwiftUI
 
-/// C3 graphite and mint palette.
+/// C3 graphite and mint palette. The app is dark: the names are roles (page, text, accent), kept from
+/// the original light theme.
 enum Palette {
-    static let cream = Color(hex: 0xF5F9FA)
-    static let mintWash = Color(hex: 0xE6F8F4)
-    static let surface = Color.white.opacity(0.7)
-    static let surface2 = Color(hex: 0xE9F0F2)
-    static let ink = Color(hex: 0x102231)
-    static let secondary = Color(hex: 0x526570)
-    static let sage = Color(hex: 0x438D86)
-    static let sageDeep = Color(hex: 0x14675F)
-    static let mint = Color(hex: 0xA4EADD)
+    /// Page background.
+    static let cream = Color(hex: 0x0D1317)
+    /// Faint mint at the bottom of the page.
+    static let mintWash = Color(hex: 0x0F201F)
+    static let surface = Color.white.opacity(0.08)
+    static let surface2 = Color(hex: 0x1B252B)
+    /// Primary text.
+    static let ink = Color(hex: 0xEAF2F4)
+    static let secondary = Color(hex: 0x95A7B0)
+    static let sage = Color(hex: 0x5FB3AA)
+    /// Accent: tint, links and filled buttons with white text.
+    static let sageDeep = Color(hex: 0x35A99B)
+    /// Trackpad while dragging.
+    static let mint = Color(hex: 0x1F5A52)
     static let blue = Color(hex: 0x8CACC9)
     static let blueDeep = Color(hex: 0x496E91)
-    static let shadow = Color(hex: 0x728798)
+    static let shadow = Color.black
     static let terracotta = Color(hex: 0xC98B78)
+    /// Tint of glass controls.
+    static let glass = Color(hex: 0x1A242A)
 }
 
 extension Color {
@@ -35,16 +43,16 @@ extension Font {
 }
 
 extension View {
-    /// Light, cream-tinted Liquid Glass with a soft warm shadow.
+    /// Dark, graphite-tinted Liquid Glass with a soft shadow.
     /// `strength` is the tint opacity; raise it over dark content (full screen) so the glass stays cream.
-    func creamGlass<S: Shape>(in shape: S, tint: Color = .white, strength: Double = 0.55, interactive: Bool = false) -> some View {
+    func creamGlass<S: Shape>(in shape: S, tint: Color = Palette.glass, strength: Double = 0.55, interactive: Bool = false) -> some View {
         self
             .glassEffect(interactive ? .regular.tint(tint.opacity(strength)).interactive() : .regular.tint(tint.opacity(strength)), in: shape)
             .shadow(color: Palette.shadow.opacity(strength > 0.7 ? 0 : 0.22), radius: 14, y: 6)
     }
 }
 
-/// Soft cream → faint mint paper behind everything.
+/// Graphite → faint mint behind everything.
 struct Backdrop: View {
     var body: some View {
         LinearGradient(colors: [Palette.cream, Palette.cream, Palette.mintWash], startPoint: .top, endPoint: .bottom)

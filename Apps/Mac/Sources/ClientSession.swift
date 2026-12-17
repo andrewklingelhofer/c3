@@ -15,6 +15,9 @@ final class ClientSession: Identifiable {
     private var approval: PairingApproval?
     private let injector: InputInjector
     private let hostInfo: () -> HostInfo
+    private var micProblemSent = false
+    /// The phone asked for the Mac's sound. Kept across screen restarts.
+    private var wantsHostAudio = false
 
     private(set) var deviceId: String?
     private(set) var deviceName: String?
@@ -36,7 +39,7 @@ final class ClientSession: Identifiable {
         channel.onMessage = { [weak self] in self?.receive($0) }
         channel.onState = { [weak self] state in
             guard let self, case .closed = state else { return }
-            self.cancelApproval()
+            self.orphanApproval()
             self.stopMedia()
             self.onClosed?(self)
         }
@@ -75,12 +78,31 @@ final class ClientSession: Identifiable {
 
     private func askApproval(_ deviceName: String) {
         MainActor.assumeIsolated {
+            let handshake = handshake
             approval = PairingApproval(deviceName: deviceName) { [weak self] allowed in
-                guard let self else { return }
+                // Allowing trusts the device even if its connection is gone; it signs in when it reconnects.
+                let steps = handshake.approve(allowed)
+                guard let self, self.approval != nil else {
+                    Self.orphanedApproval = nil
+                    return
+                }
                 self.approval = nil
-                self.apply(self.handshake.approve(allowed))
+                self.apply(steps)
                 if allowed { self.dropIfUnauthenticated() }
             }
+        }
+    }
+
+    /// The prompt of a phone that disconnected while the Mac was still asking (iOS drops the socket as soon
+    /// as C3 leaves the foreground). Only the newest one is kept.
+    @MainActor private static var orphanedApproval: PairingApproval?
+
+    private func orphanApproval() {
+        guard let a = approval else { return }
+        approval = nil
+        MainActor.assumeIsolated {
+            Self.orphanedApproval?.cancel()
+            Self.orphanedApproval = a
         }
     }
 
@@ -123,6 +145,15 @@ final class ClientSession: Identifiable {
             glance?.requestKeyframe()
         case .input(let e):
             if case .ping(let t) = e { send(.hostEvent(.pong(sentAt: t))) } else if glance != nil { injector.handle(e) }
+        case .audio(let chunk):
+            guard chunk.isSupported else { return }
+            if let problem = MainActor.assumeIsolated({ MicSink.shared.play(chunk) }), !micProblemSent {
+                micProblemSent = true
+                send(.hostEvent(.notice(problem)))
+            }
+        case .hostAudio(let on):
+            wantsHostAudio = on
+            glance?.sendsAudio = on
         case .bye:
             channel.close()
         case .hostInfo, .frame, .video, .hostEvent:
@@ -154,6 +185,11 @@ final class ClientSession: Identifiable {
             guard let self, let g, self.glance === g else { return }
             self.send(.video(chunk))
         }
+        g.onAudio = { [weak self, weak g] chunk in
+            guard let self, let g, self.glance === g else { return }
+            self.send(.audio(chunk))
+        }
+        g.sendsAudio = wantsHostAudio
         injector.onNotice = { [weak self] text in DispatchQueue.main.async { self?.send(.hostEvent(.notice(text))) } }
         startup = Task { @MainActor in
             guard self.glance === g, !Task.isCancelled else { return }

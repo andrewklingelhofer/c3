@@ -109,6 +109,29 @@ public enum SessionMessage: Codable, Equatable, Sendable {
     case frameAck
     case input(InputEvent)
     case hostEvent(HostEvent)
+    /// Client -> host: live microphone audio, played into a virtual input device on the Mac.
+    /// Host -> client: the Mac's own sound, after the client asked for it with `hostAudio(true)`.
+    case audio(AudioChunk)
+    /// Client -> host: start or stop sending the Mac's sound.
+    case hostAudio(Bool)
+}
+
+/// Live audio in either direction: mono, 16-bit signed PCM, little-endian.
+public struct AudioChunk: Codable, Equatable, Sendable {
+    public static let sampleRate = 24_000
+    public var seq: Int
+    public var sampleRate: Int
+    public var pcm: Data
+    public init(seq: Int, sampleRate: Int = AudioChunk.sampleRate, pcm: Data) {
+        self.seq = seq
+        self.sampleRate = sampleRate
+        self.pcm = pcm
+    }
+
+    /// Check a chunk before handing its numbers to the audio engine: a known rate and at most 1 s of samples.
+    public var isSupported: Bool {
+        [16_000, 24_000, 48_000].contains(sampleRate) && !pcm.isEmpty && pcm.count % 2 == 0 && pcm.count <= sampleRate * 2
+    }
 }
 
 public struct GlanceRequest: Codable, Equatable, Sendable {
@@ -144,6 +167,10 @@ public struct GlanceRequest: Codable, Equatable, Sendable {
 
     /// Smooth screen over a direct socket: H.264, 30 fps, 6 frames in flight.
     public static let socketVideo = GlanceRequest(maxLongEdge: 1600, maxFramesPerSecond: 30, codec: .h264, window: 6, bitrateKbps: 2500)
+
+    /// Sharp text: the display's own pixels (up to 2560 on the long edge) at about three times the bitrate.
+    /// Uses about 1 MB a second, so it suits Wi-Fi more than cellular.
+    public static let sharpVideo = GlanceRequest(maxLongEdge: 2560, maxFramesPerSecond: 30, codec: .h264, window: 6, bitrateKbps: 8000)
 }
 
 /// One H.264 access unit in AVCC form (4-byte length-prefixed NAL units).

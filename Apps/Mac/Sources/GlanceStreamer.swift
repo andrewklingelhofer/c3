@@ -36,6 +36,15 @@ final class GlanceStreamer {
     var onFrame: ((GlanceFrame) -> Void)?
     var onVideo: ((VideoChunk) -> Void)?
     var onFailure: ((String) -> Void)?
+    /// The Mac's sound, only while `sendsAudio` is on.
+    var onAudio: ((AudioChunk) -> Void)?
+    private let audioLock = NSLock()
+    private var audioEnabled = false
+    private var audioSeq = 0
+    var sendsAudio: Bool {
+        get { audioLock.withLock { audioEnabled } }
+        set { audioLock.withLock { audioEnabled = newValue } }
+    }
 
     init(request: GlanceRequest) {
         self.request = request
@@ -58,6 +67,14 @@ final class GlanceStreamer {
                 self.dirty = true
                 self.pump()
             }
+        }
+        capturer.onAudio = { [weak self] pcm, rate in
+            guard let self, let seq = self.audioLock.withLock({ () -> Int? in
+                guard self.audioEnabled else { return nil }
+                self.audioSeq += 1
+                return self.audioSeq
+            }) else { return }
+            DispatchQueue.main.async { self.onAudio?(AudioChunk(seq: seq, sampleRate: rate, pcm: pcm)) }
         }
         let fps = max(1, Int(request.maxFramesPerSecond.rounded(.up)))
         let target = try await capturer.start(displayID: request.displayId, maxLongEdge: request.maxLongEdge, maxFramerate: fps)

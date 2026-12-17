@@ -35,6 +35,8 @@
 	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>Scan the QR code displayed by C3 on your Mac to pair this device. C3 does not record or upload camera video.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>When you turn the microphone on, C3 sends your voice to your paired Mac as live audio input. C3 does not record or store it.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>C3 connects to your Mac on your local network.</string>
 	<key>UIApplicationSceneManifest</key>

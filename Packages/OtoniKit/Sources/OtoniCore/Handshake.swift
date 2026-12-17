@@ -55,10 +55,7 @@ public final class HostHandshake {
             }
             guard h.nonce.count >= 16, !h.deviceId.isEmpty else { return finish(.init(reason: .badProof)) }
 
-            if let p = h.pairing {
-                guard let token = store.inviteToken(id: p.inviteId) else {
-                    return finish(.init(reason: .inviteExpired, message: "Pairing code expired. Show a new QR on the Mac."))
-                }
+            if let p = h.pairing, let token = store.inviteToken(id: p.inviteId) {
                 let expected = OtoniCrypto.pairingProof(token: token, clientPublicKey: p.clientPublicKey, deviceId: h.deviceId)
                 guard OtoniCrypto.equal(expected, p.proof) else { return finish(.init(reason: .badProof)) }
                 store.consumeInvite(id: p.inviteId)
@@ -69,7 +66,11 @@ public final class HostHandshake {
                 }
                 store.trust(deviceId: h.deviceId, deviceName: h.deviceName, publicKey: p.clientPublicKey)
                 pairedNow = true
+            } else if let p = h.pairing, store.publicKey(forDevice: h.deviceId) != p.clientPublicKey {
+                return finish(.init(reason: .inviteExpired, message: "Pairing code expired. Show a new QR on the Mac."))
             }
+            // A code that is used up is fine for a device the user already allowed (the phone lost its
+            // connection while the Mac was asking). The challenge below still makes it prove its key.
             return challenge(h)
 
         case .auth(let a):
