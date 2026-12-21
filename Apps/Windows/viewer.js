@@ -1,4 +1,5 @@
 import { streams } from './streams.mjs';
+import { shortcutCharacter } from './keys.mjs';
 
 export const $ = id => document.getElementById(id);
 const surface = $('screen');
@@ -282,6 +283,6 @@ surface.onkeydown = e => {
     return;
   }
   if (e.shiftKey) modifiers.push('shift');
-  const key = named ? { named: { _0: named } } : { character: { _0: e.key.toLowerCase() } };
+  const key = named ? { named: { _0: named } } : { character: { _0: shortcutCharacter(e) } };
   input({ key: { key, modifiers } });
 };

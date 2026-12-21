@@ -7,6 +7,7 @@ const { join } = require('node:path');
 const { createInterface } = require('node:readline');
 const { parseInvite, route, newIdentity, handshake } = require('../protocol');
 const { streams } = require('../streams.mjs');
+const { shortcutCharacter } = require('../keys.mjs');
 
 test('quality presets stay inside the v3 host limits', () => {
   for (const { request: r } of Object.values(streams)) {
@@ -23,6 +24,18 @@ test('quality presets stay inside the v3 host limits', () => {
 
 const key = 'A'.repeat(43);
 const link = 'c3direct://pair?v=3&id=mac&n=Test+Mac&k=' + key + '&i=once&t=' + key + '&p=7420&a=10.0.0.1';
+
+test('a shortcut with Shift sends the key, not the symbol it types', () => {
+  const character = (key, code, shiftKey = true) => shortcutCharacter({ key, code, shiftKey });
+  assert.equal(character('!', 'Digit1'), '1');
+  assert.equal(character(')', 'Digit0'), '0');
+  assert.equal(character('{', 'BracketLeft'), '[');
+  assert.equal(character('_', 'Minus'), '-');
+  assert.equal(character('A', 'KeyA'), 'a');
+  assert.equal(character('1', 'Digit1', false), '1');
+  // Letters follow the keyboard layout, not the key position.
+  assert.equal(character('A', 'KeyQ'), 'a');
+});
 
 test('exact v3 fields, private addresses and fixed port only', () => {
   assert.equal(parseInvite(link).host.name, 'Test+Mac');
