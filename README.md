@@ -10,7 +10,7 @@ The upstream `web/` and `server/` projects and their CI are separate. None of th
 
 If C3 Direct is already running on your Mac, keep using that build. Otherwise follow steps 1–3 under [Apple setup](#apple-setup). The PC connects directly to the Mac on the same private network or through Tailscale. Only one client can connect at a time. Connecting the PC disconnects an active iPhone or iPad.
 
-1. [Download the Windows x64 preview](https://github.com/andrewklingelhofer/c3/releases/download/windows-v0.1.2/C3-Windows-x64.zip), extract the entire ZIP and open **C3.exe** in the extracted folder. This build is unsigned. For a source build, see [Build the Windows viewer](#build-the-windows-viewer).
+1. [Download the Windows x64 preview](https://github.com/andrewklingelhofer/c3/releases/download/windows-v0.1.3/C3-Windows-x64.zip), extract the entire ZIP and open **C3.exe** in the extracted folder. This build is unsigned. For a source build, see [Build the Windows viewer](#build-the-windows-viewer).
 2. On the Mac, open **Home** and click **Show Code** if needed. The existing **Pair an iPhone** code works for Windows too. Leave it visible while pairing.
 3. On the PC choose **Scan with camera**, or privately transfer a cropped screenshot and choose **Open QR image**. Keep the code private and delete any copies after pairing. If you have the decoded `c3direct://` link, you can paste it under **Use a pairing link**.
 4. Verify the PC name and approve the request on your Mac. On subsequent launches, click **Connect** beside the saved Mac. Select **Tailscale only** before connecting to skip LAN addresses. Pair again if addresses change.
