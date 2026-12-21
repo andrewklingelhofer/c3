@@ -1,14 +1,40 @@
 # C3 · Direct edition
 
-Control your Mac from an iPhone or iPad. Use the same local network at home or **Tailscale over cellular or Wi-Fi** when away. Both apps build from source using Apple frameworks and the local OtoniCore package.
+View and control your Mac from an iPhone, iPad or [Windows PC](#windows-viewer). Use the same local network at home or **Tailscale over cellular or Wi-Fi** when away. The Apple apps use the local OtoniCore package. The Windows viewer uses Electron and the same direct protocol.
 
 This is an independent fork of [C3 by Marcus Gibson](https://github.com/creedants/c3), based on [Otoni by Ayush Goyal and contributors](https://github.com/ayush-goyal/otoni). It keeps screen sharing, trackpad, keyboard, direct touch and display switching. It removes AI and voice integration, C3 accounts, iCloud pairing, public tunnels, C3 relays, external STUN servers and the precompiled WebRTC dependency. C3 does not register itself to launch at login.
 
-The upstream `web/` and `server/` projects and their CI are separate. Neither app builds, launches or connects to them. You do not need Node.js or a hosted service.
+The upstream `web/` and `server/` projects and their CI are separate. None of the apps connects to them. Only building the Windows viewer requires Node.js.
 
-## Build and pair
+## Windows viewer
 
-Use macOS 26 or later, Xcode 26 or later, and an iPhone or iPad running iOS or iPadOS 26 or later. Build **both apps from this fork**. They use a separate pairing scheme, protocol version and Keychain entries. Existing C3 and Otoni pairings do not carry over.
+If C3 Direct is already running on your Mac, keep using that build. Otherwise follow steps 1–3 under [Apple setup](#apple-setup). The PC connects directly to the Mac on the same private network or through Tailscale. Only one client can connect at a time. Connecting the PC disconnects an active iPhone or iPad.
+
+1. [Download the Windows x64 preview](https://github.com/andrewklingelhofer/c3/releases/download/windows-v0.1.0/C3-Windows-x64.zip), extract the entire ZIP and open **C3.exe** in the extracted folder. This build is unsigned. For a source build, see [Build the Windows viewer](#build-the-windows-viewer).
+2. On the Mac, open **Home** and click **Show Code** if needed. The existing **Pair an iPhone** code works for Windows too. Leave it visible while pairing.
+3. On the PC choose **Scan with camera**, or privately transfer a cropped screenshot and choose **Open QR image**. Keep the code private and delete any copies after pairing. If you have the decoded `c3direct://` link, you can paste it under **Use a pairing link**.
+4. Verify the PC name and approve the request on your Mac. On subsequent launches, click **Connect** beside the saved Mac. Select **Tailscale only** before connecting to skip LAN addresses. Pair again if addresses change.
+
+The viewer opens in view-only mode. Select a display or press **F11** for full screen. If H.264 decoding fails, the viewer switches to JPEG. You can also choose JPEG before connecting. To click, drag, scroll or type, enable **Control** and focus the screen. Ctrl maps to Command and Alt maps to Option. Ctrl+V uses the Mac’s clipboard. Windows audio and microphone forwarding are not implemented.
+
+The Control toggle is local. Pairing gives the PC permission to control the Mac. Windows stores the client identity and authenticated Mac records in an encrypted Electron safeStorage profile. **Forget** clears a saved Mac on this PC. To revoke access, use **Remove** on the Mac.
+
+### Build the Windows viewer
+
+From the repository root with Node.js 24 and npm, run the following on Windows or macOS.
+
+```sh
+cd Apps/Windows
+npm ci
+npm test
+npm run package
+```
+
+Distribute the entire `Apps/Windows/dist/C3-win32-x64` folder. The build is unsigned. Use `npm start` for development. On macOS with Xcode, the tests also compile the Swift host handshake and exercise first pairing, reconnect, encrypted frames, acknowledgements and input without capturing the desktop.
+
+## Apple setup
+
+Use macOS 26 or later and Xcode 26 or later. For the mobile client, use an iPhone or iPad running iOS or iPadOS 26 or later. Build the host and client from this fork. They use a separate pairing scheme, protocol version and Keychain entries. Existing C3 and Otoni pairings do not carry over.
 
 ```sh
 git clone https://github.com/andrewklingelhofer/c3.git
@@ -30,7 +56,7 @@ open C3.xcodeproj
 - Turn off Wi-Fi on the phone and test over cellular. Check that **Route** shows **Tailscale** and that you can move the pointer. If it fails, check the Mac's Tailscale address, firewall and tailnet access rules for TCP port 7420. Do not forward this port through your router.
 - If you added Tailscale after pairing or the Mac's address changed, scan a fresh code. The app stores numeric addresses and does not use DNS to discover replacements.
 
-## Controls
+## iPhone and iPad controls
 
 - **Trackpad** moves the pointer. Tap to click, hold and drag, scroll with two fingers or tap with two fingers to right-click. Tap the scope for precision.
 - **Keys** opens the keyboard and sends each key to the Mac as you type. Turn off **Send keys as you type** in the sliders menu to send a line at a time with **Type**. Hold a shortcut to pin it. Use the sliders menu to forward a hardware keyboard while the control has focus. ⌘V pastes the Mac’s existing clipboard contents. C3 does not read or sync the clipboard.

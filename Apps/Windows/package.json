@@ -1,0 +1,26 @@
+{
+  "name": "c3-direct",
+  "productName": "C3",
+  "version": "0.1.0",
+  "description": "View and control a C3 Mac from Windows",
+  "private": true,
+  "license": "MIT",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/protocol.test.js",
+    "package": "electron-packager . C3 --platform=win32 --arch=x64 --icon=C3.ico --out=dist --overwrite --asar --ignore=/test --ignore=/C3.ico --extra-resource=../../LICENSE",
+    "prepare": "node -e \"require('node:fs').copyFileSync('../Shared/Art/brand-mark.png','brand-mark.png')\"",
+    "prepackage": "png-to-ico brand-mark.png > C3.ico"
+  },
+  "dependencies": {
+    "@noble/ciphers": "2.5.0",
+    "jsqr": "1.4.0",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2",
+    "png-to-ico": "3.0.2"
+  }
+}
