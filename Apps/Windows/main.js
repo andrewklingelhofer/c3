@@ -63,7 +63,10 @@ function connect({ link, id, tailscaleOnly }) {
     return send('closed', 'This Mac’s key changed. Verify it and forget the old pairing before replacing it.');
   }
   const session = new Connection(async (type, data) => {
-    if (type === 'closed') connection = null;
+    if (type === 'closed') {
+      connection = null;
+      if (win.isFullScreen()) win.setFullScreen(false);
+    }
     if (type === 'connected' && target.pairing) {
       // Persist only after receiving authenticated hostInfo. Never store the invite.
       delete target.pairing;
@@ -93,6 +96,8 @@ async function start() {
     },
   });
   const contents = win.webContents;
+  win.on('enter-full-screen', () => send('fullscreen', true));
+  win.on('leave-full-screen', () => send('fullscreen', false));
   const local = frame => frame === contents.mainFrame && frame.url === pathToFileURL(page).href;
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));
   contents.on('will-navigate', e => e.preventDefault());

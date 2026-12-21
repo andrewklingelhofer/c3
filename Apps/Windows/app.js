@@ -118,6 +118,7 @@ c3.onEvent((type, data) => {
     case 'hosts': hosts(data); break;
     case 'status': pending(data); break;
     case 'connected': showViewer(data); break;
+    case 'fullscreen': setFullscreen(data); break;
     case 'message': receive(data); break;
     case 'closed': home(data); break;
   }

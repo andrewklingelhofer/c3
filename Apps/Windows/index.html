@@ -44,15 +44,23 @@
     </div>
   </main>
   <main id="remote" hidden>
-    <header>
-      <img src="brand-mark.png" width="30" height="30" alt="C3">
-      <strong id="name"></strong><span id="route"></span>
-      <select id="display" aria-label="Mac display"></select>
-      <select id="codec" aria-label="Stream format"><option value="h264">H.264</option><option value="jpeg">JPEG</option></select>
-      <label><input type="checkbox" id="control"> Control</label>
-      <button id="full" title="Toggle full screen (F11)" aria-label="Toggle full screen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg></button>
-      <button id="disconnect">Disconnect</button>
-    </header>
+    <div id="tools">
+      <button id="handle" aria-controls="toolbar" aria-expanded="false" aria-label="Show controls">
+        <svg viewBox="0 0 24 24"><path d="m5 9 7 6 7-6"/></svg>
+      </button>
+      <header id="toolbar">
+        <img src="brand-mark.png" width="30" height="30" alt="C3">
+        <strong id="name"></strong><span id="route"></span>
+        <select id="display" aria-label="Mac display"></select>
+        <select id="codec" aria-label="Stream format"><option value="h264">H.264</option><option value="jpeg">JPEG</option></select>
+        <label><input type="checkbox" id="control"> Control</label>
+        <button id="full" title="Enter full screen (F11)" aria-label="Enter full screen">
+          <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6"/></svg>
+        </button>
+        <button id="disconnect">Disconnect</button>
+      </header>
+    </div>
     <div id="stage">
       <canvas id="screen" tabindex="0" aria-label="Mac screen"></canvas>
       <div id="waiting">Waiting for the Mac’s screen…</div>

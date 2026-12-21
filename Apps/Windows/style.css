@@ -42,3 +42,22 @@ canvas:focus-visible { outline: 2px solid #a4eadd; outline-offset: -2px; }
 #waiting { z-index: 1; color: #a4eadd; }
 footer { font-size: 12px; color: #c4d5df; padding-block: 6px; }
 footer span:last-child { white-space: nowrap; }
+
+/* Keep the canvas at the same size while the controls slide over the picture. */
+#handle, #full svg:last-child { display: none; }
+#remote.fullscreen { grid-template-rows: 1fr; background: black; }
+.fullscreen footer, .fullscreen #full svg:first-child { display: none; }
+.fullscreen #full svg:last-child { display: block; }
+.fullscreen canvas:focus-visible { outline: none; }
+.fullscreen #tools { position: fixed; inset: 0 0 auto; z-index: 2; transform: translateY(-100%); }
+.fullscreen #tools:has(#handle[aria-expanded=true]) { transform: translateY(0); }
+.fullscreen #handle {
+  display: flex; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+  width: 64px; height: 22px; padding: 0; border: 1px solid #ffffff38; border-top: none;
+  border-radius: 0 0 12px 12px; background: #102231bd; color: #a4eadd; touch-action: none;
+}
+.fullscreen #handle:is(:hover, :focus-visible, :active), .fullscreen #handle[aria-expanded=true] { background: #102231; }
+#handle[aria-expanded=true] svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .fullscreen #tools:not(.dragging) { transition: transform 160ms ease-out; }
+}

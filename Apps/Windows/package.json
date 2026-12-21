@@ -1,7 +1,7 @@
 {
   "name": "c3-direct",
   "productName": "C3",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "View and control a C3 Mac from Windows",
   "private": true,
   "license": "MIT",

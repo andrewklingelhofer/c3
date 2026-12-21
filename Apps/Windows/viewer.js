@@ -135,6 +135,43 @@ function showViewer({ info, route }) {
   startStream();
 }
 
+const tools = $('tools');
+const handle = $('handle');
+
+function setToolbar(open) {
+  $('toolbar').inert = !open;
+  handle.ariaExpanded = String(open);
+  handle.title = handle.ariaLabel = open ? 'Hide controls' : 'Show controls';
+  if (!open) surface.focus();
+}
+
+// Use the native window events so F11, the button and OS exits stay in sync.
+function setFullscreen(active) {
+  $('remote').classList.toggle('fullscreen', active);
+  $('full').ariaLabel = active ? 'Exit full screen' : 'Enter full screen';
+  $('full').title = $('full').ariaLabel + ' (F11)';
+  setToolbar(!active);
+}
+
+// Capture keeps the entire pull gesture local, including release over the Mac.
+let pullStart;
+handle.onpointerdown = e => {
+  if (!e.isPrimary || e.button !== 0) return;
+  handle.setPointerCapture(e.pointerId);
+  pullStart = e.clientY - tools.getBoundingClientRect().top;
+  tools.classList.add('dragging');
+};
+handle.onpointermove = e => {
+  if (!handle.hasPointerCapture(e.pointerId)) return;
+  const y = Math.max(-tools.offsetHeight, Math.min(0, e.clientY - pullStart));
+  tools.style.transform = 'translateY(' + y + 'px)';
+};
+handle.onlostpointercapture = () => {
+  tools.classList.remove('dragging');
+  tools.style.transform = '';
+};
+handle.onclick = () => setToolbar($('toolbar').inert);
+
 $('display').onchange = $('codec').onchange = startStream;
 $('disconnect').onclick = () => c3.disconnect();
 $('full').onclick = () => { c3.fullscreen(); surface.focus(); };
