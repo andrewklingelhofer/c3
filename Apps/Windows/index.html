@@ -6,8 +6,7 @@
   <title>C3 Direct</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="node_modules/jsqr/dist/jsQR.js"></script>
-  <script defer src="viewer.js"></script>
-  <script defer src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </head>
 <body>
   <main id="home">
@@ -32,7 +31,7 @@
         </details>
         <div class="settings">
           <label><input type="checkbox" id="tailscale"> Tailscale only</label>
-          <label>Stream <select id="mode"><option value="h264">H.264</option><option value="jpeg">JPEG</option></select></label>
+          <label>Quality <select id="mode"></select></label>
         </div>
       </section>
       <div id="pending" hidden>
@@ -51,8 +50,9 @@
       <header id="toolbar">
         <img src="brand-mark.png" width="30" height="30" alt="C3">
         <strong id="name"></strong><span id="route"></span>
+        <span id="resolution" title="Received frame size"></span>
         <select id="display" aria-label="Mac display"></select>
-        <select id="codec" aria-label="Stream format"><option value="h264">H.264</option><option value="jpeg">JPEG</option></select>
+        <select id="codec" aria-label="Stream quality"></select>
         <label><input type="checkbox" id="control"> Control</label>
         <button id="full" title="Enter full screen (F11)" aria-label="Enter full screen">
           <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg>

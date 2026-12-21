@@ -10,14 +10,25 @@ The upstream `web/` and `server/` projects and their CI are separate. None of th
 
 If C3 Direct is already running on your Mac, keep using that build. Otherwise follow steps 1–3 under [Apple setup](#apple-setup). The PC connects directly to the Mac on the same private network or through Tailscale. Only one client can connect at a time. Connecting the PC disconnects an active iPhone or iPad.
 
-1. [Download the Windows x64 preview](https://github.com/andrewklingelhofer/c3/releases/download/windows-v0.1.1/C3-Windows-x64.zip), extract the entire ZIP and open **C3.exe** in the extracted folder. This build is unsigned. For a source build, see [Build the Windows viewer](#build-the-windows-viewer).
+1. [Download the Windows x64 preview](https://github.com/andrewklingelhofer/c3/releases/download/windows-v0.1.2/C3-Windows-x64.zip), extract the entire ZIP and open **C3.exe** in the extracted folder. This build is unsigned. For a source build, see [Build the Windows viewer](#build-the-windows-viewer).
 2. On the Mac, open **Home** and click **Show Code** if needed. The existing **Pair an iPhone** code works for Windows too. Leave it visible while pairing.
 3. On the PC choose **Scan with camera**, or privately transfer a cropped screenshot and choose **Open QR image**. Keep the code private and delete any copies after pairing. If you have the decoded `c3direct://` link, you can paste it under **Use a pairing link**.
 4. Verify the PC name and approve the request on your Mac. On subsequent launches, click **Connect** beside the saved Mac. Select **Tailscale only** before connecting to skip LAN addresses. Pair again if addresses change.
 
 Press **F11** or click the full-screen button to hide both bars. Click or pull down the small tab at the top center to show the controls over the picture. Click it again or drag it up to hide them. Press **F11** again to leave full screen. The viewer preserves the Mac display’s proportions, so screens with different aspect ratios may have black bars.
 
-The viewer opens in view-only mode. Use the toolbar to switch displays. If H.264 decoding fails, the viewer switches to JPEG. You can also choose JPEG before connecting. To click, drag, scroll or type, enable **Control** and focus the screen. Ctrl maps to Command and Alt maps to Option. Ctrl+V uses the Mac’s clipboard. Windows audio and microphone forwarding are not implemented.
+Choose **Quality** before connecting or change it in the toolbar during a session. The viewer remembers your choice. The toolbar shows the received resolution when space allows. The Mac limits the stream to the display’s own pixel dimensions.
+
+| Quality | Long edge | H.264 bitrate target | When to use it |
+| --- | ---: | ---: | --- |
+| Sharp (default) | Up to 2,560 px | 8 Mbps, adaptive | Text and everyday use |
+| Maximum | Up to 2,560 px | 12 Mbps, nonadaptive | Fast connections when motion looks blurry |
+| Balanced | Up to 1,600 px | 2.5 Mbps, adaptive | Slower or metered connections |
+| JPEG snapshots | Up to 1,920 px | — | Compatibility if H.264 decoding fails |
+
+Video runs at up to 30 fps. JPEG runs at up to 10 fps and can use more bandwidth. If high-resolution H.264 decoding fails, the viewer can fall back to Balanced and then JPEG without changing your saved preference.
+
+The viewer opens in view-only mode. Use the toolbar to switch displays. To click, drag, scroll or type, enable **Control** and focus the screen. Ctrl maps to Command and Alt maps to Option. Ctrl+V uses the Mac’s clipboard. Windows audio and microphone forwarding are not implemented.
 
 The Control toggle is local. Pairing gives the PC permission to control the Mac. Windows stores the client identity and authenticated Mac records in an encrypted Electron safeStorage profile. **Forget** clears a saved Mac on this PC. To revoke access, use **Remove** on the Mac.
 
@@ -75,7 +86,7 @@ C3 uses a single direct WebSocket on TCP 7420. It accepts private IPv4 (10/8, 17
 
 The initial handshake exposes metadata such as device names and identifiers on the underlying network. The devices prove their keys using X25519 and HMAC. After authentication, ChaCha20-Poly1305 protects screen frames, input and control messages. The Mac stores trusted device keys in Keychain. The phone keeps a pending pairing token in memory and saves the Mac’s public key and addresses after authentication.
 
-The Mac host runs outside the App Sandbox. A paired device can see the selected screen and act with your logged-in account’s privileges. Pair only devices you control. The default H.264 stream targets a 1600-pixel long edge at up to 30 fps, with adaptive pacing. This replaces upstream’s separate WebRTC video path.
+The Mac host runs outside the App Sandbox. A paired device can see the selected screen and act with your logged-in account’s privileges. Pair only devices you control. The default H.264 stream targets a 2560-pixel long edge at up to 30 fps, with adaptive pacing. This replaces upstream’s separate WebRTC video path.
 
 ## Checks
 

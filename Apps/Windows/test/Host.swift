@@ -49,7 +49,15 @@ final class Store: HostTrustStore {
                 guard case .sealed(let packet) = try receive() else { fatalError("Expected sealed packet") }
                 return try channel.open(packet)
             }
-            guard case .startGlance(let request) = try next(), request.isSupported else { fatalError("Expected screen request") }
+            for preset in [GlanceRequest.sharpVideo, .socketVideo] {
+                var expected = preset
+                expected.adaptive = true
+                precondition(try! next() == .startGlance(expected))
+            }
+            for codec in [GlanceRequest.Codec.h264, .jpeg] {
+                guard case .startGlance(let request) = try next(), request.isSupported, request.codec == codec
+                else { fatalError("Unsupported screen request") }
+            }
             try send(channel.seal(.frame(.init(jpeg: Data([1, 2, 3]), width: 1, height: 1))))
             precondition(try! next() == .frameAck)
             precondition(try! next() == .input(.pointerButton(button: .left, down: true, x: 0.3, y: 0.6)))

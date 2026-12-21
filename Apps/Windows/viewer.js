@@ -1,15 +1,34 @@
-'use strict';
+import { streams } from './streams.mjs';
 
-const $ = id => document.getElementById(id);
+export const $ = id => document.getElementById(id);
 const surface = $('screen');
 const ctx = surface.getContext('2d', { alpha: false });
 const send = message => c3.session(message);
 const input = event => send({ input: { _0: event } });
 const ack = () => send({ frameAck: {} });
-let decoder, firstFrameTimer, streamId = 0, barrier, ready = false;
+let decoder, firstFrameTimer, streamId = 0, barrier, ready = false, activeCodec;
 let pressed, position;
 
-function stopStream() {
+for (const [id, { label, request }] of Object.entries(streams)) {
+  const rate = request.bitrateKbps ? (request.bitrateKbps / 1000) + ' Mbps target' : 'JPEG';
+  const detail = request.maxLongEdge + ' px long edge · ' + rate + (request.adaptive ? ' · adaptive' : '');
+  for (const select of [$('mode'), $('codec')]) {
+    const option = new Option(label, id);
+    option.title = detail;
+    select.add(option);
+  }
+}
+
+function rememberQuality(value) {
+  $('mode').value = value;
+  localStorage.setItem('streamQuality', value);
+}
+
+const savedQuality = localStorage.getItem('streamQuality');
+$('mode').value = Object.hasOwn(streams, savedQuality) ? savedQuality : 'sharp';
+$('mode').onchange = () => rememberQuality($('mode').value);
+
+export function stopStream() {
   release();
   ready = false;
   streamId++;
@@ -18,16 +37,15 @@ function stopStream() {
   if (decoder && decoder.state !== 'closed') decoder.close();
   decoder = null;
   ctx.clearRect(0, 0, surface.width, surface.height);
+  $('resolution').textContent = '';
   $('waiting').hidden = false;
 }
 
 function startStream() {
   stopStream();
-  const video = $('codec').value === 'h264';
-  const request = {
-    maxLongEdge: 1600, maxFramesPerSecond: video ? 30 : 10, jpegQuality: 0.72,
-    codec: video ? 'h264' : 'jpeg', window: video ? 6 : 1, adaptive: video, bitrateKbps: 2500,
-  };
+  const request = { ...streams[$('codec').value].request };
+  activeCodec = request.codec;
+  $('codec').title = $('codec').selectedOptions[0].title;
   if ($('display').value) request.displayId = Number($('display').value);
   // Wait for the ordered pong after startGlance to skip in-flight frames from the old display.
   barrier = -streamId;
@@ -35,15 +53,17 @@ function startStream() {
   input({ ping: { sentAt: barrier } });
   $('waiting').textContent = 'Waiting for the Mac’s screen…';
   firstFrameTimer = setTimeout(() => {
-    if (video) fallback();
+    if (activeCodec === 'h264') fallback();
     else $('waiting').textContent = 'No picture yet. Check Screen Recording permission on the Mac.';
   }, 8000);
   surface.focus();
 }
 
 function fallback() {
-  $('codec').value = 'jpeg';
-  $('notice').textContent = 'H.264 unavailable. Using JPEG.';
+  // Some GPUs can decode the smaller H.264 stream. Leave the saved preference intact.
+  const smaller = $('codec').value !== 'balanced' && 'VideoDecoder' in window;
+  $('codec').value = smaller ? 'balanced' : 'jpeg';
+  $('notice').textContent = smaller ? 'High-resolution video unavailable. Using Balanced.' : 'H.264 unavailable. Using JPEG.';
   startStream();
 }
 
@@ -54,6 +74,7 @@ function draw(frame, width, height) {
   }
   ctx.drawImage(frame, 0, 0, width, height);
   frame.close();
+  if (!ready) $('resolution').textContent = width + ' × ' + height;
   clearTimeout(firstFrameTimer);
   ready = true;
   $('waiting').hidden = true;
@@ -103,18 +124,18 @@ function video(chunk, id) {
   } catch { fallback(); }
 }
 
-function receive(message) {
+export function receive(message) {
   const event = message.hostEvent?._0;
   if (event?.notice) $('notice').textContent = event.notice._0;
   if (barrier !== null) {
     if (event?.pong?.sentAt === barrier) barrier = null;
     return;
   }
-  if (message.video && $('codec').value === 'h264') video(message.video._0, streamId);
-  if (message.frame && $('codec').value === 'jpeg') jpeg(message.frame._0, streamId);
+  if (message.video && activeCodec === 'h264') video(message.video._0, streamId);
+  if (message.frame && activeCodec === 'jpeg') jpeg(message.frame._0, streamId);
 }
 
-function showViewer({ info, route }) {
+export function showViewer({ info, route }) {
   $('home').hidden = true;
   $('remote').hidden = false;
   $('name').textContent = info.hostName;
@@ -146,7 +167,7 @@ function setToolbar(open) {
 }
 
 // Use the native window events so F11, the button and OS exits stay in sync.
-function setFullscreen(active) {
+export function setFullscreen(active) {
   $('remote').classList.toggle('fullscreen', active);
   $('full').ariaLabel = active ? 'Exit full screen' : 'Enter full screen';
   $('full').title = $('full').ariaLabel + ' (F11)';
@@ -172,7 +193,12 @@ handle.onlostpointercapture = () => {
 };
 handle.onclick = () => setToolbar($('toolbar').inert);
 
-$('display').onchange = $('codec').onchange = startStream;
+$('display').onchange = startStream;
+$('codec').onchange = () => {
+  rememberQuality($('codec').value);
+  $('notice').textContent = $('codec').selectedOptions[0].title;
+  startStream();
+};
 $('disconnect').onclick = () => c3.disconnect();
 $('full').onclick = () => { c3.fullscreen(); surface.focus(); };
 $('control').onchange = () => {

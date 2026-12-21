@@ -35,6 +35,9 @@ header button, header select { background: #203545; border-color: #385065; paddi
 header button:hover { background: #345065; }
 #display { max-width: 21vw; }
 #route { color: #a4eadd; }
+#resolution { font-size: 13px; color: #c4d5df; white-space: nowrap; }
+@media (max-width: 980px) { #resolution { display: none; } }
+@media (max-width: 860px) { #display { max-width: 15vw; } header { gap: 7px; } }
 #disconnect { color: #fdd4ce; }
 #stage { display: grid; place-items: center; min-width: 0; position: relative; }
 canvas { position: absolute; width: 100%; height: 100%; object-fit: contain; touch-action: none; outline: none; }

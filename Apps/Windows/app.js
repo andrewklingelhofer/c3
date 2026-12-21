@@ -1,4 +1,4 @@
-'use strict';
+import { $, receive, setFullscreen, showViewer, stopStream } from './viewer.js';
 
 let scanning = false;
 let attempt = 0;

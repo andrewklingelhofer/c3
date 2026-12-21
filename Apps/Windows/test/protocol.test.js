@@ -6,6 +6,20 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { createInterface } = require('node:readline');
 const { parseInvite, route, newIdentity, handshake } = require('../protocol');
+const { streams } = require('../streams.mjs');
+
+test('quality presets stay inside the v3 host limits', () => {
+  for (const { request: r } of Object.values(streams)) {
+    assert.ok(r.maxLongEdge >= 320 && r.maxLongEdge <= 2560);
+    assert.ok(r.maxFramesPerSecond >= 1 && r.maxFramesPerSecond <= 60);
+    assert.ok(r.window >= 1 && r.window <= 12);
+    assert.ok(r.jpegQuality >= 0 && r.jpegQuality <= 1);
+    if (r.codec === 'h264') assert.ok(r.bitrateKbps >= 1 && r.bitrateKbps <= 12000);
+  }
+  assert.equal(streams.maximum.request.adaptive, false);
+  assert.equal(streams.maximum.request.bitrateKbps, 12000);
+  assert.equal(streams.jpeg.request.codec, 'jpeg');
+});
 
 const key = 'A'.repeat(43);
 const link = 'c3direct://pair?v=3&id=mac&n=Test+Mac&k=' + key + '&i=once&t=' + key + '&p=7420&a=10.0.0.1';
@@ -57,7 +71,9 @@ test('pair and reconnect with the real Swift host, exchange encrypted frames and
     const first = await read();
     assert.equal(channel.open(first).hostInfo._0.hostName, host.name);
     assert.throws(() => channel.open(first), /sequence/);
-    send(channel.seal({ startGlance: { _0: { codec: 'jpeg', maxLongEdge: 1600, maxFramesPerSecond: 10, jpegQuality: 0.7 } } }));
+    for (const preset of ['sharp', 'balanced', 'maximum', 'jpeg']) {
+      send(channel.seal({ startGlance: { _0: streams[preset].request } }));
+    }
     const frame = await read();
     const changed = structuredClone(frame);
     changed.sealed._0.seq++;
