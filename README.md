@@ -15,7 +15,7 @@ If C3 Direct is already running on your Mac, keep using that build. Otherwise fo
 3. On the PC choose **Scan with camera**, or privately transfer a cropped screenshot and choose **Open QR image**. Keep the code private and delete any copies after pairing. If you have the decoded `c3direct://` link, you can paste it under **Use a pairing link**.
 4. Verify the PC name and approve the request on your Mac. On subsequent launches, click **Connect** beside the saved Mac. Select **Tailscale only** before connecting to skip LAN addresses. Pair again if addresses change.
 
-Press **F11** or click the full-screen button to hide both bars. Click or pull down the small tab at the top center to show the controls over the picture. Click it again or drag it up to hide them. Press **F11** again to leave full screen. The viewer preserves the Mac display’s proportions, so screens with different aspect ratios may have black bars.
+Click the full-screen button to hide both bars. In view-only mode you can also press **F11**. Click or pull down the small tab at the top center to show the controls over the picture. Click it again or drag it up to hide them. Use the same button to leave full screen. The viewer preserves the Mac display’s proportions, so screens with different aspect ratios may have black bars.
 
 Choose **Quality** before connecting or change it in the toolbar during a session. The viewer remembers your choice. The toolbar shows the received resolution when space allows. The Mac limits the stream to the display’s own pixel dimensions.
 
@@ -28,7 +28,9 @@ Choose **Quality** before connecting or change it in the toolbar during a sessio
 
 Video runs at up to 30 fps. JPEG runs at up to 10 fps and can use more bandwidth. If high-resolution H.264 decoding fails, the viewer can fall back to Balanced and then JPEG without changing your saved preference.
 
-The viewer opens in view-only mode. Use the toolbar to switch displays. To click, drag, scroll or type, enable **Control** and focus the screen. Ctrl maps to Command and Alt maps to Option. Ctrl+V uses the Mac’s clipboard. Windows audio and microphone forwarding are not implemented.
+The viewer opens in view-only mode. Use the toolbar to switch displays. To click, drag, scroll or type, enable **Control** and focus the screen. In Windows viewer 0.1.4, the focused Mac screen takes priority over Windows shortcuts in both windowed and full-screen mode. Ctrl and the Windows key map to Command. Alt maps to Option. For example, Win+Space sends Command+Space, Ctrl+Tab sends Command+Tab, and Ctrl+V uses the Mac’s clipboard. F11 goes to the Mac while controlling it.
+
+Press **Ctrl+Alt+Home** to return to view-only mode. Focusing a toolbar control, switching away from C3 or disconnecting also releases Windows shortcuts. If Windows blocks shortcut capture, the viewer shows a warning. Windows can still reserve system combinations such as Ctrl+Alt+Delete. Windows audio and microphone forwarding are not implemented.
 
 The Control toggle is local. Pairing gives the PC permission to control the Mac. Windows stores the client identity and authenticated Mac records in an encrypted Electron safeStorage profile. **Forget** clears a saved Mac on this PC. To revoke access, use **Remove** on the Mac.
 

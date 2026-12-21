@@ -1,5 +1,5 @@
 import { streams } from './streams.mjs';
-import { shortcutCharacter } from './keys.mjs';
+import { macInput } from './keys.mjs';
 
 export const $ = id => document.getElementById(id);
 const surface = $('screen');
@@ -32,6 +32,7 @@ $('mode').onchange = () => rememberQuality($('mode').value);
 export function stopStream() {
   release();
   ready = false;
+  syncKeyboard();
   streamId++;
   barrier = null;
   clearTimeout(firstFrameTimer);
@@ -77,7 +78,10 @@ function draw(frame, width, height) {
   frame.close();
   if (!ready) $('resolution').textContent = width + ' × ' + height;
   clearTimeout(firstFrameTimer);
-  ready = true;
+  if (!ready) {
+    ready = true;
+    syncKeyboard();
+  }
   $('waiting').hidden = true;
 }
 
@@ -171,7 +175,7 @@ function setToolbar(open) {
 export function setFullscreen(active) {
   $('remote').classList.toggle('fullscreen', active);
   $('full').ariaLabel = active ? 'Exit full screen' : 'Enter full screen';
-  $('full').title = $('full').ariaLabel + ' (F11)';
+  $('full').title = $('full').ariaLabel;
   setToolbar(!active);
 }
 
@@ -206,9 +210,10 @@ $('control').onchange = () => {
   release();
   $('notice').textContent = $('control').checked ? 'Click the screen to type on your Mac.' : 'View only';
   surface.focus();
+  syncKeyboard();
 };
 window.addEventListener('keydown', e => {
-  if (e.key === 'F11') {
+  if (e.key === 'F11' && !e.defaultPrevented && !$('remote').hidden) {
     e.preventDefault();
     if (!e.repeat) c3.fullscreen();
   }
@@ -265,24 +270,51 @@ surface.onwheel = e => {
   input({ scroll: { dx: -e.deltaX * factor, dy: -e.deltaY * factor } });
 };
 
-const namedKeys = {
-  Escape: 'escape', Enter: 'return', Tab: 'tab', ' ': 'space', Backspace: 'delete', Delete: 'forwardDelete',
-  ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
-  Home: 'home', End: 'end', PageUp: 'pageUp', PageDown: 'pageDown',
-};
-surface.onkeydown = e => {
-  if (!controlling() || e.isComposing || e.key === 'F11') return;
-  const named = namedKeys[e.key] || (/^F([1-9]|10|12)$/.test(e.key) && e.key.toLowerCase());
-  if (!named && [...e.key].length !== 1) return;
-  e.preventDefault();
-  const modifiers = [];
-  if (e.ctrlKey || e.metaKey) modifiers.push('command');
-  if (e.altKey) modifiers.push('option');
-  if (!named && (!modifiers.length || e.getModifierState('AltGraph'))) {
-    input({ text: { _0: e.key, submit: false } });
+// A new focus epoch also invalidates in-flight events from an old stream.
+let epoch = 0, capture = 0;
+function releaseKeyboard() {
+  if (!capture) return;
+  capture = 0;
+  c3.keyboard(0);
+}
+
+function syncKeyboard() {
+  const active = controlling() && document.hasFocus() && document.activeElement === surface;
+  if (!active) return releaseKeyboard();
+  if (capture) return;
+  capture = ++epoch;
+  c3.keyboard(capture);
+}
+surface.addEventListener('focus', syncKeyboard);
+surface.addEventListener('blur', releaseKeyboard);
+window.addEventListener('focus', syncKeyboard);
+window.addEventListener('blur', releaseKeyboard);
+
+function keydown(event) {
+  if (!capture || !controlling() || !document.hasFocus() || document.activeElement !== surface) return;
+  if (event.ctrlKey && event.altKey && event.key === 'Home') {
+    release();
+    $('control').checked = false;
+    syncKeyboard();
+    $('notice').textContent = 'View only. Enable Control to use the Mac again.';
     return;
   }
-  if (e.shiftKey) modifiers.push('shift');
-  const key = named ? { named: { _0: named } } : { character: { _0: shortcutCharacter(e) } };
-  input({ key: { key, modifiers } });
+  const message = macInput(event);
+  if (message) input(message);
+}
+
+export function shortcut({ id, event }) {
+  if (!capture || id !== capture) return;
+  if (!event) {
+    $('notice').textContent = 'Windows may still handle system shortcuts.';
+    return;
+  }
+  keydown(event);
+}
+
+surface.onkeydown = e => {
+  if (!capture || e.isComposing || e.key === 'Dead' || e.key === 'Process') return;
+  e.preventDefault();
+  keydown({ key: e.key, code: e.code, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey,
+    shiftKey: e.shiftKey, altGraph: e.getModifierState('AltGraph') });
 };

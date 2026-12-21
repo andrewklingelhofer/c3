@@ -1,4 +1,4 @@
-import { $, receive, setFullscreen, showViewer, stopStream } from './viewer.js';
+import { $, receive, setFullscreen, shortcut, showViewer, stopStream } from './viewer.js';
 
 let scanning = false;
 let attempt = 0;
@@ -118,6 +118,7 @@ c3.onEvent((type, data) => {
     case 'hosts': hosts(data); break;
     case 'status': pending(data); break;
     case 'connected': showViewer(data); break;
+    case 'shortcut': shortcut(data); break;
     case 'fullscreen': setFullscreen(data); break;
     case 'message': receive(data); break;
     case 'closed': home(data); break;

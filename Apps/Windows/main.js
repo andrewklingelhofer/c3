@@ -4,10 +4,12 @@ const { hostname } = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { parseInvite, newIdentity } = require('./protocol');
+const { keyboard } = require('./keyboard');
 const { Connection } = require('./connection');
 
 const page = path.join(__dirname, 'index.html');
 let connection;
+let captureKeys;
 let profile;
 let file;
 let win;
@@ -64,6 +66,7 @@ function connect({ link, id, tailscaleOnly }) {
   }
   const session = new Connection(async (type, data) => {
     if (type === 'closed') {
+      captureKeys?.(0);
       connection = null;
       if (win.isFullScreen()) win.setFullScreen(false);
     }
@@ -96,6 +99,7 @@ async function start() {
     },
   });
   const contents = win.webContents;
+  if (process.platform === 'win32') captureKeys = keyboard(win, () => connection?.ready, send);
   win.on('enter-full-screen', () => send('fullscreen', true));
   win.on('leave-full-screen', () => send('fullscreen', false));
   const local = frame => frame === contents.mainFrame && frame.url === pathToFileURL(page).href;
@@ -124,6 +128,7 @@ async function start() {
         } catch { send('closed', 'Could not update the protected C3 profile.'); }
         break;
       case 'session': connection?.send(data); break;
+      case 'keyboard': captureKeys?.(data); break;
       case 'fullscreen': win.setFullScreen(!win.isFullScreen()); break;
     }
   });

@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('c3', {
   disconnect: () => ipcRenderer.send('command', 'disconnect'),
   forget: id => ipcRenderer.send('command', 'forget', id),
   session: message => ipcRenderer.send('command', 'session', message),
+  keyboard: id => ipcRenderer.send('command', 'keyboard', id),
   fullscreen: () => ipcRenderer.send('command', 'fullscreen'),
   init: () => ipcRenderer.send('command', 'init'),
 });

@@ -7,7 +7,7 @@ const { join } = require('node:path');
 const { createInterface } = require('node:readline');
 const { parseInvite, route, newIdentity, handshake } = require('../protocol');
 const { streams } = require('../streams.mjs');
-const { shortcutCharacter } = require('../keys.mjs');
+const { shortcutCharacter, macInput } = require('../keys.mjs');
 
 test('quality presets stay inside the v3 host limits', () => {
   for (const { request: r } of Object.values(streams)) {
@@ -94,7 +94,10 @@ test('pair and reconnect with the real Swift host, exchange encrypted frames and
     assert.equal(channel.open(frame).frame._0.jpeg, 'AQID');
     send(channel.seal({ frameAck: {} }));
     send(channel.seal({ input: { _0: { pointerButton: { button: 'left', down: true, x: 0.3, y: 0.6 } } } }));
-    send(channel.seal({ input: { _0: { key: { key: { character: { _0: 'c' } }, modifiers: ['command'] } } } }));
+    for (const e of [{ key: 'c', ctrlKey: true }, { key: 'Tab', metaKey: true, shiftKey: true },
+      { key: 'F4', altKey: true }, { key: 'F11' }]) {
+      send(channel.seal({ input: { _0: macInput(e) } }));
+    }
     send(channel.seal({ input: { _0: { text: { _0: 'é', submit: false } } } }));
     send(channel.seal({ bye: {} }));
     assert.equal(channel.open(await read()).bye.reason, 'OK');
