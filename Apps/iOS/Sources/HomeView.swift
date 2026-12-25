@@ -208,37 +208,43 @@ struct SessionHome: View {
                     if wide {
                         StatusPill(connection: connection, pasteLink: $pasteLink, scanning: $scanning, preview: isPreview)
                     }
-                    Picker("Control mode", selection: $mode) {
-                        Text("Trackpad").tag(Mode.trackpad)
-                        Text("Keys").tag(Mode.keys)
-                    }
-                    .pickerStyle(.segmented)
-                    if !isPreview {
-                        Button {
-                            Haptics.tap(.medium)
-                            connection.setMic(!connection.micLive)
-                        } label: {
-                            Image(systemName: connection.micLive ? "mic.fill" : "mic.slash")
-                                .foregroundStyle(connection.micLive ? .white : Palette.ink)
-                                .frame(width: 44, height: 34)
-                                .background(connection.micLive ? Palette.terracotta : Palette.surface, in: Capsule())
+                    // The mic and speaker buttons take the switch's own height, which the system sets.
+                    HStack(spacing: 10) {
+                        Picker("Control mode", selection: $mode) {
+                            Text("Trackpad").tag(Mode.trackpad)
+                            Text("Keys").tag(Mode.keys)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Microphone to Mac")
-                        .accessibilityValue(connection.micLive ? "On" : "Off")
-                        Button {
-                            Haptics.tap(.medium)
-                            connection.setSound(!connection.soundOn)
-                        } label: {
-                            Image(systemName: connection.soundOn ? "speaker.wave.2.fill" : "speaker.slash")
-                                .foregroundStyle(connection.soundOn ? .white : Palette.ink)
-                                .frame(width: 44, height: 34)
-                                .background(connection.soundOn ? Palette.sageDeep : Palette.surface, in: Capsule())
+                        .pickerStyle(.segmented)
+                        if !isPreview {
+                            Button {
+                                Haptics.tap(.medium)
+                                connection.setMic(!connection.micLive)
+                            } label: {
+                                Image(systemName: connection.micLive ? "mic.fill" : "mic.slash")
+                                    .foregroundStyle(connection.micLive ? .white : Palette.ink)
+                                    .frame(width: 44)
+                                    .frame(maxHeight: .infinity)
+                                    .background(connection.micLive ? Palette.terracotta : Palette.surface, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Microphone to Mac")
+                            .accessibilityValue(connection.micLive ? "On" : "Off")
+                            Button {
+                                Haptics.tap(.medium)
+                                connection.setSound(!connection.soundOn)
+                            } label: {
+                                Image(systemName: connection.soundOn ? "speaker.wave.2.fill" : "speaker.slash")
+                                    .foregroundStyle(connection.soundOn ? .white : Palette.ink)
+                                    .frame(width: 44)
+                                    .frame(maxHeight: .infinity)
+                                    .background(connection.soundOn ? Palette.sageDeep : Palette.surface, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Mac sound")
+                            .accessibilityValue(connection.soundOn ? "On" : "Off")
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Mac sound")
-                        .accessibilityValue(connection.soundOn ? "On" : "Off")
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 18)
             }
