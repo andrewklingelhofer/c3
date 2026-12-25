@@ -101,14 +101,17 @@ struct SessionHome: View {
                 }
             } else {
                 // A closed iPhone Duo in portrait keeps the clock and battery in a strip down one side, which
-                // is a side safe area. Other iPhones have none in portrait.
+                // is a side safe area. Other iPhones have none in portrait. The strip is empty below the battery,
+                // so everything here spans the window and shares its center line.
                 let sideStrip = fullHeight > fullWidth && insets.leading + insets.trailing > 0
-                screenArea(fullWidth: sideStrip ? fullWidth : nil, leadingInset: insets.leading)
+                screenArea(strip: sideStrip ? insets : nil)
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         dock(split: false, wide: false, trackpadHeight: sideStrip
                              ? closedTrackpadHeight(fullWidth: fullWidth, height: insets.top + geo.size.height)
                              : Self.trackpadHeight)
                             .frame(maxWidth: .infinity)
+                            .padding(.leading, sideStrip ? -insets.leading : 0)
+                            .padding(.trailing, sideStrip ? -insets.trailing : 0)
                     }
             }
         }
@@ -162,24 +165,30 @@ struct SessionHome: View {
         return spare < Self.shortTrackpadHeight ? Self.trackpadHeight : min(spare, Self.trackpadHeight)
     }
 
-    /// `fullWidth`: the window's width on a closed iPhone Duo, where the picture spans it edge to edge.
-    private func screenArea(fullWidth: CGFloat?, leadingInset: CGFloat) -> some View {
+    /// `strip`: the window's side insets on a closed iPhone Duo, where the picture runs edge to edge.
+    private func screenArea(strip: EdgeInsets?) -> some View {
         VStack(spacing: 0) {
             StatusPill(connection: connection, pasteLink: $pasteLink, scanning: $scanning, preview: isPreview)
-                .padding(.horizontal, 20)
                 .padding(.top, 6)
-            if let fullWidth {
+                .frame(maxWidth: .infinity)
+                // Centered on the window, but a long Mac name stops short of the clock.
+                .padding(.leading, 20 + (strip?.trailing ?? 0))
+                .padding(.trailing, 20 + (strip?.leading ?? 0))
+            if let strip {
                 GeometryReader { area in
                     // Full width below the clock and battery. When there is no room for that (keyboard up, or
-                    // a tall Mac screen), the picture stays beside them.
+                    // a tall Mac screen), the picture goes beside them, in line with the controls' outer edge.
+                    let fullWidth = area.size.width + strip.leading + strip.trailing
                     let below = max(0, Self.sideStatusBottom - area.frame(in: .global).minY)
-                    let fits = canGoFullscreen && below + fullWidth / aspect <= area.size.height
+                    let fits = below + fullWidth / aspect <= area.size.height
+                    let stripLeads = strip.leading > strip.trailing
                     // Until there is a picture, the card holds the progress and reconnect controls.
                     screenCard(bare: canGoFullscreen)
-                        .frame(width: fits ? fullWidth : area.size.width,
-                               height: area.size.height - (fits ? below : 0))
-                        .padding(.top, fits ? below : 0)
-                        .padding(.leading, fits ? -leadingInset : 0)
+                        .frame(width: fits ? fullWidth : max(0, area.size.width - 18),
+                               height: max(0, area.size.height - (fits ? below : 20)),
+                               alignment: fits ? .center : stripLeads ? .trailing : .leading)
+                        .padding(.top, fits ? below : 10)
+                        .padding(.leading, fits ? -strip.leading : stripLeads ? 0 : 18)
                 }
             } else {
                 screenCard(bare: false)
