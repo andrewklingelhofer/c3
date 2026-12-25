@@ -163,6 +163,9 @@ struct RemoteKeyboard: View {
                 }
             }
         }
+        // On a closed iPhone Duo the controls reach into the side safe area, and the row would scroll on
+        // through it, under the keyboard button.
+        .clipped()
     }
 
     // MARK: Live typing
