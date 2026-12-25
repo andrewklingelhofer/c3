@@ -88,6 +88,7 @@ struct RemoteKeyboard: View {
                     Button { focused.toggle() } label: {
                         Image(systemName: focused ? "keyboard.chevron.compact.down" : "keyboard")
                             .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .accessibilityLabel(focused ? "Hide keyboard" : "Show keyboard")
                 }
@@ -166,6 +167,7 @@ struct RemoteKeyboard: View {
         // On a closed iPhone Duo the controls reach into the side safe area, and the row would scroll on
         // through it, under the keyboard button.
         .clipped()
+        .contentShape(Rectangle())  // the hidden part must not take touches either
     }
 
     // MARK: Live typing
