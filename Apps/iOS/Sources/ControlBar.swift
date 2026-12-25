@@ -12,6 +12,8 @@ struct RemoteKeyboard: View {
     @AppStorage("pinnedKeys") private var pinned = ""
     @AppStorage("customKeys") private var customKeys = "[]"
     @State private var editingKeys = false
+    /// Which ends of the shortcut row have more keys to scroll to.
+    @State private var moreKeys = MoreKeys()
     @State private var draft = ""
     /// Send each key to the Mac as it is typed, instead of a line at a time with the Type button.
     @AppStorage("liveTyping") private var live = true
@@ -164,10 +166,32 @@ struct RemoteKeyboard: View {
                 }
             }
         }
+        .onScrollGeometryChange(for: MoreKeys.self) { row in
+            MoreKeys(leading: row.visibleRect.minX > 1,
+                     trailing: row.visibleRect.maxX < row.contentSize.width - 1)
+        } action: { _, more in
+            withAnimation(.easeOut(duration: 0.15)) { moreKeys = more }
+        }
+        .mask {
+            HStack(spacing: 0) {
+                LinearGradient(colors: [.black.opacity(moreKeys.leading ? 0 : 1), .black],
+                               startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 28)
+                Color.black
+                LinearGradient(colors: [.black, .black.opacity(moreKeys.trailing ? 0 : 1)],
+                               startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 28)
+            }
+        }
         // On a closed iPhone Duo the controls reach into the side safe area, and the row would scroll on
         // through it, under the keyboard button.
         .clipped()
         .contentShape(Rectangle())  // the hidden part must not take touches either
+    }
+
+    private struct MoreKeys: Equatable {
+        var leading = false
+        var trailing = false
     }
 
     // MARK: Live typing
