@@ -100,9 +100,14 @@ struct SessionHome: View {
                         .frame(maxWidth: .infinity, maxHeight: typing ? nil : .infinity, alignment: .top)
                 }
             } else {
-                screenArea
+                // A closed iPhone Duo in portrait keeps the clock and battery in a strip down one side, which
+                // is a side safe area. Other iPhones have none in portrait.
+                let sideStrip = fullHeight > fullWidth && insets.leading + insets.trailing > 0
+                screenArea(fullWidth: sideStrip ? fullWidth : nil, leadingInset: insets.leading)
                     .safeAreaInset(edge: .bottom, spacing: 0) {
-                        dock(split: false, wide: false)
+                        dock(split: false, wide: false, trackpadHeight: sideStrip
+                             ? closedTrackpadHeight(fullWidth: fullWidth, height: insets.top + geo.size.height)
+                             : Self.trackpadHeight)
                             .frame(maxWidth: .infinity)
                     }
             }
@@ -143,13 +148,43 @@ struct SessionHome: View {
 
     // MARK: Remote controls
 
-    private var screenArea: some View {
+    private static let trackpadHeight: CGFloat = 148
+    private static let shortTrackpadHeight: CGFloat = 110
+    /// Closed iPhone Duo: the clock and battery end about 152 pt from the top of the window. The system gives
+    /// only the width of their strip (as a safe area), not where they end, so this is measured.
+    private static let sideStatusBottom: CGFloat = 160
+
+    /// Closed iPhone Duo: shorten the trackpad when a full-width picture needs the height (16:10 and MacBook
+    /// screens). `height` is the window's, without the bottom safe area.
+    private func closedTrackpadHeight(fullWidth: CGFloat, height: CGFloat) -> CGFloat {
+        // The mode switch and the dock's spacing take 52, and the picture gets 12 of air.
+        let spare = height - Self.sideStatusBottom - fullWidth / aspect - 12 - 52
+        return spare < Self.shortTrackpadHeight ? Self.trackpadHeight : min(spare, Self.trackpadHeight)
+    }
+
+    /// `fullWidth`: the window's width on a closed iPhone Duo, where the picture spans it edge to edge.
+    private func screenArea(fullWidth: CGFloat?, leadingInset: CGFloat) -> some View {
         VStack(spacing: 0) {
             StatusPill(connection: connection, pasteLink: $pasteLink, scanning: $scanning, preview: isPreview)
                 .padding(.horizontal, 20)
                 .padding(.top, 6)
-            screenCard(bare: false)
-                .frame(maxHeight: .infinity, alignment: .center)
+            if let fullWidth {
+                GeometryReader { area in
+                    // Full width below the clock and battery. When there is no room for that (keyboard up, or
+                    // a tall Mac screen), the picture stays beside them.
+                    let below = max(0, Self.sideStatusBottom - area.frame(in: .global).minY)
+                    let fits = canGoFullscreen && below + fullWidth / aspect <= area.size.height
+                    // Until there is a picture, the card holds the progress and reconnect controls.
+                    screenCard(bare: canGoFullscreen)
+                        .frame(width: fits ? fullWidth : area.size.width,
+                               height: area.size.height - (fits ? below : 0))
+                        .padding(.top, fits ? below : 0)
+                        .padding(.leading, fits ? -leadingInset : 0)
+                }
+            } else {
+                screenCard(bare: false)
+                    .frame(maxHeight: .infinity, alignment: .center)
+            }
         }
     }
 
@@ -157,7 +192,7 @@ struct SessionHome: View {
     private static let wideControlsHeight: CGFloat = 214
 
     /// `wide`: landscape split. The Mac name shares the row with the mode switch, to leave height for the picture.
-    private func dock(split: Bool, wide: Bool) -> some View {
+    private func dock(split: Bool, wide: Bool, trackpadHeight: CGFloat = SessionHome.trackpadHeight) -> some View {
         VStack(spacing: 10) {
             if canGoFullscreen {
                 HStack(spacing: 10) {
@@ -207,7 +242,7 @@ struct SessionHome: View {
                     .multilineTextAlignment(.center)
                     .padding()
             } else if mode == .trackpad {
-                trackpad(fill: split, short: wide)
+                trackpad(fill: split, height: wide ? Self.shortTrackpadHeight : trackpadHeight)
                     .overlay(alignment: leftHanded ? .topLeading : .topTrailing) {
                         Button {
                             precision.toggle()
@@ -240,7 +275,7 @@ struct SessionHome: View {
         .onDisappear { releaseDrag() }
     }
 
-    private func trackpad(fill: Bool, short: Bool = false) -> some View {
+    private func trackpad(fill: Bool, height: CGFloat) -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(pointer.dragging ? Palette.mint : Palette.surface)
@@ -275,7 +310,7 @@ struct SessionHome: View {
                 zoom = next < 1.04 ? 1 : next
             })
         }
-        .frame(minHeight: short ? 110 : 148, maxHeight: fill ? .infinity : 148)
+        .frame(minHeight: height, maxHeight: fill ? .infinity : height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Mac trackpad")
         .accessibilityAction(named: "Move left") { nudge(-1, 0) }
@@ -310,7 +345,7 @@ struct SessionHome: View {
         return 16.0 / 10.0
     }
 
-    /// `bare`: no card around the picture, for the split layout where the screen fills its half.
+    /// `bare`: no card around the picture, for the iPhone Duo and iPad layouts where it runs edge to edge.
     private func screenCard(bare: Bool) -> some View {
         let outer = RoundedRectangle(cornerRadius: bare ? 0 : 24, style: .continuous)
         let inner = RoundedRectangle(cornerRadius: bare ? 0 : 17, style: .continuous)
